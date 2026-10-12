@@ -21,3 +21,22 @@ The database (`db-5308.cs.dal.ca`) is external and shared by both targets.
 ## One-time VM provisioning (run on the VM)
 
 Applies to both targets. Needs Dal network for the course VM.
+
+```bash
+# 1. Java 21 (needed to run the backend JAR)
+sudo apt-get update && sudo apt-get install -y openjdk-21-jre-headless curl
+
+# 2. Caddy (HTTPS + static frontend + /api reverse proxy)
+sudo apt-get install -y debian-keyring debian-archive-keyring apt-transport-https
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+sudo apt-get update && sudo apt-get install -y caddy
+
+# 3. Layout
+sudo mkdir -p /srv/peerwork/backend /srv/peerwork/web
+sudo chown -R $USER:$USER /srv/peerwork
+
+# 4. Deploy user key (CI logs in as this user)
+# Add the public key matching COURSE_VM_SSH_KEY / CLOUD_VM_SSH_KEY to:
+#   ~/.ssh/authorized_keys   (chmod 600)
+```
