@@ -1,0 +1,20 @@
+# Contract for the deploy job: every variable listed here must exist as a
+# CI/CD variable (production environment scope) or the deploy fails before
+# anything is shipped. Mirrors the reference team's ci/deploy-env-vars.txt.
+DB_URL
+DB_USERNAME
+DB_PASSWORD
+JWT_SECRET
+JWT_EXPIRATION_MS
+AUTH_EMAIL_DOMAIN
+AUTH_VERIFICATION_TTL_HOURS
+FRONTEND_BASE_URL
+MAIL_HOST
+MAIL_PORT
+MAIL_USERNAME
+MAIL_PASSWORD
+MAIL_FROM
+MAIL_SMTP_AUTH
+MAIL_STARTTLS
+GOOGLE_CLIENT_ID
+GOOGLE_CLIENT_SECRET
