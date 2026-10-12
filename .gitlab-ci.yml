@@ -1,7 +1,8 @@
 # PeerWork CI pipeline.
 #
-# Stages mirror the team's workflow: validate -> test -> build.
-# Deployment jobs will be added once the team picks a hosting target.
+# Stages mirror the team's workflow: validate -> test -> build -> deploy.
+# Deploy runs only on dev, shipping the merged tree to the course VM over SSH
+# (same shape as the reference team's deploy:development).
 #
 # Conventions (kept consistent with the reference auth implementation):
 # - work happens on feature/* branches, merged into dev via merge requests
@@ -17,6 +18,7 @@ stages:
   - validate
   - test
   - build
+  - deploy
 
 # --- Branch flow: feature/* must merge into dev via merge requests ----------
 branch-flow:
@@ -103,6 +105,83 @@ frontend-build:
     paths:
       - frontend/dist/
     expire_in: 1 week
+
+# --- Deploy --------------------------------------------------------------------
+# deploy runs ONLY on the dev branch — in practice, right after a merge
+# request is merged. It ships the merged tree to the app VM over SSH:
+#   1. renders the server .env from the production-scoped CI/CD
+#      variables (ci/deploy-env-vars.txt is the contract — a missing
+#      variable fails the job before anything is shipped)
+#   2. rsyncs the backend JAR (from backend-build) and the
+#      frontend:build dist/ output
+#   3. restarts the peerwork-api systemd service
+#   4. smoke-checks /api/v1/health locally on the VM and via its public URL
+#
+# Login uses DEPLOY_SSH_KEY, a protected CI/CD variable scoped to the
+# production environment; the matching public key lives in the deploy
+# user's authorized_keys on the VM. Until the VM is provisioned and the
+# variables are set, the job skips gracefully instead of failing.
+#
+# VM provisioning (one-time, needs Dal network) is documented in
+# docs/DEPLOYMENT.md.
+deploy:
+  stage: deploy
+  image: alpine:3.20
+  environment:
+    name: production
+    url: $DEPLOY_URL
+  variables:
+    DEPLOY_PATH: "/srv/peerwork"
+  needs:
+    - job: backend-build
+      artifacts: true
+    - job: frontend-build
+      artifacts: true
+  before_script:
+    - apk add --no-cache openssh-client rsync curl
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    - |
+      if [ -n "$DEPLOY_SSH_KEY" ]; then
+        printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+        chmod 600 ~/.ssh/deploy_key
+        if [ -n "$DEPLOY_HOST" ]; then
+          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+        fi
+      fi
+  script:
+    - |
+      if [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ]; then
+        echo "Deploy not configured (DEPLOY_SSH_KEY/DEPLOY_HOST/DEPLOY_USER missing) - skipping."
+        exit 0
+      fi
+    - SSH_CMD="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes"
+    - python3 ci/render_env.py ci/deploy-env-vars.txt > /tmp/app.env
+    - scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes /tmp/app.env "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/backend/.env.new"
+    - $SSH_CMD "$DEPLOY_USER@$DEPLOY_HOST" "mv $DEPLOY_PATH/backend/.env.new $DEPLOY_PATH/backend/.env && chmod 600 $DEPLOY_PATH/backend/.env"
+    - JAR=$(ls backend/target/peerwork-backend-*.jar | head -1)
+    - rsync -az --delete -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes" "$JAR" "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/backend/app.jar"
+    - rsync -az --delete -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes" frontend/dist/ "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/web/"
+    - $SSH_CMD "$DEPLOY_USER@$DEPLOY_HOST" "sudo systemctl restart peerwork-api"
+    - |
+      for i in $(seq 1 12); do
+        if $SSH_CMD "$DEPLOY_USER@$DEPLOY_HOST" "curl -fs http://127.0.0.1:8080/api/v1/health"; then
+          echo "API is up on the VM."
+          break
+        fi
+        if [ "$i" = "12" ]; then echo "API did not come up after deploy."; exit 1; fi
+        sleep 5
+      done
+    - |
+      for i in $(seq 1 6); do
+        if $SSH_CMD "$DEPLOY_USER@$DEPLOY_HOST" "curl -fs $DEPLOY_URL/api/v1/health"; then
+          echo "Deploy verified at $DEPLOY_URL."
+          break
+        fi
+        if [ "$i" = "6" ]; then echo "Public URL health check failed after deploy."; exit 1; fi
+        sleep 5
+      done
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev"
 
 # --- Security scanning -------------------------------------------------------
 # GitLab Secret Detection scans every pipeline for accidentally committed
