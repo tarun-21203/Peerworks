@@ -162,7 +162,7 @@ deploy:
         exit 0
       fi
     - mkdir -p ~/.ssh && chmod 700 ~/.ssh
-    - printf '%s\n' "$TARGET_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+    - cp "$TARGET_KEY" ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
     - ssh-keyscan -H "$TARGET_HOST" >> ~/.ssh/known_hosts
     - SSH_CMD="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes"
     - export FRONTEND_BASE_URL="$TARGET_URL"
