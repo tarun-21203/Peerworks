@@ -1,0 +1,105 @@
+# PeerWork CI pipeline.
+#
+# Stages mirror the team's workflow: validate -> test -> build.
+# Deployment jobs will be added once the team picks a hosting target.
+#
+# Conventions (kept consistent with the reference auth implementation):
+# - work happens on feature/* branches, merged into dev via merge requests
+# - small, single-purpose commits tagged with the user story, e.g.
+#   "feat(auth): Google sign-in (US-01)"
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH
+
+stages:
+  - validate
+  - test
+  - build
+
+# --- Branch flow: feature/* must merge into dev via merge requests ----------
+branch-flow:
+  stage: validate
+  image: alpine:3.20
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - |
+      case "$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME" in
+        feature/*) ;;
+        *)
+          echo "Source branch must be feature/* (got '$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME')"
+          exit 1
+          ;;
+      esac
+      if [ "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" != "dev" ]; then
+        echo "Feature branches merge into dev (got '$CI_MERGE_REQUEST_TARGET_BRANCH_NAME')"
+        exit 1
+      fi
+      echo "Branch flow OK: $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME -> $CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+
+# --- Backend -----------------------------------------------------------------
+backend-test:
+  stage: test
+  image: maven:3.9-eclipse-temurin-21
+  cache:
+    key: maven-peerwork
+    paths:
+      - .m2/repository
+  script:
+    - cd backend
+    - mvn -B -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository test
+  artifacts:
+    when: always
+    reports:
+      junit: backend/target/surefire-reports/TEST-*.xml
+    paths:
+      - backend/target/surefire-reports/
+
+backend-build:
+  stage: build
+  image: maven:3.9-eclipse-temurin-21
+  needs: [backend-test]
+  cache:
+    key: maven-peerwork
+    paths:
+      - .m2/repository
+  script:
+    - cd backend
+    - mvn -B -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository -DskipTests package
+  artifacts:
+    paths:
+      - backend/target/*.jar
+    expire_in: 1 week
+
+# --- Frontend ----------------------------------------------------------------
+frontend-test:
+  stage: test
+  image: node:22-alpine
+  cache:
+    key: npm-peerwork
+    paths:
+      - frontend/node_modules
+  script:
+    - cd frontend
+    - npm ci --no-audit --no-fund
+    - npx tsc --noEmit
+  # TODO: add vitest unit tests with the next frontend story.
+
+frontend-build:
+  stage: build
+  image: node:22-alpine
+  needs: [frontend-test]
+  cache:
+    key: npm-peerwork
+    paths:
+      - frontend/node_modules
+  script:
+    - cd frontend
+    - npm ci --no-audit --no-fund
+    - npm run build
+  artifacts:
+    paths:
+      - frontend/dist/
+    expire_in: 1 week
