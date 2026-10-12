@@ -36,3 +36,16 @@ the source branch is removed after merge.
   Secure > Secret Detection.
 - If a secret ever leaks into git history, revoke it immediately and rewrite
   history — then rotate every credential that shared the exposure.
+
+## Application security
+
+- **Passwords**: BCrypt-hashed; never logged or returned by the API.
+- **Email verification**: single-use, expiring tokens; resend invalidates
+  prior tokens; responses never reveal whether an address is registered.
+- **Login**: generic "invalid credentials" for unknown email and wrong
+  password alike; unverified accounts get a distinct, non-enumerating error.
+- **Sessions**: JWTs with server-side revocation — logout kills the token
+  immediately; unverified tokens cannot reach protected endpoints.
+- **Google sign-in**: Dal identities only (`hd` claim or `@dal.ca` suffix);
+  non-Dal accounts are rejected before any session is created.
+- **CORS**: restricted to the configured frontend origin.
