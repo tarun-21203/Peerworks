@@ -1,9 +1,11 @@
 package ca.dal.peerwork.auth;
 
 import ca.dal.peerwork.auth.dto.AuthResponse;
+import ca.dal.peerwork.auth.dto.ForgotPasswordRequest;
 import ca.dal.peerwork.auth.dto.LoginRequest;
 import ca.dal.peerwork.auth.dto.MessageResponse;
 import ca.dal.peerwork.auth.dto.RegisterRequest;
+import ca.dal.peerwork.auth.dto.ResetPasswordRequest;
 import ca.dal.peerwork.auth.dto.ResendVerificationRequest;
 import ca.dal.peerwork.auth.dto.UserDto;
 import ca.dal.peerwork.auth.dto.VerifyEmailRequest;
@@ -60,6 +62,23 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
         return ResponseEntity.ok(authService.login(request));
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<MessageResponse> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequest request) {
+        authService.requestPasswordReset(request.email());
+        // Always respond the same way so attackers cannot probe registered addresses.
+        return ResponseEntity.ok(
+                new MessageResponse("If the email is registered, a password reset link was sent."));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<MessageResponse> resetPassword(
+            @Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request.token(), request.newPassword());
+        return ResponseEntity.ok(
+                new MessageResponse("Password reset. You can now log in with your new password."));
     }
 
     @PostMapping("/logout")

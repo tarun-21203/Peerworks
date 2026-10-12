@@ -3,6 +3,7 @@ package ca.dal.peerwork.exception;
 import ca.dal.peerwork.exception.DomainExceptions.EmailAlreadyRegisteredException;
 import ca.dal.peerwork.exception.DomainExceptions.EmailNotVerifiedException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidCredentialsException;
+import ca.dal.peerwork.exception.DomainExceptions.InvalidPasswordResetTokenException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidVerificationTokenException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
@@ -54,6 +55,12 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvalidVerificationTokenException.class)
     public ResponseEntity<ApiError> handleBadRequest(RuntimeException ex, HttpServletRequest request) {
+        return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(InvalidPasswordResetTokenException.class)
+    public ResponseEntity<ApiError> handleBadResetToken(
+            RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
