@@ -1,0 +1,27 @@
+# Test profile: H2 in-memory database, Flyway off (Hibernate creates the
+# schema), no real SMTP, fixed JWT secret.
+spring:
+  datasource:
+    url: jdbc:h2:mem:peerwork-test;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  flyway:
+    enabled: false
+  mail:
+    host: localhost
+    port: 1025
+
+peerwork:
+  jwt:
+    secret: test-secret-0123456789-abcdefghijklmnop
+  auth:
+    frontend-base-url: http://localhost:5173
+
+logging:
+  level:
+    ca.dal.peerwork: WARN
+    org.hibernate.SQL: WARN
