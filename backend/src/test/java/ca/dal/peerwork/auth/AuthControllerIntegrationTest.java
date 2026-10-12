@@ -1,0 +1,250 @@
+package ca.dal.peerwork.auth;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import ca.dal.peerwork.security.JwtService;
+import ca.dal.peerwork.user.User;
+import ca.dal.peerwork.user.UserRepository;
+import ca.dal.peerwork.user.VerificationTokenRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+/**
+ * End-to-end auth flows against H2, covering every acceptance criterion of
+ * US-01, US-02 and US-03.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class AuthControllerIntegrationTest {
+
+    @Autowired MockMvc mockMvc;
+    @Autowired ObjectMapper objectMapper;
+    @Autowired UserRepository userRepository;
+    @Autowired VerificationTokenRepository verificationTokenRepository;
+    @Autowired JwtService jwtService;
+
+    @MockBean JavaMailSender mailSender; // never send real email in tests
+
+    @BeforeEach
+    void clean() {
+        verificationTokenRepository.deleteAll();
+        userRepository.deleteAll();
+    }
+
+    private MvcResult register(String email, String password) throws Exception {
+        return mockMvc.perform(
+                        post("/api/v1/auth/register")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of(
+                                                        "name", "Test User",
+                                                        "email", email,
+                                                        "password", password))))
+                .andReturn();
+    }
+
+    private String verificationToken() {
+        var tokens = verificationTokenRepository.findAll();
+        assertEquals(1, tokens.size());
+        return tokens.get(0).getToken();
+    }
+
+    private String login(String email, String password) throws Exception {
+        MvcResult result =
+                mockMvc.perform(
+                                post("/api/v1/auth/login")
+                                        .contentType(APPLICATION_JSON)
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        Map.of("email", email, "password", password))))
+                        .andExpect(status().isOk())
+                        .andReturn();
+        JsonNode body = objectMapper.readTree(result.getResponse().getContentAsString());
+        return body.get("accessToken").asText();
+    }
+
+    @Test
+    void fullFlow_registerVerifyLoginMeLogout() throws Exception {
+        // US-01 AC1: sign up with a Dal email creates an unverified account.
+        assertEquals(201, register("student@dal.ca", "Str0ng!Pass1").getResponse().getStatus());
+        User created = userRepository.findByEmail("student@dal.ca").orElseThrow();
+        assertTrue(!created.isEmailVerified());
+
+        // US-02 AC2: unverified accounts cannot log in.
+        mockMvc.perform(
+                        post("/api/v1/auth/login")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of("email", "student@dal.ca", "password", "Str0ng!Pass1"))))
+                .andExpect(status().isForbidden());
+
+        // US-02 AC1: following the verification link verifies the email.
+        mockMvc.perform(
+                        post("/api/v1/auth/verify")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of("token", verificationToken()))))
+                .andExpect(status().isOk());
+        assertTrue(userRepository.findByEmail("student@dal.ca").orElseThrow().isEmailVerified());
+
+        // US-03 AC1: verified user logs in and receives a token.
+        String token = login("student@dal.ca", "Str0ng!Pass1");
+
+        // Authenticated requests work.
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("student@dal.ca"));
+
+        // US-03 AC3: logout ends the session; the token stops working.
+        mockMvc.perform(post("/api/v1/auth/logout").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void registerRejectsNonDalEmail() throws Exception {
+        // US-01 AC2
+        mockMvc.perform(
+                        post("/api/v1/auth/register")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of(
+                                                        "name", "Test",
+                                                        "email", "student@gmail.com",
+                                                        "password", "Str0ng!Pass1"))))
+                .andExpect(status().isBadRequest());
+        assertTrue(userRepository.findAll().isEmpty());
+    }
+
+    @Test
+    void registerRejectsWeakPassword() throws Exception {
+        register("student@dal.ca", "weak");
+        // validation failure -> 400, nothing persisted
+        mockMvc.perform(
+                        post("/api/v1/auth/register")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of(
+                                                        "name", "Test",
+                                                        "email", "other@dal.ca",
+                                                        "password", "weak"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void registerRejectsDuplicateEmail() throws Exception {
+        // US-01 AC3
+        assertEquals(201, register("student@dal.ca", "Str0ng!Pass1").getResponse().getStatus());
+        mockMvc.perform(
+                        post("/api/v1/auth/register")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of(
+                                                        "name", "Test",
+                                                        "email", "student@dal.ca",
+                                                        "password", "Str0ng!Pass1"))))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void loginRejectsWrongPasswordWithoutRevealing() throws Exception {
+        register("student@dal.ca", "Str0ng!Pass1");
+        mockMvc.perform(
+                        post("/api/v1/auth/verify")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of("token", verificationToken()))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(
+                        post("/api/v1/auth/login")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of("email", "student@dal.ca", "password", "Wr0ng!Pass9"))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Invalid email or password."));
+    }
+
+    @Test
+    void verifyRejectsUnknownToken() throws Exception {
+        // US-02: invalid links are rejected.
+        mockMvc.perform(
+                        post("/api/v1/auth/verify")
+                                .contentType(APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(Map.of("token", "does-not-exist"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void resendVerificationIssuesFreshToken() throws Exception {
+        // US-02 AC3
+        register("student@dal.ca", "Str0ng!Pass1");
+        String first = verificationToken();
+
+        mockMvc.perform(
+                        post("/api/v1/auth/resend-verification")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of("email", "student@dal.ca"))))
+                .andExpect(status().isOk());
+
+        String second = verificationTokenRepository.findAll().stream()
+                .filter(t -> !t.isConsumed())
+                .findFirst()
+                .orElseThrow()
+                .getToken();
+        assertTrue(!first.equals(second));
+
+        // The old token no longer works.
+        mockMvc.perform(
+                        post("/api/v1/auth/verify")
+                                .contentType(APPLICATION_JSON)
+                                .content(objectMapper.writeValueAsString(Map.of("token", first))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void protectedEndpointsRequireAuthentication() throws Exception {
+        // US-03 AC2: no public access.
+        mockMvc.perform(get("/api/v1/auth/me")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer bogus"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void unverifiedUsersAreBlockedFromProtectedEndpoints() throws Exception {
+        // US-02 AC2: verified login required before any page works.
+        register("student@dal.ca", "Str0ng!Pass1");
+        User unverified = userRepository.findByEmail("student@dal.ca").orElseThrow();
+        String token = jwtService.generateToken(unverified).token();
+
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+    }
+}
