@@ -108,28 +108,31 @@ frontend-build:
 
 # --- Deploy --------------------------------------------------------------------
 # deploy runs ONLY on the dev branch — in practice, right after a merge
-# request is merged. It ships the merged tree to the app VM over SSH:
-#   1. renders the server .env from the production-scoped CI/CD
+# request is merged. It ships the merged tree over SSH, picking the target
+# at runtime (same shape as the reference team's deploy:development):
+#   1. if the course VM is SSH-reachable, deploy there (primary);
+#      otherwise fall back to the cloud VM (like the reference team's GCP VM)
+#   2. renders the server .env from the production-scoped CI/CD
 #      variables (ci/deploy-env-vars.txt is the contract — a missing
 #      variable fails the job before anything is shipped)
-#   2. rsyncs the backend JAR (from backend-build) and the
+#   3. rsyncs the backend JAR (from backend-build) and the
 #      frontend:build dist/ output
-#   3. restarts the peerwork-api systemd service
-#   4. smoke-checks /api/v1/health locally on the VM and via its public URL
+#   4. restarts the peerwork-api systemd service
+#   5. smoke-checks /api/v1/health locally on the VM and via its public URL
 #
-# Login uses DEPLOY_SSH_KEY, a protected CI/CD variable scoped to the
-# production environment; the matching public key lives in the deploy
-# user's authorized_keys on the VM. Until the VM is provisioned and the
-# variables are set, the job skips gracefully instead of failing.
+# Login uses per-target SSH keys (COURSE_VM_SSH_KEY / CLOUD_VM_SSH_KEY),
+# protected CI/CD variables scoped to the production environment; the
+# matching public keys live in the deploy user's authorized_keys on each
+# VM. Until a target is provisioned and its variables are set, the job
+# skips gracefully instead of failing.
 #
-# VM provisioning (one-time, needs Dal network) is documented in
-# docs/DEPLOYMENT.md.
+# VM provisioning (one-time) is documented in docs/DEPLOYMENT.md.
 deploy:
   stage: deploy
   image: alpine:3.20
   environment:
     name: production
-    url: $DEPLOY_URL
+    url: $TARGET_URL
   variables:
     DEPLOY_PATH: "/srv/peerwork"
   needs:
@@ -138,33 +141,41 @@ deploy:
     - job: frontend-build
       artifacts: true
   before_script:
-    - apk add --no-cache openssh-client rsync curl
-    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
-    - |
-      if [ -n "$DEPLOY_SSH_KEY" ]; then
-        printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
-        chmod 600 ~/.ssh/deploy_key
-        if [ -n "$DEPLOY_HOST" ]; then
-          ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
-        fi
-      fi
+    - apk add --no-cache openssh-client rsync curl netcat-openbsd python3
   script:
     - |
-      if [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_USER" ]; then
-        echo "Deploy not configured (DEPLOY_SSH_KEY/DEPLOY_HOST/DEPLOY_USER missing) - skipping."
+      # --- pick deploy target: course VM if reachable, else cloud fallback ---
+      if [ -n "$COURSE_VM_HOST" ] && nc -z -w 10 "$COURSE_VM_HOST" 22 2>/dev/null; then
+        echo "Course VM reachable - deploying to course VM."
+        TARGET_HOST="$COURSE_VM_HOST"
+        TARGET_USER="$COURSE_VM_USER"
+        TARGET_KEY="$COURSE_VM_SSH_KEY"
+        TARGET_URL="$COURSE_VM_URL"
+      elif [ -n "$CLOUD_VM_HOST" ] && [ -n "$CLOUD_VM_SSH_KEY" ]; then
+        echo "Course VM unreachable - falling back to cloud VM."
+        TARGET_HOST="$CLOUD_VM_HOST"
+        TARGET_USER="$CLOUD_VM_USER"
+        TARGET_KEY="$CLOUD_VM_SSH_KEY"
+        TARGET_URL="$CLOUD_VM_URL"
+      else
+        echo "No deploy target configured - skipping."
         exit 0
       fi
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    - printf '%s\n' "$TARGET_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+    - ssh-keyscan -H "$TARGET_HOST" >> ~/.ssh/known_hosts
     - SSH_CMD="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes"
+    - export FRONTEND_BASE_URL="$TARGET_URL"
     - python3 ci/render_env.py ci/deploy-env-vars.txt > /tmp/app.env
-    - scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes /tmp/app.env "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/backend/.env.new"
-    - $SSH_CMD "$DEPLOY_USER@$DEPLOY_HOST" "mv $DEPLOY_PATH/backend/.env.new $DEPLOY_PATH/backend/.env && chmod 600 $DEPLOY_PATH/backend/.env"
+    - scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes /tmp/app.env "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/backend/.env.new"
+    - $SSH_CMD "$TARGET_USER@$TARGET_HOST" "mv $DEPLOY_PATH/backend/.env.new $DEPLOY_PATH/backend/.env && chmod 600 $DEPLOY_PATH/backend/.env"
     - JAR=$(ls backend/target/peerwork-backend-*.jar | head -1)
-    - rsync -az --delete -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes" "$JAR" "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/backend/app.jar"
-    - rsync -az --delete -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes" frontend/dist/ "$DEPLOY_USER@$DEPLOY_HOST:$DEPLOY_PATH/web/"
-    - $SSH_CMD "$DEPLOY_USER@$DEPLOY_HOST" "sudo systemctl restart peerwork-api"
+    - rsync -az --delete -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes" "$JAR" "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/backend/app.jar"
+    - rsync -az --delete -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes" frontend/dist/ "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/web/"
+    - $SSH_CMD "$TARGET_USER@$TARGET_HOST" "sudo systemctl restart peerwork-api"
     - |
       for i in $(seq 1 12); do
-        if $SSH_CMD "$DEPLOY_USER@$DEPLOY_HOST" "curl -fs http://127.0.0.1:8080/api/v1/health"; then
+        if $SSH_CMD "$TARGET_USER@$TARGET_HOST" "curl -fs http://127.0.0.1:8080/api/v1/health"; then
           echo "API is up on the VM."
           break
         fi
@@ -173,8 +184,8 @@ deploy:
       done
     - |
       for i in $(seq 1 6); do
-        if $SSH_CMD "$DEPLOY_USER@$DEPLOY_HOST" "curl -fs $DEPLOY_URL/api/v1/health"; then
-          echo "Deploy verified at $DEPLOY_URL."
+        if $SSH_CMD "$TARGET_USER@$TARGET_HOST" "curl -fs $TARGET_URL/api/v1/health"; then
+          echo "Deploy verified at $TARGET_URL."
           break
         fi
         if [ "$i" = "6" ]; then echo "Public URL health check failed after deploy."; exit 1; fi
