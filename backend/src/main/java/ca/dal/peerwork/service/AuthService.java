@@ -1,0 +1,168 @@
+package ca.dal.peerwork.service;
+
+import ca.dal.peerwork.auth.dto.AuthResponse;
+import ca.dal.peerwork.auth.dto.LoginRequest;
+import ca.dal.peerwork.auth.dto.RegisterRequest;
+import ca.dal.peerwork.auth.dto.UserDto;
+import ca.dal.peerwork.exception.DomainExceptions.EmailAlreadyRegisteredException;
+import ca.dal.peerwork.exception.DomainExceptions.EmailNotVerifiedException;
+import ca.dal.peerwork.exception.DomainExceptions.InvalidCredentialsException;
+import ca.dal.peerwork.exception.DomainExceptions.InvalidVerificationTokenException;
+import ca.dal.peerwork.security.JwtService;
+import ca.dal.peerwork.security.RevokedToken;
+import ca.dal.peerwork.security.RevokedTokenRepository;
+import ca.dal.peerwork.user.Role;
+import ca.dal.peerwork.user.User;
+import ca.dal.peerwork.user.UserRepository;
+import ca.dal.peerwork.user.VerificationToken;
+import ca.dal.peerwork.user.VerificationTokenRepository;
+import io.jsonwebtoken.Claims;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Authentication workflows: registration, email verification, login, logout.
+ * All business rules live here; the controller only maps HTTP to calls.
+ */
+@Service
+public class AuthService {
+
+    private final UserRepository userRepository;
+    private final VerificationTokenRepository verificationTokenRepository;
+    private final RevokedTokenRepository revokedTokenRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
+    private final EmailService emailService;
+    private final long verificationTtlHours;
+    private final String frontendBaseUrl;
+
+    public AuthService(
+            UserRepository userRepository,
+            VerificationTokenRepository verificationTokenRepository,
+            RevokedTokenRepository revokedTokenRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            EmailService emailService,
+            @Value("${peerwork.auth.verification-token-ttl-hours:24}") long verificationTtlHours,
+            @Value("${peerwork.auth.frontend-base-url:http://localhost:5173}") String frontendBaseUrl) {
+        this.userRepository = userRepository;
+        this.verificationTokenRepository = verificationTokenRepository;
+        this.revokedTokenRepository = revokedTokenRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
+        this.emailService = emailService;
+        this.verificationTtlHours = verificationTtlHours;
+        this.frontendBaseUrl = frontendBaseUrl;
+    }
+
+    /** US-01: creates an unverified account and sends the verification email. */
+    @Transactional
+    public UserDto register(RegisterRequest request) {
+        String email = request.email().trim().toLowerCase();
+        if (userRepository.existsByEmail(email)) {
+            throw new EmailAlreadyRegisteredException(email);
+        }
+        User user =
+                new User(
+                        request.name().trim(),
+                        email,
+                        passwordEncoder.encode(request.password()),
+                        Role.STUDENT);
+        userRepository.save(user);
+        sendVerificationEmail(user);
+        return UserDto.from(user);
+    }
+
+    /** US-02 AC1: consumes a valid token and marks the email verified. */
+    @Transactional
+    public void verifyEmail(String tokenValue) {
+        VerificationToken token =
+                verificationTokenRepository
+                        .findByToken(tokenValue)
+                        .orElseThrow(
+                                () ->
+                                        new InvalidVerificationTokenException(
+                                                "This verification link is invalid."));
+        if (!token.isUsable()) {
+            throw new InvalidVerificationTokenException(
+                    "This verification link has expired or was already used.");
+        }
+        User user = token.getUser();
+        user.setEmailVerified(true);
+        token.setConsumed(true);
+        userRepository.save(user);
+        verificationTokenRepository.save(token);
+    }
+
+    /** US-02 AC3: invalidates outstanding tokens and sends a fresh link. */
+    @Transactional
+    public void resendVerification(String emailRaw) {
+        String email = emailRaw.trim().toLowerCase();
+        var user = userRepository.findByEmail(email);
+        if (user.isEmpty()) {
+            return; // do not reveal whether the address is registered
+        }
+        if (user.get().isEmailVerified()) {
+            throw new InvalidVerificationTokenException("This email is already verified.");
+        }
+        invalidateOutstandingTokens(user.get());
+        sendVerificationEmail(user.get());
+    }
+
+    /** US-03 AC1: verifies credentials and issues a JWT for verified accounts. */
+    @Transactional(readOnly = true)
+    public AuthResponse login(LoginRequest request) {
+        String email = request.email().trim().toLowerCase();
+        User user =
+                userRepository
+                        .findByEmail(email)
+                        .orElseThrow(InvalidCredentialsException::new);
+        if (user.getPasswordHash() == null
+                || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            throw new InvalidCredentialsException();
+        }
+        if (!user.isEmailVerified()) {
+            throw new EmailNotVerifiedException();
+        }
+        String token = jwtService.generateToken(user).token();
+        return AuthResponse.bearer(token, UserDto.from(user));
+    }
+
+    /** US-03 AC3: revokes the token so the session ends server-side. */
+    @Transactional
+    public void logout(String rawToken) {
+        Claims claims = jwtService.parseToken(rawToken).getPayload();
+        Instant expiresAt = claims.getExpiration().toInstant();
+        revokedTokenRepository.save(new RevokedToken(claims.getId(), expiresAt));
+    }
+
+    @Transactional(readOnly = true)
+    public UserDto currentUser(Long userId) {
+        User user =
+                userRepository
+                        .findById(userId)
+                        .orElseThrow(InvalidCredentialsException::new);
+        return UserDto.from(user);
+    }
+
+    private void sendVerificationEmail(User user) {
+        String tokenValue = UUID.randomUUID().toString();
+        VerificationToken token =
+                new VerificationToken(
+                        tokenValue, user, Instant.now().plus(verificationTtlHours, ChronoUnit.HOURS));
+        verificationTokenRepository.save(token);
+        String link = frontendBaseUrl + "/verify-email?token=" + tokenValue;
+        emailService.sendVerificationEmail(user.getEmail(), user.getName(), link);
+    }
+
+    private void invalidateOutstandingTokens(User user) {
+        var outstanding = verificationTokenRepository.findByUserAndConsumedFalse(user);
+        outstanding.forEach(t -> t.setConsumed(true));
+        verificationTokenRepository.saveAll(outstanding);
+    }
+}
