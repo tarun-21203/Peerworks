@@ -83,3 +83,25 @@ without any DNS setup, like the reference team):
 ```bash
 sudo systemctl reload caddy
 ```
+
+## CI/CD variables (production environment, masked)
+
+| Variable            | Course VM target              | Cloud VM target              |
+| ------------------- | ----------------------------- | ---------------------------- |
+| `COURSE_VM_HOST`    | `csci5308-vm3.research.cs.dal.ca` | —                          |
+| `COURSE_VM_USER`    | `student`                     | —                            |
+| `COURSE_VM_SSH_KEY` | private deploy key            | —                            |
+| `COURSE_VM_URL`     | `https://<ip>.sslip.io`       | —                            |
+| `CLOUD_VM_HOST`     | —                             | cloud VM public IP           |
+| `CLOUD_VM_USER`     | —                             | cloud VM user                |
+| `CLOUD_VM_SSH_KEY`  | —                             | private deploy key           |
+| `CLOUD_VM_URL`      | —                             | `https://<ip>.sslip.io`      |
+
+Plus every name in `ci/deploy-env-vars.txt` (DB, JWT, mail, Google).
+`FRONTEND_BASE_URL` is set automatically from the chosen target's URL.
+
+## Verifying
+
+After a `dev` merge, the job smoke-checks `http://127.0.0.1:8080/api/v1/health`
+on the VM and `$TARGET_URL/api/v1/health` publicly. The environment URL in
+GitLab always points at whichever target was deployed.
