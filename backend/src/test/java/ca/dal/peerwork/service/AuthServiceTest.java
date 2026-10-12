@@ -15,12 +15,15 @@ import ca.dal.peerwork.auth.dto.RegisterRequest;
 import ca.dal.peerwork.exception.DomainExceptions.EmailAlreadyRegisteredException;
 import ca.dal.peerwork.exception.DomainExceptions.EmailNotVerifiedException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidCredentialsException;
+import ca.dal.peerwork.exception.DomainExceptions.InvalidPasswordResetTokenException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidVerificationTokenException;
 import ca.dal.peerwork.security.JwtService;
 import ca.dal.peerwork.security.RevokedTokenRepository;
 import ca.dal.peerwork.user.Role;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
+import ca.dal.peerwork.user.PasswordResetToken;
+import ca.dal.peerwork.user.PasswordResetTokenRepository;
 import ca.dal.peerwork.user.VerificationToken;
 import ca.dal.peerwork.user.VerificationTokenRepository;
 import java.time.Instant;
@@ -42,6 +45,7 @@ class AuthServiceTest {
 
     @Mock UserRepository userRepository;
     @Mock VerificationTokenRepository verificationTokenRepository;
+    @Mock PasswordResetTokenRepository passwordResetTokenRepository;
     @Mock RevokedTokenRepository revokedTokenRepository;
     @Mock PasswordEncoder passwordEncoder;
     @Mock JwtService jwtService;
@@ -55,11 +59,13 @@ class AuthServiceTest {
                 new AuthService(
                         userRepository,
                         verificationTokenRepository,
+                        passwordResetTokenRepository,
                         revokedTokenRepository,
                         passwordEncoder,
                         jwtService,
                         emailService,
                         24,
+                        1,
                         "http://localhost:5173");
     }
 
@@ -210,11 +216,13 @@ class AuthServiceTest {
                 new AuthService(
                         userRepository,
                         verificationTokenRepository,
+                        passwordResetTokenRepository,
                         revokedTokenRepository,
                         passwordEncoder,
                         realJwt,
                         emailService,
                         24,
+                        1,
                         "http://localhost:5173");
 
         serviceWithRealJwt.logout(token);
@@ -222,5 +230,116 @@ class AuthServiceTest {
         var captor = ArgumentCaptor.forClass(ca.dal.peerwork.security.RevokedToken.class);
         verify(revokedTokenRepository).save(captor.capture());
         assertEquals(realJwt.parseToken(token).getPayload().getId(), captor.getValue().getJti());
+    }
+
+    @Test
+    void requestPasswordResetSendsEmailForRegisteredUser() {
+        User u = user(true);
+        when(userRepository.findByEmail("test@dal.ca")).thenReturn(Optional.of(u));
+        when(passwordResetTokenRepository.findByUserAndConsumedFalse(u))
+                .thenReturn(List.of());
+
+        authService.requestPasswordReset("test@dal.ca");
+
+        var captor = ArgumentCaptor.forClass(PasswordResetToken.class);
+        verify(passwordResetTokenRepository).save(captor.capture());
+        assertTrue(captor.getValue().isUsable());
+        verify(emailService)
+                .sendPasswordResetEmail(
+                        org.mockito.ArgumentMatchers.eq("test@dal.ca"),
+                        org.mockito.ArgumentMatchers.eq("Test User"),
+                        org.mockito.ArgumentMatchers.contains("/reset-password?token="));
+    }
+
+    @Test
+    void requestPasswordResetIsSilentForUnknownEmail() {
+        when(userRepository.findByEmail("nobody@dal.ca")).thenReturn(Optional.empty());
+
+        authService.requestPasswordReset("nobody@dal.ca");
+
+        verify(passwordResetTokenRepository, never()).save(any());
+        verify(emailService, never())
+                .sendPasswordResetEmail(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void requestPasswordResetSkipsGoogleOnlyAccounts() {
+        User u = user(true);
+        ReflectionTestUtils.setField(u, "passwordHash", null);
+        when(userRepository.findByEmail("test@dal.ca")).thenReturn(Optional.of(u));
+
+        authService.requestPasswordReset("test@dal.ca");
+
+        verify(passwordResetTokenRepository, never()).save(any());
+        verify(emailService, never())
+                .sendPasswordResetEmail(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void requestPasswordResetInvalidatesOutstandingTokens() {
+        User u = user(true);
+        PasswordResetToken old =
+                new PasswordResetToken("old-token", u, Instant.now().plusSeconds(3600));
+        when(userRepository.findByEmail("test@dal.ca")).thenReturn(Optional.of(u));
+        when(passwordResetTokenRepository.findByUserAndConsumedFalse(u))
+                .thenReturn(List.of(old));
+
+        authService.requestPasswordReset("test@dal.ca");
+
+        assertTrue(old.isConsumed());
+    }
+
+    @Test
+    void resetPasswordUpdatesHashAndConsumesToken() {
+        User u = user(true);
+        PasswordResetToken token =
+                new PasswordResetToken("reset-token", u, Instant.now().plusSeconds(3600));
+        when(passwordResetTokenRepository.findByToken("reset-token"))
+                .thenReturn(Optional.of(token));
+        when(passwordEncoder.encode("NewStr0ng!Pass")).thenReturn("new-hashed");
+
+        authService.resetPassword("reset-token", "NewStr0ng!Pass");
+
+        assertEquals("new-hashed", u.getPasswordHash());
+        assertTrue(token.isConsumed());
+        verify(userRepository).save(u);
+    }
+
+    @Test
+    void resetPasswordRejectsUnknownToken() {
+        when(passwordResetTokenRepository.findByToken("bogus")).thenReturn(Optional.empty());
+
+        assertThrows(
+                InvalidPasswordResetTokenException.class,
+                () -> authService.resetPassword("bogus", "NewStr0ng!Pass"));
+    }
+
+    @Test
+    void resetPasswordRejectsExpiredToken() {
+        User u = user(true);
+        PasswordResetToken token =
+                new PasswordResetToken("old-token", u, Instant.now().minusSeconds(60));
+        when(passwordResetTokenRepository.findByToken("old-token"))
+                .thenReturn(Optional.of(token));
+
+        assertThrows(
+                InvalidPasswordResetTokenException.class,
+                () -> authService.resetPassword("old-token", "NewStr0ng!Pass"));
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void resetPasswordRejectsConsumedToken() {
+        User u = user(true);
+        PasswordResetToken token =
+                new PasswordResetToken("used-token", u, Instant.now().plusSeconds(3600));
+        token.setConsumed(true);
+        when(passwordResetTokenRepository.findByToken("used-token"))
+                .thenReturn(Optional.of(token));
+
+        assertThrows(
+                InvalidPasswordResetTokenException.class,
+                () -> authService.resetPassword("used-token", "NewStr0ng!Pass"));
+        verify(userRepository, never()).save(any());
     }
 }
