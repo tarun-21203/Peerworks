@@ -62,6 +62,16 @@ export async function resendVerification(email: string): Promise<string> {
   return res.data.message;
 }
 
+export async function forgotPassword(email: string): Promise<string> {
+  const res = await api.post<{ message: string }>('/auth/forgot-password', { email });
+  return res.data.message;
+}
+
+export async function resetPassword(token: string, newPassword: string): Promise<string> {
+  const res = await api.post<{ message: string }>('/auth/reset-password', { token, newPassword });
+  return res.data.message;
+}
+
 export async function logout(): Promise<void> {
   try {
     await api.post('/auth/logout');
