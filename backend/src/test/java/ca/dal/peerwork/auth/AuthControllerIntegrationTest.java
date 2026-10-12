@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import ca.dal.peerwork.security.JwtService;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
+import ca.dal.peerwork.user.PasswordResetTokenRepository;
 import ca.dal.peerwork.user.VerificationTokenRepository;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,12 +38,14 @@ class AuthControllerIntegrationTest {
     @Autowired ObjectMapper objectMapper;
     @Autowired UserRepository userRepository;
     @Autowired VerificationTokenRepository verificationTokenRepository;
+    @Autowired PasswordResetTokenRepository passwordResetTokenRepository;
     @Autowired JwtService jwtService;
 
     @MockBean JavaMailSender mailSender; // never send real email in tests
 
     @BeforeEach
     void clean() {
+        passwordResetTokenRepository.deleteAll();
         verificationTokenRepository.deleteAll();
         userRepository.deleteAll();
     }
@@ -246,5 +249,103 @@ class AuthControllerIntegrationTest {
 
         mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void forgotPasswordIsSilentForUnknownEmail() throws Exception {
+        // No enumeration: unknown addresses get the same 200 response.
+        mockMvc.perform(
+                        post("/api/v1/auth/forgot-password")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of("email", "nobody@dal.ca"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").exists());
+        assertTrue(passwordResetTokenRepository.findAll().isEmpty());
+    }
+
+    @Test
+    void fullPasswordResetFlow() throws Exception {
+        // Register and verify, so login works with the old password.
+        register("student@dal.ca", "Str0ng!Pass1");
+        mockMvc.perform(
+                        post("/api/v1/auth/verify")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of("token", verificationToken()))))
+                .andExpect(status().isOk());
+        login("student@dal.ca", "Str0ng!Pass1");
+
+        // Request a reset link.
+        mockMvc.perform(
+                        post("/api/v1/auth/forgot-password")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of("email", "student@dal.ca"))))
+                .andExpect(status().isOk());
+        var resets = passwordResetTokenRepository.findAll();
+        assertEquals(1, resets.size());
+        String resetToken = resets.get(0).getToken();
+
+        // Reset with a weak password is rejected.
+        mockMvc.perform(
+                        post("/api/v1/auth/reset-password")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of(
+                                                        "token", resetToken,
+                                                        "newPassword", "weak"))))
+                .andExpect(status().isBadRequest());
+
+        // Reset with a strong password works.
+        mockMvc.perform(
+                        post("/api/v1/auth/reset-password")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of(
+                                                        "token", resetToken,
+                                                        "newPassword", "NewStr0ng!Pass"))))
+                .andExpect(status().isOk());
+
+        // Old password no longer works; new one does.
+        mockMvc.perform(
+                        post("/api/v1/auth/login")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of(
+                                                        "email", "student@dal.ca",
+                                                        "password", "Str0ng!Pass1"))))
+                .andExpect(status().isUnauthorized());
+        login("student@dal.ca", "NewStr0ng!Pass");
+
+        // The token is single-use.
+        mockMvc.perform(
+                        post("/api/v1/auth/reset-password")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of(
+                                                        "token", resetToken,
+                                                        "newPassword", "Another1!Pass"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void resetPasswordRejectsUnknownToken() throws Exception {
+        mockMvc.perform(
+                        post("/api/v1/auth/reset-password")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of(
+                                                        "token", "no-such-token",
+                                                        "newPassword", "NewStr0ng!Pass"))))
+                .andExpect(status().isBadRequest());
     }
 }
