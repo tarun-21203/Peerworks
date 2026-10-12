@@ -93,6 +93,9 @@ export default function LoginPage() {
         <Typography variant="body2" sx={{ mt: 3 }}>
           New to PeerWork? <Link component={RouterLink} to="/signup">Sign up with your Dal email</Link>
         </Typography>
+        <Typography variant="body2" sx={{ mt: 1 }}>
+          <Link component={RouterLink} to="/forgot-password">Forgot your password?</Link>
+        </Typography>
       </Box>
     </Container>
   );
