@@ -25,8 +25,7 @@ public class EmailService {
         this.verificationTtlHours = verificationTtlHours;
     }
 
-    public void sendVerificationEmail(String to, String name, String verificationLink) {
-        SimpleMailMessage message = new SimpleMailMessage();
+    public void sendVerificationEmail(String to, String name, String verificationLink) {        SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(fromAddress);
         message.setTo(to);
         message.setSubject("Verify your PeerWork email");
@@ -41,6 +40,26 @@ public class EmailService {
                         + "This link expires in "
                         + verificationTtlHours
                         + " hours. If you didn't create a PeerWork account, you can ignore this email.\n\n"
+                        + "— The PeerWork team");
+        mailSender.send(message);
+    }
+
+    public void sendPasswordResetEmail(String to, String name, String resetLink) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(fromAddress);
+        message.setTo(to);
+        message.setSubject("Reset your PeerWork password");
+        message.setText(
+                "Hi "
+                        + name
+                        + ",\n\n"
+                        + "We received a request to reset your PeerWork password. Open this link"
+                        + " to choose a new one:\n"
+                        + resetLink
+                        + "\n\n"
+                        + "This link expires in 1 hour and can only be used once. If you didn't"
+                        + " request this, you can safely ignore this email — your password stays"
+                        + " unchanged.\n\n"
                         + "— The PeerWork team");
         mailSender.send(message);
     }
