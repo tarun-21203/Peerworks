@@ -94,7 +94,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        if (!user.get().isEmailVerified() && !path.startsWith("/api/v1/auth/")) {
+        // US-02 AC2: unverified accounts cannot use the app. Logout stays
+        // available so a session can always be ended.
+        if (!user.get().isEmailVerified() && !"/api/v1/auth/logout".equals(path)) {
             writeError(
                     response,
                     HttpStatus.FORBIDDEN,
