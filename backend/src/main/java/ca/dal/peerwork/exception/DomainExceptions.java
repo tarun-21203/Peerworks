@@ -28,4 +28,10 @@ public final class DomainExceptions {
             super(message);
         }
     }
+
+    public static class InvalidPasswordResetTokenException extends RuntimeException {
+        public InvalidPasswordResetTokenException(String message) {
+            super(message);
+        }
+    }
 }
