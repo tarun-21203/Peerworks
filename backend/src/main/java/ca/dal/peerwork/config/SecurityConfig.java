@@ -5,7 +5,6 @@ import ca.dal.peerwork.security.JwtAuthenticationFilter;
 import ca.dal.peerwork.security.OAuth2LoginSuccessHandler;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.security.oauth2.client.OAuth2ClientProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
@@ -49,7 +48,10 @@ public class SecurityConfig {
             JwtAuthenticationFilter jwtAuthenticationFilter,
             CookieOAuth2AuthorizationRequestRepository cookieAuthorizationRequestRepository,
             OAuth2LoginSuccessHandler oAuth2LoginSuccessHandler,
-            OAuth2ClientProperties oAuth2ClientProperties,
+            @Value("${spring.security.oauth2.client.registration.google.client-id:}")
+                    String googleClientId,
+            @Value("${spring.security.oauth2.client.registration.google.client-secret:}")
+                    String googleClientSecret,
             @Value("${peerwork.auth.frontend-base-url:http://localhost:5173}") String frontendBaseUrl)
             throws Exception {
         http.csrf(AbstractHttpConfigurer::disable)
@@ -61,10 +63,7 @@ public class SecurityConfig {
 
         // Google sign-in is only wired up when credentials are configured, so
         // the app (and tests) start cleanly without them.
-        var google = oAuth2ClientProperties.getRegistration().get("google");
-        if (google != null
-                && StringUtils.hasText(google.getClientId())
-                && StringUtils.hasText(google.getClientSecret())) {
+        if (StringUtils.hasText(googleClientId) && StringUtils.hasText(googleClientSecret)) {
             http.oauth2Login(
                     oauth2 ->
                             oauth2.authorizationEndpoint(
