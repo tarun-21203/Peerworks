@@ -40,3 +40,46 @@ sudo chown -R $USER:$USER /srv/peerwork
 # Add the public key matching COURSE_VM_SSH_KEY / CLOUD_VM_SSH_KEY to:
 #   ~/.ssh/authorized_keys   (chmod 600)
 ```
+
+### systemd service (`/etc/systemd/system/peerwork-api.service`)
+
+```ini
+[Unit]
+Description=PeerWork backend API
+After=network.target
+
+[Service]
+User=student
+WorkingDirectory=/srv/peerwork/backend
+EnvironmentFile=/srv/peerwork/backend/.env
+ExecStart=/usr/bin/java -jar /srv/peerwork/backend/app.jar
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now peerwork-api
+```
+
+### Caddyfile (`/etc/caddy/Caddyfile`)
+
+Replace `<host>` with the VM's public hostname (`<ip>.sslip.io` works
+without any DNS setup, like the reference team):
+
+```
+<host> {
+    root * /srv/peerwork/web
+    file_server
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8080
+    }
+}
+```
+
+```bash
+sudo systemctl reload caddy
+```
