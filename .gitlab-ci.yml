@@ -103,3 +103,9 @@ frontend-build:
     paths:
       - frontend/dist/
     expire_in: 1 week
+
+# --- Security scanning -------------------------------------------------------
+# GitLab Secret Detection scans every pipeline for accidentally committed
+# credentials. Findings appear under Secure > Secret Detection.
+include:
+  - template: Security/Secret-Detection.gitlab-ci.yml
