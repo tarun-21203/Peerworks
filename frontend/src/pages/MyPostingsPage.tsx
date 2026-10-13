@@ -9,7 +9,7 @@ import {
   Link,
   Typography,
 } from '@mui/material';
-import { Add as AddIcon, People as PeopleIcon } from '@mui/icons-material';
+import { People as PeopleIcon } from '@mui/icons-material';
 import { postings } from '../lib/demoData';
 
 /** My postings. Demo data until the postings backend exists. */
@@ -18,18 +18,13 @@ export default function MyPostingsPage() {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2, mb: 3.5 }}>
-        <Box>
-          <Typography variant="h3" gutterBottom>
-            My postings
-          </Typography>
-          <Typography variant="body1" color="text.secondary">
-            {mine.length} postings live · {mine.reduce((s, p) => s + (p.applicants ?? 0), 0)} applicants total
-          </Typography>
-        </Box>
-        <Button component={RouterLink} to="/create-posting" variant="contained" startIcon={<AddIcon />}>
-          New posting
-        </Button>
+      <Box sx={{ mb: 3.5 }}>
+        <Typography variant="h3" gutterBottom>
+          My postings
+        </Typography>
+        <Typography variant="body1" color="text.secondary">
+          {mine.length} postings live.
+        </Typography>
       </Box>
 
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -78,19 +73,9 @@ export default function MyPostingsPage() {
           </Card>
         ))}
         {mine.length === 0 && (
-          <Card>
-            <CardContent sx={{ p: 6, textAlign: 'center' }}>
-              <Typography variant="h6" gutterBottom>
-                No postings yet
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-                Post a job when you need a hand — it takes about a minute.
-              </Typography>
-              <Button component={RouterLink} to="/create-posting" variant="contained">
-                Create your first posting
-              </Button>
-            </CardContent>
-          </Card>
+          <Typography variant="body2" color="text.secondary">
+            No postings yet.
+          </Typography>
         )}
       </Box>
     </Box>

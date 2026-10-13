@@ -3,7 +3,6 @@ import { Link as RouterLink } from 'react-router-dom';
 import {
   Avatar,
   Box,
-  Button,
   Card,
   CardContent,
   Chip,
@@ -49,8 +48,7 @@ export default function MyApplicationsPage() {
         My applications
       </Typography>
       <Typography variant="body1" color="text.secondary" sx={{ mb: 3.5 }}>
-        {applications.length} applications sent. Accepted ones show up here first when a poster
-        picks you.
+        {applications.length} applications sent.
       </Typography>
 
       <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 3, borderBottom: '1px solid', borderColor: 'divider' }}>
@@ -93,19 +91,9 @@ export default function MyApplicationsPage() {
           );
         })}
         {shown.length === 0 && (
-          <Card>
-            <CardContent sx={{ p: 6, textAlign: 'center' }}>
-              <Typography variant="h6" gutterBottom>
-                No applications here yet
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-                When you apply for postings, they will show up in this tab.
-              </Typography>
-              <Button component={RouterLink} to="/" variant="contained">
-                Browse postings
-              </Button>
-            </CardContent>
-          </Card>
+          <Typography variant="body2" color="text.secondary">
+            No applications in this tab.
+          </Typography>
         )}
       </Box>
     </Box>
