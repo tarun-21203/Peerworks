@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
-import { Alert, Box, Button, Container, Link, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Link, TextField } from '@mui/material';
 import { apiErrorMessage, resetPassword } from '../lib/api';
+import AuthLayout from '../components/AuthLayout';
 
-/** Sets a new password from a ?token= reset link. */
+/** Sets a new password from a ?token= reset link. Logic unchanged. */
 export default function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') ?? '';
@@ -24,50 +25,38 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <Container maxWidth="sm">
-      <Box sx={{ mt: 8 }}>
-        <Typography variant="h4" gutterBottom>
-          Choose a new password
-        </Typography>
-
-        {!token && (
-          <Alert severity="error" sx={{ mt: 2 }}>
-            This link is missing its token. Please request a fresh reset link.
-          </Alert>
-        )}
-
-        {done ? (
-          <Alert severity="success" sx={{ mt: 2 }}>
-            Password reset.{' '}
-            <Link component={RouterLink} to="/login">
-              Log in with your new password
-            </Link>
-          </Alert>
-        ) : (
-          token && (
-            <Box component="form" onSubmit={onSubmit} sx={{ mt: 2 }}>
-              {error && (
-                <Alert severity="error" sx={{ mt: 2 }}>
-                  {error}
-                </Alert>
-              )}
-              <TextField
-                label="New password"
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-                fullWidth
-                helperText="10+ characters with upper/lowercase, a digit and a special character."
-                sx={{ mt: 2 }}
-              />
-              <Button type="submit" variant="contained" fullWidth sx={{ mt: 2 }}>
-                Reset password
-              </Button>
-            </Box>
-          )
-        )}
-      </Box>
-    </Container>
+    <AuthLayout title="Choose a new password" subtitle="Pick a strong password you have not used before.">
+      {!token && (
+        <Alert severity="error">
+          This link is missing its token. Please request a fresh reset link.
+        </Alert>
+      )}
+      {done ? (
+        <Alert severity="success">
+          Password reset.{' '}
+          <Link component={RouterLink} to="/login">
+            Log in with your new password
+          </Link>
+        </Alert>
+      ) : (
+        token && (
+          <Box component="form" onSubmit={onSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {error && <Alert severity="error">{error}</Alert>}
+            <TextField
+              label="New password"
+              type="password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              required
+              fullWidth
+              helperText="10+ characters with upper/lowercase, a digit and a special character."
+            />
+            <Button type="submit" variant="contained" size="large" fullWidth>
+              Reset password
+            </Button>
+          </Box>
+        )
+      )}
+    </AuthLayout>
   );
 }
