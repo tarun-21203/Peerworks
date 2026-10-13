@@ -68,7 +68,7 @@ export default function ProfilePage() {
       </Typography>
       <Grid container spacing={2}>
         {profile.stats.map((s) => (
-          <Grid item xs={6} sm={4} md={2.4} key={s.label}>
+          <Grid size={{xs: 6, sm: 4, md: 2.4}} key={s.label}>
             <Card>
               <CardContent sx={{ textAlign: 'center', p: 2 }}>
                 <Typography variant="h4">{s.value}</Typography>

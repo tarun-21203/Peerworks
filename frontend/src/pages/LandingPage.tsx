@@ -100,7 +100,7 @@ export default function LandingPage() {
       <Container maxWidth="lg" id="how-it-works" sx={{ pb: 8 }}>
         <Grid container spacing={3}>
           {STEPS.map((step) => (
-            <Grid item xs={12} md={4} key={step.num}>
+            <Grid size={{xs: 12, md: 4}} key={step.num}>
               <Card sx={{ height: '100%' }}>
                 <CardContent sx={{ p: 3 }}>
                   <Avatar sx={{ bgcolor: 'primary.main', mb: 2 }}>{step.num}</Avatar>
@@ -124,7 +124,7 @@ export default function LandingPage() {
         </Typography>
         <Grid container spacing={3}>
           {recent.map((p) => (
-            <Grid item xs={12} md={6} key={p.id}>
+            <Grid size={{xs: 12, md: 6}} key={p.id}>
               <Card sx={{ height: '100%' }}>
                 <CardContent sx={{ p: 3 }}>
                   <Box sx={{ display: 'flex', gap: 2 }}>
@@ -156,7 +156,7 @@ export default function LandingPage() {
       <Box id="about" sx={{ bgcolor: 'primary.main', color: 'white', py: 6 }}>
         <Container maxWidth="lg">
           <Grid container spacing={4}>
-            <Grid item xs={12} md={5}>
+            <Grid size={{xs: 12, md: 5}}>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
                 <Avatar sx={{ bgcolor: 'white', color: 'primary.main', width: 32, height: 32 }}>P</Avatar>
                 <Typography variant="h6" sx={{ fontWeight: 700 }}>
@@ -172,7 +172,7 @@ export default function LandingPage() {
               { heading: 'Support', links: ['Help centre', 'Safety tips', 'Contact us'] },
               { heading: 'Legal', links: ['Terms', 'Privacy', 'Community guidelines'] },
             ].map((col) => (
-              <Grid item xs={6} md={2} key={col.heading}>
+              <Grid size={{xs: 6, md: 2}} key={col.heading}>
                 <Typography variant="subtitle2" sx={{ mb: 1.5, fontWeight: 600 }}>
                   {col.heading}
                 </Typography>
