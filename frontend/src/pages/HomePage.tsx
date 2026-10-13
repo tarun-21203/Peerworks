@@ -17,7 +17,6 @@ import {
   Event as EventIcon,
   ArrowForward as ArrowIcon,
   SearchOff as EmptyIcon,
-  Add as AddIcon,
 } from '@mui/icons-material';
 import { postings } from '../lib/demoData';
 import { useAuth } from '../auth/AuthContext';
@@ -48,22 +47,17 @@ export default function HomePage() {
   return (
     <Box>
       {/* Header */}
-      <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2, mb: 3.5 }}>
-        <Box>
-          <Typography variant="h3">Hello, {firstName}</Typography>
-          <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>
-            {filtered.length} open posting{filtered.length === 1 ? '' : 's'} from fellow Dal students.
-          </Typography>
-        </Box>
-        <Button component={RouterLink} to="/create-posting" variant="contained" startIcon={<AddIcon />}>
-          Post a job
-        </Button>
+      <Box sx={{ mb: 3.5 }}>
+        <Typography variant="h3">Hello, {firstName}</Typography>
+        <Typography variant="body1" color="text.secondary" sx={{ mt: 0.5 }}>
+          {filtered.length} new posting{filtered.length === 1 ? '' : 's'} for you.
+        </Typography>
       </Box>
 
       {/* Search */}
       <TextField
         fullWidth
-        placeholder="Search postings — try “tutoring” or “website”…"
+        placeholder="Search postings…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         slotProps={{ input: { startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} /> } }}
@@ -208,9 +202,6 @@ export default function HomePage() {
               </Avatar>
               <Typography variant="h6" gutterBottom>
                 No postings match your filters
-              </Typography>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-                Try a different search term or clear the filters to see everything.
               </Typography>
               <Button
                 variant="outlined"
