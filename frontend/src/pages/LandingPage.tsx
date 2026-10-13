@@ -116,7 +116,7 @@ export default function LandingPage() {
 
       {/* Hero */}
       <Container maxWidth="lg">
-        <Grid container spacing={6} alignItems="center" sx={{ py: { xs: 6, md: 10 } }}>
+        <Grid container spacing={6} sx={{ py: { xs: 6, md: 10 }, alignItems: 'center' }}>
           <Grid size={{ xs: 12, md: 6 }}>
             <Chip
               label="Now live for Dalhousie students"
