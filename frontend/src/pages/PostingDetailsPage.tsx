@@ -22,7 +22,6 @@ import {
   LocationOn as LocationIcon,
   Event as EventIcon,
   Schedule as ScheduleIcon,
-  Star as StarIcon,
 } from '@mui/icons-material';
 import { postings } from '../lib/demoData';
 
@@ -99,7 +98,7 @@ export default function PostingDetailsPage() {
           <Card>
             <CardContent sx={{ p: 3.5 }}>
               <Typography variant="h6" gutterBottom>
-                What the poster is looking for
+                Requirements
               </Typography>
               <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mt: 1 }}>
                 {posting.requirements.map((r) => (
@@ -163,11 +162,8 @@ export default function PostingDetailsPage() {
                 disabled={applied}
                 onClick={() => setApplyOpen(true)}
               >
-                {applied ? 'Application sent ✓' : 'Apply for this job'}
+                {applied ? 'Applied ✓' : 'Apply'}
               </Button>
-              <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5, textAlign: 'center' }}>
-                The poster typically replies within a day.
-              </Typography>
             </CardContent>
           </Card>
           <Card>
@@ -177,9 +173,6 @@ export default function PostingDetailsPage() {
                 <Typography variant="subtitle1">{posting.poster}</Typography>
                 <Typography variant="body2" color="text.secondary">
                   {posting.posterProgram}
-                </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <StarIcon sx={{ color: '#F59E0B', fontSize: 16 }} /> 4.8 · 12 jobs completed
                 </Typography>
               </Box>
             </CardContent>
@@ -192,8 +185,7 @@ export default function PostingDetailsPage() {
         <DialogTitle>Apply for this posting</DialogTitle>
         <DialogContent>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5 }}>
-            Tell the poster why you are a good fit. Keep it short and specific — mention relevant
-            experience and when you are available.
+            Tell the poster why you are a good fit. Keep it short and specific.
           </Typography>
           <TextField
             label="Your note"
@@ -211,7 +203,7 @@ export default function PostingDetailsPage() {
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
           <Button onClick={() => setApplyOpen(false)}>Cancel</Button>
           <Button variant="contained" onClick={onSubmitApply} disabled={!note.trim()}>
-            Submit application
+            Submit
           </Button>
         </DialogActions>
       </Dialog>
