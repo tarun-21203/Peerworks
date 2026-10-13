@@ -6,7 +6,6 @@ import {
   Button,
   Card,
   CardContent,
-  Chip,
   Dialog,
   DialogActions,
   DialogContent,
@@ -60,7 +59,7 @@ export default function PostingDetailsPage() {
       </Box>
 
       <Grid container spacing={3}>
-        <Grid item xs={12} md={8}>
+        <Grid size={{xs: 12, md: 8}}>
           <Card sx={{ mb: 3 }}>
             <CardContent sx={{ p: 3 }}>
               <Typography variant="h6" gutterBottom>
@@ -87,7 +86,7 @@ export default function PostingDetailsPage() {
           </Card>
         </Grid>
 
-        <Grid item xs={12} md={4}>
+        <Grid size={{xs: 12, md: 4}}>
           <Card sx={{ mb: 3 }}>
             <CardContent sx={{ p: 3 }}>
               <Typography variant="h6" gutterBottom>
@@ -151,7 +150,7 @@ export default function PostingDetailsPage() {
             fullWidth
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            inputProps={{ maxLength: 500 }}
+            slotProps={{ input: { maxLength: 500 } }}
             helperText={`${note.length} / 500`}
             placeholder="Hi! I'd love to help with this — I have experience with…"
           />

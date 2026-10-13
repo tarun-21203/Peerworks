@@ -54,7 +54,7 @@ export const peerworkTheme = createTheme({
           textTransform: 'none',
           fontWeight: 600,
         },
-        containedPrimary: {
+        contained: {
           backgroundColor: '#1B4332',
           '&:hover': { backgroundColor: '#142F24' },
         },

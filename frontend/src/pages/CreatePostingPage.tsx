@@ -59,7 +59,7 @@ export default function CreatePostingPage() {
               multiline
               rows={5}
               fullWidth
-              inputProps={{ maxLength: 500 }}
+              slotProps={{ input: { maxLength: 500 } }}
               helperText={`${description.length} / 500`}
             />
             <FormControl fullWidth required>
