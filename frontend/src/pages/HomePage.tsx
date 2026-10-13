@@ -53,7 +53,7 @@ export default function HomePage() {
         placeholder="Search postings…"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} /> }}
+        slotProps={{ input: { startAdornment: <SearchIcon sx={{ mr: 1, color: 'text.secondary' }} /> } }}
         sx={{ mb: 2 }}
       />
       <Box sx={{ display: 'flex', gap: 2, mb: 3, flexWrap: 'wrap' }}>

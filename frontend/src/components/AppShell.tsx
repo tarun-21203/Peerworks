@@ -1,10 +1,9 @@
-import { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Avatar,
   Badge,
   Box,
-  Button,
   List,
   ListItemButton,
   ListItemIcon,

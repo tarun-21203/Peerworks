@@ -150,7 +150,7 @@ export default function PostingDetailsPage() {
             fullWidth
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            slotProps={{ input: { maxLength: 500 } }}
+            slotProps={{ htmlInput: { maxLength: 500 } }}
             helperText={`${note.length} / 500`}
             placeholder="Hi! I'd love to help with this — I have experience with…"
           />
