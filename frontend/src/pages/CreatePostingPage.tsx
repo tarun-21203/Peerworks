@@ -59,7 +59,7 @@ export default function CreatePostingPage() {
               multiline
               rows={5}
               fullWidth
-              slotProps={{ input: { maxLength: 500 } }}
+              slotProps={{ htmlInput: { maxLength: 500 } }}
               helperText={`${description.length} / 500`}
             />
             <FormControl fullWidth required>
@@ -96,7 +96,7 @@ export default function CreatePostingPage() {
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
                 required
-                InputLabelProps={{ shrink: true }}
+                slotProps={{ inputLabel: { shrink: true } }}
                 sx={{ flex: 1, minWidth: 160 }}
               />
               <TextField
