@@ -12,9 +12,9 @@ import {
 } from '@mui/material';
 import {
   Home as HomeIcon,
-  AddCircleOutline as CreateIcon,
+  AddCircleOutlined as CreateIcon,
   Assignment as ApplicationsIcon,
-  WorkOutline as PostingsIcon,
+  WorkOutlined as PostingsIcon,
   Person as ProfileIcon,
   Notifications as NotificationsIcon,
   Logout as LogoutIcon,
