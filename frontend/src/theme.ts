@@ -1,92 +1,179 @@
 import { createTheme } from '@mui/material/styles';
 
 /**
- * PeerWork design system, from the Figma file
- * "PeerWork – UI Design (Material UI)".
+ * PeerWork design system v2 — professional, calm, trustworthy.
  *
- * Brand: deep forest green. Page: very pale grey-green.
- * Cards: white with a light-grey border and gentle shadow.
+ * Brand: deep forest green on warm off-white neutrals. Inter throughout,
+ * tight heading tracking, soft layered shadows, generous radii. The aim is
+ * a product that looks considered rather than templated.
  */
+const GREEN = '#1B4332';
+const GREEN_DARK = '#12291F';
+const GREEN_MID = '#2E5C46';
+const GREEN_TINT = '#EAF3EC';
+const INK = '#111827';
+const INK_SOFT = '#5B6472';
+const BORDER = '#E7E5E0';
+const PAPER_BG = '#F7F7F4';
+
 export const peerworkTheme = createTheme({
   palette: {
     primary: {
-      main: '#1B4332', // deep forest green
-      dark: '#142F24',
-      light: '#2D5A3D',
+      main: GREEN,
+      dark: GREEN_DARK,
+      light: GREEN_MID,
       contrastText: '#FFFFFF',
     },
     secondary: {
-      main: '#E8F0E8', // pale mint / grey-green (sidebar active row)
-      contrastText: '#1B4332',
+      main: GREEN_TINT,
+      contrastText: GREEN,
     },
     background: {
-      default: '#F4F7F4', // very pale grey-green
+      default: PAPER_BG,
       paper: '#FFFFFF',
     },
     text: {
-      primary: '#1A1A1A',
-      secondary: '#6B7280',
-      disabled: '#9CA3AF',
+      primary: INK,
+      secondary: INK_SOFT,
+      disabled: '#9AA1AD',
     },
-    success: { main: '#22C55E' },
-    warning: { main: '#F59E0B' },
-    error: { main: '#EF4444' },
-    divider: '#E5E7EB',
+    success: { main: '#15803D', light: '#DCFCE7', contrastText: '#14532D' },
+    warning: { main: '#B45309', light: '#FEF3C7', contrastText: '#78350F' },
+    error: { main: '#B91C1C', light: '#FEE2E2', contrastText: '#7F1D1D' },
+    info: { main: '#1D4ED8', light: '#DBEAFE', contrastText: '#1E3A8A' },
+    divider: BORDER,
   },
   typography: {
-    fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif',
-    h1: { fontWeight: 700 },
-    h2: { fontWeight: 700 },
-    h3: { fontWeight: 700 },
-    h4: { fontWeight: 700 },
-    h5: { fontWeight: 600 },
-    h6: { fontWeight: 600 },
-    button: { fontWeight: 600, textTransform: 'none' },
+    fontFamily: '"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    h1: { fontWeight: 800, letterSpacing: '-0.03em', lineHeight: 1.08 },
+    h2: { fontWeight: 800, letterSpacing: '-0.025em', lineHeight: 1.12 },
+    h3: { fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.2 },
+    h4: { fontWeight: 700, letterSpacing: '-0.02em', lineHeight: 1.25 },
+    h5: { fontWeight: 700, letterSpacing: '-0.015em', lineHeight: 1.3 },
+    h6: { fontWeight: 700, letterSpacing: '-0.01em', lineHeight: 1.35 },
+    subtitle1: { fontWeight: 600, letterSpacing: '-0.01em' },
+    subtitle2: { fontWeight: 600, letterSpacing: '-0.005em' },
+    body1: { fontSize: '0.9375rem', lineHeight: 1.6 },
+    body2: { fontSize: '0.875rem', lineHeight: 1.55 },
+    button: { fontWeight: 600, textTransform: 'none', letterSpacing: '-0.01em' },
+    caption: { fontSize: '0.75rem', lineHeight: 1.45 },
+    overline: { fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' },
   },
   shape: {
-    borderRadius: 8,
+    borderRadius: 12,
   },
   components: {
+    MuiCssBaseline: {
+      styleOverrides: {
+        body: { backgroundColor: PAPER_BG, color: INK },
+      },
+    },
     MuiButton: {
       styleOverrides: {
         root: {
-          borderRadius: 8,
-          textTransform: 'none',
-          fontWeight: 600,
+          borderRadius: 10,
+          padding: '10px 20px',
+          fontSize: '0.9375rem',
+          boxShadow: 'none',
+          '&:active': { transform: 'translateY(0px)' },
         },
+        sizeSmall: { padding: '7px 14px', fontSize: '0.875rem' },
+        sizeLarge: { padding: '13px 26px', fontSize: '1rem' },
         contained: {
-          backgroundColor: '#1B4332',
-          '&:hover': { backgroundColor: '#142F24' },
+          backgroundColor: GREEN,
+          boxShadow: '0 1px 2px rgba(17,24,39,0.15)',
+          '&:hover': {
+            backgroundColor: GREEN_MID,
+            boxShadow: '0 6px 16px -6px rgba(27,67,50,0.45)',
+            transform: 'translateY(-1px)',
+          },
+        },
+        outlined: {
+          borderColor: '#D9D6CF',
+          color: INK,
+          '&:hover': { borderColor: '#A8A29E', backgroundColor: '#FAFAF8' },
+        },
+        text: {
+          color: GREEN,
+          '&:hover': { backgroundColor: GREEN_TINT },
         },
       },
     },
     MuiCard: {
       styleOverrides: {
         root: {
-          borderRadius: 14,
-          border: '1px solid #E5E7EB',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
-        },
-      },
-    },
-    MuiChip: {
-      styleOverrides: {
-        root: { borderRadius: 999, fontWeight: 600 },
-      },
-    },
-    MuiTextField: {
-      styleOverrides: {
-        root: {
-          '& .MuiOutlinedInput-root': {
-            borderRadius: 8,
-            backgroundColor: '#FFFFFF',
-          },
+          borderRadius: 16,
+          border: `1px solid ${BORDER}`,
+          boxShadow: '0 1px 2px rgba(17,24,39,0.04), 0 10px 30px -18px rgba(17,24,39,0.18)',
         },
       },
     },
     MuiPaper: {
       styleOverrides: {
-        rounded: { borderRadius: 14 },
+        rounded: { borderRadius: 16 },
+      },
+    },
+    MuiChip: {
+      styleOverrides: {
+        root: { borderRadius: 999, fontWeight: 600 },
+        sizeSmall: { height: 26, fontSize: '0.75rem' },
+      },
+    },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: {
+          borderRadius: 10,
+          backgroundColor: '#FFFFFF',
+          '& .MuiOutlinedInput-notchedOutline': { borderColor: '#D9D6CF' },
+          '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: '#A8A29E' },
+          '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
+            borderColor: GREEN,
+            borderWidth: 1.5,
+            boxShadow: '0 0 0 4px rgba(27,67,50,0.10)',
+          },
+        },
+        input: { padding: '12px 14px' },
+      },
+    },
+    MuiInputLabel: {
+      styleOverrides: {
+        root: { color: INK_SOFT, '&.Mui-focused': { color: GREEN } },
+      },
+    },
+    MuiTabs: {
+      styleOverrides: {
+        indicator: { backgroundColor: GREEN, height: 3, borderRadius: 3 },
+      },
+    },
+    MuiTab: {
+      styleOverrides: {
+        root: {
+          textTransform: 'none',
+          fontWeight: 600,
+          fontSize: '0.9375rem',
+          color: INK_SOFT,
+          '&.Mui-selected': { color: GREEN },
+        },
+      },
+    },
+    MuiDialog: {
+      styleOverrides: {
+        paper: { borderRadius: 20, border: `1px solid ${BORDER}` },
+      },
+    },
+    MuiListItemButton: {
+      styleOverrides: {
+        root: { borderRadius: 10 },
+      },
+    },
+    MuiAlert: {
+      styleOverrides: {
+        root: { borderRadius: 12, fontWeight: 500 },
+      },
+    },
+    MuiAvatar: {
+      styleOverrides: {
+        root: { fontWeight: 700 },
       },
     },
   },
