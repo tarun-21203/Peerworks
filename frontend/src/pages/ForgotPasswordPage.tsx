@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Alert, Box, Button, Container, Link, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Link, TextField } from '@mui/material';
 import { apiErrorMessage, forgotPassword } from '../lib/api';
+import AuthLayout from '../components/AuthLayout';
 
-/** Requests a password reset link. Always shows the same message (no enumeration). */
+/** Requests a password reset link. Always shows the same message (no enumeration). Logic unchanged. */
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
@@ -21,47 +22,35 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <Container maxWidth="sm">
-      <Box sx={{ mt: 8 }}>
-        <Typography variant="h4" gutterBottom>
-          Forgot your password?
-        </Typography>
-
-        {sent ? (
-          <Alert severity="info" sx={{ mt: 2 }}>
-            If the email is registered, a password reset link is on its way. It expires in 1 hour.
-          </Alert>
-        ) : (
-          <Box component="form" onSubmit={onSubmit} sx={{ mt: 2 }}>
-            <Typography variant="body2" color="text.secondary" gutterBottom>
-              Enter your Dal email and we will send you a link to choose a new password.
-            </Typography>
-            {error && (
-              <Alert severity="error" sx={{ mt: 2 }}>
-                {error}
-              </Alert>
-            )}
-            <TextField
-              label="Dal email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              fullWidth
-              sx={{ mt: 2 }}
-            />
-            <Button type="submit" variant="contained" fullWidth sx={{ mt: 2 }}>
-              Send reset link
-            </Button>
-          </Box>
-        )}
-
-        <Box sx={{ mt: 3 }}>
-          <Link component={RouterLink} to="/login">
-            Back to log in
-          </Link>
+    <AuthLayout
+      title="Forgot your password?"
+      subtitle="Enter your Dal email and we will send you a link to choose a new password."
+    >
+      {sent ? (
+        <Alert severity="info">
+          If the email is registered, a password reset link is on its way. It expires in 1 hour.
+        </Alert>
+      ) : (
+        <Box component="form" onSubmit={onSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          {error && <Alert severity="error">{error}</Alert>}
+          <TextField
+            label="Dal email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            fullWidth
+          />
+          <Button type="submit" variant="contained" size="large" fullWidth>
+            Send reset link
+          </Button>
         </Box>
+      )}
+      <Box sx={{ mt: 3, textAlign: 'center' }}>
+        <Link component={RouterLink} to="/login">
+          Back to log in
+        </Link>
       </Box>
-    </Container>
+    </AuthLayout>
   );
 }
