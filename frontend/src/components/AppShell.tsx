@@ -4,7 +4,6 @@ import {
   Avatar,
   Badge,
   Box,
-  Button,
   IconButton,
   List,
   ListItemButton,
@@ -20,7 +19,6 @@ import {
   Person as ProfileIcon,
   Notifications as NotificationsIcon,
   Logout as LogoutIcon,
-  Add as AddIcon,
 } from '@mui/icons-material';
 import { useAuth } from '../auth/AuthContext';
 import Logo from './Logo';
@@ -35,13 +33,13 @@ const NAV = [
   { label: 'Notifications', path: '/notifications', icon: <NotificationsIcon fontSize="small" />, badge: 2 },
 ];
 
-const TITLES: Record<string, { title: string; subtitle: string }> = {
-  '/': { title: 'Home', subtitle: 'Postings from fellow Dal students' },
-  '/create-posting': { title: 'Create posting', subtitle: 'Describe the help you need' },
-  '/applications': { title: 'My applications', subtitle: 'Track what you applied for' },
-  '/postings': { title: 'My postings', subtitle: 'Manage your open postings' },
-  '/profile': { title: 'Profile', subtitle: 'How others see you on PeerWork' },
-  '/notifications': { title: 'Notifications', subtitle: 'Updates on your postings and applications' },
+const TITLES: Record<string, string> = {
+  '/': 'Home',
+  '/create-posting': 'Create posting',
+  '/applications': 'My applications',
+  '/postings': 'My postings',
+  '/profile': 'Profile',
+  '/notifications': 'Notifications',
 };
 
 export default function AppShell({ children }: { children: ReactNode }) {
@@ -77,17 +75,6 @@ export default function AppShell({ children }: { children: ReactNode }) {
         <Box sx={{ px: 1, mb: 3 }}>
           <Logo />
         </Box>
-
-        <Button
-          component={RouterLink}
-          to="/create-posting"
-          variant="contained"
-          startIcon={<AddIcon />}
-          fullWidth
-          sx={{ mb: 3 }}
-        >
-          Post a job
-        </Button>
 
         <Typography variant="overline" color="text.secondary" sx={{ px: 1.5, mb: 1 }}>
           Menu
@@ -189,22 +176,9 @@ export default function AppShell({ children }: { children: ReactNode }) {
             </Box>
             <Box sx={{ flexGrow: 1 }}>
               <Typography variant="h6" sx={{ lineHeight: 1.2 }}>
-                {page.title}
-              </Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ display: { xs: 'none', sm: 'block' } }}>
-                {page.subtitle}
+                {page}
               </Typography>
             </Box>
-            <IconButton
-              component={RouterLink}
-              to="/notifications"
-              aria-label="Notifications"
-              sx={{ bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}
-            >
-              <Badge badgeContent={2} color="error" sx={{ '& .MuiBadge-badge': { fontSize: 10, height: 16, minWidth: 16 } }}>
-                <NotificationsIcon fontSize="small" />
-              </Badge>
-            </IconButton>
             <Avatar
               component={RouterLink}
               to="/profile"
