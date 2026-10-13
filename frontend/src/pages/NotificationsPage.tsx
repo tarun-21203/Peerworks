@@ -23,14 +23,9 @@ export default function NotificationsPage() {
   return (
     <Box>
       <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2, mb: 3.5 }}>
-        <Box>
-          <Typography variant="h3" gutterBottom>
-            Notifications
-          </Typography>
-          <Typography variant="body1" color="text.secondary">
-            {unreadCount === 0 ? 'All caught up.' : `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}.`}
-          </Typography>
-        </Box>
+        <Typography variant="h3">
+          Notifications
+        </Typography>
         {unreadCount > 0 && (
           <Button variant="text" onClick={() => setItems(items.map((n) => ({ ...n, unread: false })))}>
             Mark all as read
@@ -85,10 +80,7 @@ export default function NotificationsPage() {
                 <EmptyIcon />
               </Avatar>
               <Typography variant="h6" gutterBottom>
-                Nothing here
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {tab === 'unread' ? 'No unread notifications.' : 'No notifications yet.'}
+                Nothing here.
               </Typography>
             </CardContent>
           </Card>

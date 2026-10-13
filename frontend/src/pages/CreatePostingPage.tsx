@@ -44,8 +44,7 @@ export default function CreatePostingPage() {
         Create a posting
       </Typography>
       <Typography variant="body1" color="text.secondary" sx={{ mb: 3.5, maxWidth: 640 }}>
-        Describe the task you need help with. Be specific about what is involved and what fair
-        pay looks like — good postings get applications within a day.
+        Describe the task you need help with. Other students will see it on Home.
       </Typography>
       <Card>
         <CardContent sx={{ p: { xs: 3, md: 4 } }}>
@@ -72,7 +71,7 @@ export default function CreatePostingPage() {
                   rows={5}
                   fullWidth
                   slotProps={{ htmlInput: { maxLength: 500 } }}
-                  helperText={`${description.length} / 500 — say what needs doing, what you already have, and what “done” looks like.`}
+                  helperText={`${description.length} / 500`}
                 />
                 <FormControl fullWidth required>
                   <InputLabel>Category</InputLabel>
@@ -143,13 +142,10 @@ export default function CreatePostingPage() {
                 pt: 2,
                 borderTop: '1px solid',
                 borderColor: 'divider',
-                justifyContent: 'space-between',
+                justifyContent: 'flex-end',
                 flexWrap: 'wrap',
               }}
             >
-              <Typography variant="body2" color="text.secondary" sx={{ alignSelf: 'center' }}>
-                Your posting goes live immediately.
-              </Typography>
               <Box sx={{ display: 'flex', gap: 1.5 }}>
                 <Button type="button" variant="text" onClick={() => navigate('/')}>
                   Cancel

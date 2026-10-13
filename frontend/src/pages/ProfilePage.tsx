@@ -18,9 +18,6 @@ export default function ProfilePage() {
       <Typography variant="h3" gutterBottom>
         Profile
       </Typography>
-      <Typography variant="body1" color="text.secondary" sx={{ mb: 3.5 }}>
-        This is how other students see you when you post or apply.
-      </Typography>
 
       <Card sx={{ mb: 3 }}>
         <CardContent sx={{ p: { xs: 3, md: 4 }, display: 'flex', gap: 3, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -41,8 +38,8 @@ export default function ProfilePage() {
       </Card>
 
       <Grid container spacing={3}>
-        <Grid size={{ xs: 12, md: 8 }}>
-          <Card sx={{ height: '100%' }}>
+        <Grid size={{ xs: 12 }}>
+          <Card>
             <CardContent sx={{ p: 3.5 }}>
               <Typography variant="h6" gutterBottom>
                 About
@@ -66,27 +63,6 @@ export default function ProfilePage() {
                   <Chip key={s} label={s} variant="outlined" />
                 ))}
               </Box>
-            </CardContent>
-          </Card>
-        </Grid>
-        <Grid size={{ xs: 12, md: 4 }}>
-          <Card sx={{ height: '100%' }}>
-            <CardContent sx={{ p: 3.5 }}>
-              <Typography variant="h6" gutterBottom>
-                Reputation
-              </Typography>
-              <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, mt: 1 }}>
-                <Typography variant="h2" color="primary.main">
-                  4.8
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  / 5 · 12 reviews
-                </Typography>
-              </Box>
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
-                Rated by students you have worked with. Complete jobs and communicate clearly to
-                keep it high.
-              </Typography>
             </CardContent>
           </Card>
         </Grid>
