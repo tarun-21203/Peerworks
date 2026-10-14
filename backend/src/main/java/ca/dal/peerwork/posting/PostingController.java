@@ -4,6 +4,9 @@ import ca.dal.peerwork.common.ApiResponse;
 import ca.dal.peerwork.posting.dto.CreatePostingRequest;
 import ca.dal.peerwork.posting.dto.PostingDetailDto;
 import ca.dal.peerwork.posting.dto.PostingSummaryDto;
+import ca.dal.peerwork.application.dto.ApplicationDto;
+import ca.dal.peerwork.application.dto.ApplyPostingRequest;
+import ca.dal.peerwork.service.ApplicationService;
 import ca.dal.peerwork.service.PostingService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -23,9 +26,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class PostingController {
 
     private final PostingService postingService;
+    private final ApplicationService applicationService;
 
-    public PostingController(PostingService postingService) {
+    public PostingController(PostingService postingService, ApplicationService applicationService) {
         this.postingService = postingService;
+        this.applicationService = applicationService;
     }
 
     @GetMapping
@@ -52,6 +57,16 @@ public class PostingController {
         PostingDetailDto created = postingService.createPosting(request, currentUserId);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Posting created successfully", created));
+    }
+
+    @PostMapping("/{id}/applications")
+    public ResponseEntity<ApiResponse<ApplicationDto>> applyToPosting(
+            @PathVariable("id") Long postingId,
+            @Valid @RequestBody ApplyPostingRequest request,
+            @AuthenticationPrincipal Long currentUserId) {
+        ApplicationDto application = applicationService.applyToPosting(postingId, request, currentUserId);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Application submitted successfully", application));
     }
 
     @GetMapping("/my")

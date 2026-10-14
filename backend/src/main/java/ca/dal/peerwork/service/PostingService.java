@@ -49,9 +49,20 @@ public class PostingService {
         List<Posting> postings = postingRepository.findOpenPostingsWithFilters(
                 PostingStatus.OPEN, cleanedDomain, commitment, cleanedQuery);
 
-        Map<Long, String> departments = profileRepository.findAll().stream()
-                .filter(p -> p.getUser() != null && p.getDepartment() != null)
-                .collect(Collectors.toMap(p -> p.getUser().getId(), Profile::getDepartment, (a, b) -> a));
+        Map<Long, String> departments =
+                postings.isEmpty()
+                        ? Map.of()
+                        : profileRepository
+                                .findByUserIdsWithDepartment(
+                                        postings.stream()
+                                                .map(posting -> posting.getPoster().getId())
+                                                .distinct()
+                                                .toList())
+                                .stream()
+                                .collect(
+                                        Collectors.toMap(
+                                                profile -> profile.getUser().getId(),
+                                                Profile::getDepartment));
 
         return postings.stream().map(p -> mapToSummary(p, departments)).toList();
     }
