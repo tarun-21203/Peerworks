@@ -21,8 +21,8 @@ import { postingService } from '../services/postingService';
 import type { CommitmentType } from '../types';
 
 /**
- * US-07 Create a Posting. Form layout adapted from Tarun's UI-only page on feature/auth,
- * with fields matched to POST /api/v1/postings. The API owns the required-field rules:
+ * US-07 Create a Posting, laid out per the Figma "Create a posting" frame, with fields matched
+ * to POST /api/v1/postings. The API owns the required-field rules:
  * the form sends whatever was typed and shows each `fieldErrors` message under its field.
  */
 const DOMAIN_OPTIONS = ['Software', 'Data Science', 'Design', 'Research', 'Tutoring'];
@@ -48,7 +48,7 @@ export default function CreatePostingPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [skillNeeded, setSkillNeeded] = useState('');
-  const [domain, setDomain] = useState('');
+  const [domain, setDomain] = useState('Software');
   const [timeCommitment, setTimeCommitment] = useState('');
   const [commitmentType, setCommitmentType] = useState<CommitmentType>('PART_TIME');
   const [compensation, setCompensation] = useState('');
@@ -93,126 +93,100 @@ export default function CreatePostingPage() {
 
   return (
     <Layout>
-      <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', mb: 1 }}>
-        Create posting
-      </Typography>
-      <Typography sx={{ color: '#6B7280', mb: 3.5, maxWidth: 640 }}>
-        Describe the task you need help with. Other students will see it on Home.
-      </Typography>
-      <Card sx={{ maxWidth: 760 }}>
-        <CardContent sx={{ p: { xs: 3, md: 4 } }}>
-          <Box
-            component="form"
-            noValidate
-            onSubmit={onSubmit}
-            sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}
-          >
-            {formError && <Alert severity="error">{formError}</Alert>}
+      <Box sx={{ maxWidth: 860 }}>
+        <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', mb: 1 }}>
+          Create a posting
+        </Typography>
+        <Typography sx={{ color: '#374151', mb: 3.5 }}>
+          Tell students what you need help with. Your posting goes live as soon as you publish it.
+        </Typography>
+        <Card
+          elevation={0}
+          sx={{ border: '1px solid #E5E7EB', borderRadius: '12px', backgroundColor: '#FFFFFF' }}
+        >
+          <CardContent sx={{ p: { xs: 3, md: 3.5 } }}>
+            <Box
+              component="form"
+              noValidate
+              onSubmit={onSubmit}
+              sx={{
+                display: 'grid',
+                gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+                gap: 2.5,
+              }}
+            >
+              {formError && (
+                <Alert severity="error" sx={{ gridColumn: '1 / -1' }}>
+                  {formError}
+                </Alert>
+              )}
 
-            <Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700 }} gutterBottom>
-                The task
-              </Typography>
-              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                <TextField
-                  label="Title"
-                  value={title}
-                  onChange={(e) => {
-                    setTitle(e.target.value);
-                    clearError('title');
-                  }}
-                  required
-                  fullWidth
-                  placeholder="e.g. Help building a personal portfolio website"
-                  error={!!fieldErrors.title}
-                  helperText={fieldErrors.title}
-                />
-                <TextField
-                  label="Description"
-                  value={description}
-                  onChange={(e) => {
-                    setDescription(e.target.value);
-                    clearError('description');
-                  }}
-                  required
-                  multiline
-                  rows={5}
-                  fullWidth
-                  error={!!fieldErrors.description}
-                  helperText={fieldErrors.description}
-                />
-                <TextField
-                  label="Skill needed"
-                  value={skillNeeded}
-                  onChange={(e) => {
-                    setSkillNeeded(e.target.value);
-                    clearError('skillNeeded');
-                  }}
-                  required
-                  fullWidth
-                  placeholder="e.g. React, Python, Figma"
-                  error={!!fieldErrors.skillNeeded}
-                  helperText={fieldErrors.skillNeeded}
-                />
-                <FormControl fullWidth required error={!!fieldErrors.domain}>
-                  <InputLabel id="domain-label">Domain</InputLabel>
-                  <Select
-                    labelId="domain-label"
-                    value={domain}
-                    label="Domain"
-                    onChange={(e) => {
-                      setDomain(e.target.value);
-                      clearError('domain');
-                    }}
-                  >
-                    {DOMAIN_OPTIONS.map((d) => (
-                      <MenuItem key={d} value={d}>
-                        {d}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                  {fieldErrors.domain && <FormHelperText>{fieldErrors.domain}</FormHelperText>}
-                </FormControl>
-              </Box>
-            </Box>
+              <TextField
+                label="Title"
+                value={title}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  clearError('title');
+                }}
+                error={!!fieldErrors.title}
+                helperText={fieldErrors.title}
+                sx={{ gridColumn: '1 / -1' }}
+              />
+              <TextField
+                label="Description"
+                value={description}
+                onChange={(e) => {
+                  setDescription(e.target.value);
+                  clearError('description');
+                }}
+                multiline
+                rows={5}
+                error={!!fieldErrors.description}
+                helperText={fieldErrors.description}
+                sx={{ gridColumn: '1 / -1' }}
+              />
 
-            <Box>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700 }} gutterBottom>
-                Pay &amp; schedule
-              </Typography>
-              <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-                <TextField
-                  label="Time commitment"
-                  value={timeCommitment}
+              <FormControl error={!!fieldErrors.domain}>
+                <InputLabel id="domain-label">Domain</InputLabel>
+                <Select
+                  labelId="domain-label"
+                  value={domain}
+                  label="Domain"
                   onChange={(e) => {
-                    setTimeCommitment(e.target.value);
-                    clearError('timeCommitment');
+                    setDomain(e.target.value);
+                    clearError('domain');
                   }}
-                  required
-                  placeholder="e.g. 5 hrs/week"
-                  error={!!fieldErrors.timeCommitment}
-                  helperText={fieldErrors.timeCommitment}
-                  sx={{ flex: 1, minWidth: 200 }}
-                />
-                <TextField
-                  label="Compensation (per hour)"
-                  type="number"
-                  value={compensation}
-                  onChange={(e) => {
-                    setCompensation(e.target.value);
-                    clearError('compensation');
-                  }}
-                  required
-                  error={!!fieldErrors.compensation}
-                  helperText={fieldErrors.compensation}
-                  slotProps={{
-                    input: { startAdornment: <InputAdornment position="start">$</InputAdornment> },
-                    htmlInput: { min: 0, step: '0.01' },
-                  }}
-                  sx={{ flex: 1, minWidth: 200 }}
-                />
-              </Box>
-              <FormControl fullWidth sx={{ mt: 2 }} error={!!fieldErrors.commitmentType}>
+                >
+                  {DOMAIN_OPTIONS.map((d) => (
+                    <MenuItem key={d} value={d}>
+                      {d}
+                    </MenuItem>
+                  ))}
+                </Select>
+                {fieldErrors.domain && <FormHelperText>{fieldErrors.domain}</FormHelperText>}
+              </FormControl>
+              <TextField
+                label="Skill needed"
+                value={skillNeeded}
+                onChange={(e) => {
+                  setSkillNeeded(e.target.value);
+                  clearError('skillNeeded');
+                }}
+                error={!!fieldErrors.skillNeeded}
+                helperText={fieldErrors.skillNeeded}
+              />
+
+              <TextField
+                label="Time commitment"
+                value={timeCommitment}
+                onChange={(e) => {
+                  setTimeCommitment(e.target.value);
+                  clearError('timeCommitment');
+                }}
+                error={!!fieldErrors.timeCommitment}
+                helperText={fieldErrors.timeCommitment ?? 'For example, 10 hours/week'}
+              />
+              <FormControl error={!!fieldErrors.commitmentType}>
                 <InputLabel id="commitment-label">Commitment type</InputLabel>
                 <Select
                   labelId="commitment-label"
@@ -230,28 +204,64 @@ export default function CreatePostingPage() {
                   <FormHelperText>{fieldErrors.commitmentType}</FormHelperText>
                 )}
               </FormControl>
-            </Box>
 
-            <Box
-              sx={{
-                display: 'flex',
-                gap: 1.5,
-                pt: 2,
-                borderTop: '1px solid',
-                borderColor: 'divider',
-                justifyContent: 'flex-end',
-              }}
-            >
-              <Button type="button" variant="text" onClick={() => navigate('/')}>
-                Cancel
-              </Button>
-              <Button type="submit" variant="contained" size="large" disabled={submitting}>
-                {submitting ? 'Publishing…' : 'Publish posting'}
-              </Button>
+              <TextField
+                label="Compensation per hour"
+                type="number"
+                value={compensation}
+                onChange={(e) => {
+                  setCompensation(e.target.value);
+                  clearError('compensation');
+                }}
+                error={!!fieldErrors.compensation}
+                helperText={fieldErrors.compensation}
+                slotProps={{
+                  input: { startAdornment: <InputAdornment position="start">$</InputAdornment> },
+                  htmlInput: { min: 0, step: '0.01' },
+                }}
+              />
+
+              <Box
+                sx={{
+                  gridColumn: '1 / -1',
+                  display: 'flex',
+                  gap: 2,
+                  justifyContent: 'flex-end',
+                  alignItems: 'center',
+                  mt: 0.5,
+                }}
+              >
+                <Button
+                  type="button"
+                  variant="text"
+                  onClick={() => navigate('/')}
+                  sx={{ textTransform: 'none', fontWeight: 600, fontSize: '1rem', color: '#1B4D3E' }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="submit"
+                  variant="contained"
+                  disableElevation
+                  disabled={submitting}
+                  sx={{
+                    px: 3,
+                    py: 1.2,
+                    borderRadius: '8px',
+                    textTransform: 'none',
+                    fontWeight: 600,
+                    fontSize: '1rem',
+                    backgroundColor: '#1B4D3E',
+                    '&:hover': { backgroundColor: '#163F33' },
+                  }}
+                >
+                  {submitting ? 'Publishing…' : 'Publish posting'}
+                </Button>
+              </Box>
             </Box>
-          </Box>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </Box>
     </Layout>
   );
 }
