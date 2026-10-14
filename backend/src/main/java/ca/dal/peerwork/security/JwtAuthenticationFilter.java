@@ -63,14 +63,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         String path = request.getRequestURI();
-
-        if (isPublic(path)) {
-            filterChain.doFilter(request, response);
-            return;
-        }
+        boolean isPublicGet = "GET".equalsIgnoreCase(request.getMethod())
+                && (pathMatcher.match("/api/v1/postings", path)
+                        || (pathMatcher.match("/api/v1/postings/*", path) && !path.endsWith("/my") && !path.contains("/applications")));
 
         String header = request.getHeader("Authorization");
         if (header == null || !header.startsWith("Bearer ")) {
+            if (isPublic(path) || isPublicGet) {
+                filterChain.doFilter(request, response);
+                return;
+            }
             writeError(response, HttpStatus.UNAUTHORIZED, "Authentication required. Please log in.");
             return;
         }

@@ -1,0 +1,63 @@
+package ca.dal.peerwork.posting;
+
+import ca.dal.peerwork.common.ApiResponse;
+import ca.dal.peerwork.posting.dto.CreatePostingRequest;
+import ca.dal.peerwork.posting.dto.PostingDetailDto;
+import ca.dal.peerwork.posting.dto.PostingSummaryDto;
+import ca.dal.peerwork.service.PostingService;
+import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/postings")
+public class PostingController {
+
+    private final PostingService postingService;
+
+    public PostingController(PostingService postingService) {
+        this.postingService = postingService;
+    }
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<PostingSummaryDto>>> getOpenPostings(
+            @RequestParam(required = false) String domain,
+            @RequestParam(required = false) String commitmentType,
+            @RequestParam(required = false, name = "q") String query) {
+        List<PostingSummaryDto> postings = postingService.getOpenPostings(domain, commitmentType, query);
+        return ResponseEntity.ok(ApiResponse.success(postings));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<ApiResponse<PostingDetailDto>> getPostingById(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Long currentUserId) {
+        PostingDetailDto details = postingService.getPostingDetails(id, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success(details));
+    }
+
+    @PostMapping
+    public ResponseEntity<ApiResponse<PostingDetailDto>> createPosting(
+            @Valid @RequestBody CreatePostingRequest request,
+            @AuthenticationPrincipal Long currentUserId) {
+        PostingDetailDto created = postingService.createPosting(request, currentUserId);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Posting created successfully", created));
+    }
+
+    @GetMapping("/my")
+    public ResponseEntity<ApiResponse<List<PostingSummaryDto>>> getMyPostings(
+            @AuthenticationPrincipal Long currentUserId) {
+        List<PostingSummaryDto> myPostings = postingService.getUserPostings(currentUserId);
+        return ResponseEntity.ok(ApiResponse.success(myPostings));
+    }
+}
