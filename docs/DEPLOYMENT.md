@@ -2,21 +2,29 @@
 
 Every merge to `dev` triggers the `deploy` job, which ships the app over
 SSH — same shape as the reference team's `deploy:development`. The job
-picks its target at runtime:
+deploys to **every configured target**:
 
-1. **Course VM** (primary): if `COURSE_VM_HOST` is SSH-reachable, deploy there.
-2. **Cloud VM** (fallback): otherwise deploy to the cloud VM, like the
-   reference team's GCP VM.
+1. **Course VM**: if `COURSE_VM_HOST` is SSH-reachable, deploy there.
+   Reachable only from Dal network / VPN.
+2. **Cloud VM**: if `CLOUD_VM_HOST` and `CLOUD_VM_SSH_KEY` are set, deploy
+   there too. Public IP, reachable from everywhere — this is the URL to
+   share with anyone outside Dal network.
+
+A target that is not configured is skipped; a configured target that fails
+fails the job.
 
 ## Targets
 
-|            | Course VM                              | Cloud VM (fallback)              |
+|            | Course VM                              | Cloud VM (public)                |
 | ---------- | -------------------------------------- | -------------------------------- |
 | Host       | `csci5308-vm3.research.cs.dal.ca`      | public IP of your cloud VM       |
 | URL        | `https://<course-vm-public-ip>.sslip.io` | `https://<cloud-ip>.sslip.io`  |
 | CI vars    | `COURSE_VM_*`                          | `CLOUD_VM_*`                     |
 
 The database (`db-5308.cs.dal.ca`) is external and shared by both targets.
+Both targets get the same `.env` (one `DB_URL`). If the cloud VM cannot
+reach the course database, it will need its own database — test
+reachability from the VM before relying on the cloud URL.
 
 ## One-time VM provisioning (run on the VM)
 
@@ -98,10 +106,11 @@ sudo systemctl reload caddy
 | `CLOUD_VM_URL`      | —                             | `https://<ip>.sslip.io`      |
 
 Plus every name in `ci/deploy-env-vars.txt` (DB, JWT, mail, Google).
-`FRONTEND_BASE_URL` is set automatically from the chosen target's URL.
+`FRONTEND_BASE_URL` is set automatically from each target's URL (the `.env`
+is rendered per target).
 
 ## Verifying
 
 After a `dev` merge, the job smoke-checks `http://127.0.0.1:8080/api/v1/health`
-on the VM and `$TARGET_URL/api/v1/health` publicly. The environment URL in
-GitLab always points at whichever target was deployed.
+on each VM and that target's URL publicly. The environment URL in
+GitLab points at the cloud (public) URL.

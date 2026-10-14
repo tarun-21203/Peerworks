@@ -132,7 +132,7 @@ deploy:
   image: alpine:3.20
   environment:
     name: production
-    url: $TARGET_URL
+    url: $CLOUD_VM_URL
   variables:
     DEPLOY_PATH: "/srv/peerwork"
   needs:
@@ -144,53 +144,69 @@ deploy:
     - apk add --no-cache openssh-client rsync curl netcat-openbsd python3
   script:
     - |
-      # --- pick deploy target: course VM if reachable, else cloud fallback ---
+      # Deploy to every configured target: the course VM (Dal network only)
+      # and the cloud VM (public, reachable from everywhere). A target that is
+      # not configured is skipped; a configured target that fails fails the job.
+      deploy_to() {
+        TARGET_HOST="$1"; TARGET_USER="$2"; TARGET_KEY="$3"; TARGET_URL="$4"
+        echo "=== Deploying to $TARGET_URL ($TARGET_HOST) ==="
+        cp "$TARGET_KEY" ~/.ssh/deploy_key || return 1
+        chmod 600 ~/.ssh/deploy_key
+        ssh-keyscan -H "$TARGET_HOST" >> ~/.ssh/known_hosts || true
+        export FRONTEND_BASE_URL="$TARGET_URL"
+        python3 ci/render_env.py ci/deploy-env-vars.txt > /tmp/app.env || return 1
+        scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes /tmp/app.env "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/backend/.env.new" || return 1
+        ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET_USER@$TARGET_HOST" "mv $DEPLOY_PATH/backend/.env.new $DEPLOY_PATH/backend/.env && chmod 600 $DEPLOY_PATH/backend/.env" || return 1
+        JAR=$(ls backend/target/peerwork-backend-*.jar | head -1)
+        rsync -az --delete -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes" "$JAR" "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/backend/app.jar" || return 1
+        rsync -az --delete -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes" frontend/dist/ "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/web/" || return 1
+        ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET_USER@$TARGET_HOST" "sudo systemctl restart peerwork-api" || return 1
+        for i in $(seq 1 12); do
+          if ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET_USER@$TARGET_HOST" "curl -fs http://127.0.0.1:8080/api/v1/health"; then
+            echo "API is up on $TARGET_HOST."
+            break
+          fi
+          if [ "$i" = "12" ]; then echo "API did not come up after deploy on $TARGET_HOST."; return 1; fi
+          sleep 5
+        done
+        for i in $(seq 1 6); do
+          if ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET_USER@$TARGET_HOST" "curl -fs $TARGET_URL/api/v1/health"; then
+            echo "Deploy verified at $TARGET_URL."
+            return 0
+          fi
+          if [ "$i" = "6" ]; then echo "Public URL health check failed after deploy to $TARGET_URL."; return 1; fi
+          sleep 5
+        done
+      }
+      mkdir -p ~/.ssh && chmod 700 ~/.ssh
+      FAILED=0
+      DEPLOYED=""
       if [ -n "$COURSE_VM_HOST" ] && nc -z -w 10 "$COURSE_VM_HOST" 22 2>/dev/null; then
-        echo "Course VM reachable - deploying to course VM."
-        TARGET_HOST="$COURSE_VM_HOST"
-        TARGET_USER="$COURSE_VM_USER"
-        TARGET_KEY="$COURSE_VM_SSH_KEY"
-        TARGET_URL="$COURSE_VM_URL"
-      elif [ -n "$CLOUD_VM_HOST" ] && [ -n "$CLOUD_VM_SSH_KEY" ]; then
-        echo "Course VM unreachable - falling back to cloud VM."
-        TARGET_HOST="$CLOUD_VM_HOST"
-        TARGET_USER="$CLOUD_VM_USER"
-        TARGET_KEY="$CLOUD_VM_SSH_KEY"
-        TARGET_URL="$CLOUD_VM_URL"
+        if deploy_to "$COURSE_VM_HOST" "$COURSE_VM_USER" "$COURSE_VM_SSH_KEY" "$COURSE_VM_URL"; then
+          DEPLOYED="$DEPLOYED course"
+        else
+          echo "Deploy to course VM FAILED."
+          FAILED=1
+        fi
       else
+        echo "Course VM not configured or unreachable - skipping."
+      fi
+      if [ -n "$CLOUD_VM_HOST" ] && [ -n "$CLOUD_VM_SSH_KEY" ]; then
+        if deploy_to "$CLOUD_VM_HOST" "$CLOUD_VM_USER" "$CLOUD_VM_SSH_KEY" "$CLOUD_VM_URL"; then
+          DEPLOYED="$DEPLOYED cloud"
+        else
+          echo "Deploy to cloud VM FAILED."
+          FAILED=1
+        fi
+      else
+        echo "Cloud VM not configured - skipping."
+      fi
+      if [ -z "$DEPLOYED" ]; then
         echo "No deploy target configured - skipping."
         exit 0
       fi
-    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
-    - cp "$TARGET_KEY" ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
-    - ssh-keyscan -H "$TARGET_HOST" >> ~/.ssh/known_hosts
-    - SSH_CMD="ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes"
-    - export FRONTEND_BASE_URL="$TARGET_URL"
-    - python3 ci/render_env.py ci/deploy-env-vars.txt > /tmp/app.env
-    - scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes /tmp/app.env "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/backend/.env.new"
-    - $SSH_CMD "$TARGET_USER@$TARGET_HOST" "mv $DEPLOY_PATH/backend/.env.new $DEPLOY_PATH/backend/.env && chmod 600 $DEPLOY_PATH/backend/.env"
-    - JAR=$(ls backend/target/peerwork-backend-*.jar | head -1)
-    - rsync -az --delete -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes" "$JAR" "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/backend/app.jar"
-    - rsync -az --delete -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes" frontend/dist/ "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/web/"
-    - $SSH_CMD "$TARGET_USER@$TARGET_HOST" "sudo systemctl restart peerwork-api"
-    - |
-      for i in $(seq 1 12); do
-        if $SSH_CMD "$TARGET_USER@$TARGET_HOST" "curl -fs http://127.0.0.1:8080/api/v1/health"; then
-          echo "API is up on the VM."
-          break
-        fi
-        if [ "$i" = "12" ]; then echo "API did not come up after deploy."; exit 1; fi
-        sleep 5
-      done
-    - |
-      for i in $(seq 1 6); do
-        if $SSH_CMD "$TARGET_USER@$TARGET_HOST" "curl -fs $TARGET_URL/api/v1/health"; then
-          echo "Deploy verified at $TARGET_URL."
-          break
-        fi
-        if [ "$i" = "6" ]; then echo "Public URL health check failed after deploy."; exit 1; fi
-        sleep 5
-      done
+      echo "Deployed to:$DEPLOYED"
+      if [ "$FAILED" = "1" ]; then echo "One or more deploys failed."; exit 1; fi
   rules:
     - if: $CI_COMMIT_BRANCH == "dev"
 
