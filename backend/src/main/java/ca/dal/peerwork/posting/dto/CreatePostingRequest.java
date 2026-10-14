@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 public record CreatePostingRequest(
         @NotBlank(message = "Title is required") String title,
         @NotBlank(message = "Description is required") String description,
-        String skillNeeded,
+        @NotBlank(message = "Skill needed is required") String skillNeeded,
         @NotBlank(message = "Domain is required") String domain,
         @NotBlank(message = "Time commitment is required") String timeCommitment,
         @NotBlank(message = "Commitment type is required") String commitmentType,

@@ -37,7 +37,8 @@ export interface CreatePostingInput {
   domain: string;
   timeCommitment: string;
   commitmentType: CommitmentType;
-  compensation: number;
+  // null when the box is left empty; the API then returns "Compensation is required".
+  compensation: number | null;
 }
 
 export interface Application {

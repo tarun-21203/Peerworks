@@ -6,6 +6,7 @@ import ProtectedRoute from './auth/ProtectedRoute';
 import { afterLoginPath } from './auth/redirect';
 import Layout from './components/Layout';
 import BrowsePostingsPage from './pages/BrowsePostingsPage';
+import CreatePostingPage from './pages/CreatePostingPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
@@ -86,10 +87,7 @@ export default function App() {
             path="/create-posting"
             element={
               <ProtectedRoute>
-                <PlaceholderPage
-                  title="Create posting"
-                  description="Share an opening or project with Dalhousie students."
-                />
+                <CreatePostingPage />
               </ProtectedRoute>
             }
           />

@@ -7,6 +7,8 @@ import ca.dal.peerwork.exception.DomainExceptions.InvalidPasswordResetTokenExcep
 import ca.dal.peerwork.exception.DomainExceptions.InvalidVerificationTokenException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -28,7 +30,19 @@ public class GlobalExceptionHandler {
                 ex.getBindingResult().getFieldErrors().stream()
                         .map(e -> e.getField() + ": " + e.getDefaultMessage())
                         .collect(Collectors.joining("; "));
-        return error(HttpStatus.BAD_REQUEST, message, request);
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        ex.getBindingResult()
+                .getFieldErrors()
+                .forEach(e -> fieldErrors.putIfAbsent(e.getField(), e.getDefaultMessage()));
+        HttpStatus status = HttpStatus.BAD_REQUEST;
+        return ResponseEntity.status(status)
+                .body(
+                        ApiError.of(
+                                status.value(),
+                                status.getReasonPhrase(),
+                                message,
+                                request.getRequestURI(),
+                                fieldErrors));
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
@@ -68,7 +82,10 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
-    @ExceptionHandler(DomainExceptions.UnauthorizedPostingAccessException.class)
+    @ExceptionHandler({
+        DomainExceptions.UnauthorizedPostingAccessException.class,
+        DomainExceptions.ProfileRequiredException.class
+    })
     public ResponseEntity<ApiError> handleUnauthorizedPosting(RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
     }

@@ -2,6 +2,7 @@ package ca.dal.peerwork.service;
 
 import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.exception.DomainExceptions.PostingNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.ProfileRequiredException;
 import ca.dal.peerwork.posting.CommitmentType;
 import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingRepository;
@@ -106,6 +107,12 @@ public class PostingService {
     public PostingDetailDto createPosting(CreatePostingRequest request, Long posterId) {
         User poster = userRepository.findById(posterId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + posterId));
+
+        // US-07: only students with an active profile may publish. "Active" currently means a
+        // profile record exists; verified email is already enforced for every protected endpoint.
+        if (!profileRepository.existsByUserId(posterId)) {
+            throw new ProfileRequiredException();
+        }
 
         CommitmentType commitment = parseCommitmentType(request.commitmentType());
         if (commitment == null) {
