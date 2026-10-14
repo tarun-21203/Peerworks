@@ -1,0 +1,67 @@
+export interface ApiResponse<T> {
+  success: boolean;
+  message?: string;
+  data: T;
+  errorCode?: string;
+  errors?: Record<string, string>;
+}
+
+export type CommitmentType = 'PART_TIME' | 'FLEXIBLE' | 'ONE_TIME';
+
+export interface PostingSummary {
+  id: number;
+  title: string;
+  description: string;
+  skillNeeded?: string;
+  domain: string;
+  timeCommitment: string;
+  commitmentType: CommitmentType;
+  compensation: number;
+  status: 'OPEN' | 'FILLED';
+  posterId: number;
+  posterName: string;
+  posterDepartment: string;
+  createdAt: string;
+}
+
+export interface PostingDetail extends PostingSummary {
+  posterEmail: string;
+  hasApplied: boolean;
+  isOwner: boolean;
+}
+
+export interface CreatePostingInput {
+  title: string;
+  description: string;
+  skillNeeded: string;
+  domain: string;
+  timeCommitment: string;
+  commitmentType: CommitmentType;
+  compensation: number;
+}
+
+export interface Application {
+  id: number;
+  postingId: number;
+  postingTitle: string;
+  applicantId: number;
+  applicantName: string;
+  applicantEmail: string;
+  applicantDepartment?: string;
+  shortNote: string;
+  status: 'PENDING' | 'ACCEPTED' | 'DECLINED';
+  createdAt: string;
+}
+
+export interface ApplyPostingInput {
+  shortNote: string;
+}
+
+export interface NotificationItem {
+  id: number;
+  type: string;
+  message: string;
+  isRead: boolean;
+  relatedId?: number;
+  createdAt: string;
+}

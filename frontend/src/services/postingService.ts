@@ -1,0 +1,43 @@
+import api from '../lib/api';
+import type { ApiResponse, CreatePostingInput, PostingDetail, PostingSummary } from '../types';
+
+export const postingService = {
+  async getOpenPostings(filters?: {
+    domain?: string;
+    commitmentType?: string;
+    search?: string;
+  }): Promise<PostingSummary[]> {
+    const params: Record<string, string> = {};
+    if (filters?.domain && filters.domain !== 'All') {
+      params.domain = filters.domain;
+    }
+    if (
+      filters?.commitmentType &&
+      filters.commitmentType !== 'Any commitment' &&
+      filters.commitmentType !== 'ALL'
+    ) {
+      params.commitmentType = filters.commitmentType;
+    }
+    if (filters?.search && filters.search.trim()) {
+      params.q = filters.search.trim();
+    }
+
+    const res = await api.get<ApiResponse<PostingSummary[]>>('/postings', { params });
+    return res.data.data;
+  },
+
+  async getPostingById(id: number | string): Promise<PostingDetail> {
+    const res = await api.get<ApiResponse<PostingDetail>>(`/postings/${id}`);
+    return res.data.data;
+  },
+
+  async createPosting(data: CreatePostingInput): Promise<PostingDetail> {
+    const res = await api.post<ApiResponse<PostingDetail>>('/postings', data);
+    return res.data.data;
+  },
+
+  async getMyPostings(): Promise<PostingSummary[]> {
+    const res = await api.get<ApiResponse<PostingSummary[]>>('/postings/my');
+    return res.data.data;
+  },
+};
