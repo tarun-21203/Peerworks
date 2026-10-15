@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Box, Button, TextField, Typography } from '@mui/material';
 import TagPicker from './TagPicker';
 import { apiErrorMessage } from '../lib/api';
-import { validateProfile, type ProfileInput, type TagOptions } from '../lib/profileApi';
+import { addCustomTag, validateProfile, type ProfileInput, type TagOptions } from '../lib/profileApi';
 
 interface Props {
   initial: ProfileInput;
@@ -17,12 +17,26 @@ const BIO_MAX = 500;
 /** Shared create/edit form: the same required rules apply to both (US-04, US-06). */
 export default function ProfileForm({ initial, tags, submitLabel, onSubmit, onCancel }: Props) {
   const [input, setInput] = useState(initial);
+  const [options, setOptions] = useState(tags);
   const [errors, setErrors] = useState<ReturnType<typeof validateProfile>>({});
   const [serverError, setServerError] = useState('');
   const [saving, setSaving] = useState(false);
 
   const set = <K extends keyof ProfileInput>(key: K, value: ProfileInput[K]) =>
     setInput((prev) => ({ ...prev, [key]: value }));
+
+  /** Creates (or reuses) a custom tag, shows it in the list and selects it. */
+  async function createTag(kind: keyof TagOptions, name: string) {
+    const tag = await addCustomTag(kind, name);
+    setOptions((prev) => ({
+      ...prev,
+      [kind]: prev[kind].some((t) => t.id === tag.id)
+        ? prev[kind]
+        : [...prev[kind], tag].sort((a, b) => a.name.localeCompare(b.name)),
+    }));
+    const key = kind === 'interests' ? 'interestIds' : 'skillIds';
+    setInput((prev) => (prev[key].includes(tag.id) ? prev : { ...prev, [key]: [...prev[key], tag.id] }));
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -84,18 +98,20 @@ export default function ProfileForm({ initial, tags, submitLabel, onSubmit, onCa
 
       <TagPicker
         label="Interests *"
-        hint="Pick at least one. Postings are matched to you using these."
-        options={tags.interests}
+        hint="Pick at least one, or add your own. Postings are matched to you using these."
+        options={options.interests}
         selected={input.interestIds}
         onChange={(ids) => set('interestIds', ids)}
+        onCreate={(name) => createTag('interests', name)}
         error={errors.interestIds}
       />
       <TagPicker
         label="Skills"
-        hint="Optional. Skills you can offer other students."
-        options={tags.skills}
+        hint="Optional. Skills you can offer other students; add your own if it is missing."
+        options={options.skills}
         selected={input.skillIds}
         onChange={(ids) => set('skillIds', ids)}
+        onCreate={(name) => createTag('skills', name)}
       />
 
       <Box sx={{ display: 'flex', gap: 1.5, pt: 2, borderTop: '1px solid', borderColor: 'divider', justifyContent: 'flex-end' }}>
