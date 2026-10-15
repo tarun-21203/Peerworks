@@ -18,29 +18,41 @@ apply in a few clicks, and keep everything inside the Dal community.
 - Java 21 (e.g. Temurin 21)
 - Maven 3.9+
 - Node.js 22+
-- MySQL 8 running locally (or a reachable instance)
+- Docker Desktop (for the local MySQL + Mailpit, see Backend)
 
 ## Backend
 
-```bash
-cd backend
-cp .env.example .env   # fill in secrets, see below
+Local database (works on or off Dal network — no Dal VPN needed):
+
+```powershell
+# One-time: unzip your DEVINT dump next to this repo so ./Dump20261014/*.sql exists.
+# The dump itself is never committed (.gitignore) — it holds real user rows.
+.\scripts\restore-local-db.ps1
 ```
 
-Create the database and a user:
-
-```sql
-CREATE DATABASE peerwork CHARACTER SET utf8mb4;
-CREATE USER 'peerwork'@'localhost' IDENTIFIED BY 'peerwork';
-GRANT ALL PRIVILEGES ON peerwork.* TO 'peerwork'@'localhost';
-```
+This starts MySQL 8 + Mailpit in Docker, imports the dump into a local
+`peerwork` database (rewriting the DB name from `CSCI5308_3_DEVINT`), and
+repairs the Flyway history so the backend starts cleanly (see the script
+header for why). Re-running is safe.
 
 Run:
 
 ```bash
+cd backend
 mvn spring-boot:run
 # API available at http://localhost:8080/api/v1
 ```
+
+No `DB_*` variables are needed locally — the Docker database matches the
+backend defaults. If the backend ever reports `Access denied`, set
+`$env:DB_PASSWORD = 'peerwork'` in the same PowerShell window and rerun.
+
+> Backend does **not** read a `.env` file (no dotenv support). `cp
+> .env.example .env` only applies to the frontend (Vite loads `.env`).
+> Backend variables must be exported in the shell (`$env:VAR = ...`)
+> in the same window you run Maven from. Mailpit catches local mail:
+> verification emails land in http://localhost:8025, nothing is sent
+> for real.
 
 Run tests (H2 in-memory database, no MySQL needed):
 
@@ -50,8 +62,12 @@ mvn test
 
 ### Backend environment variables
 
-| Variable                    | Required | Purpose                                   |
-| --------------------------- | -------- | ----------------------------------------- |
+Locally, none of these are required — the Docker setup matches the backend
+defaults (DB `peerwork`, Mailpit on `localhost:1025`, dev JWT default).
+They are required in production, via GitLab CI variables.
+
+| Variable                    | Required (prod) | Purpose                                   |
+| --------------------------- | --------------- | ----------------------------------------- |
 | `DB_URL`                    | yes      | JDBC URL, e.g. `jdbc:mysql://localhost:3306/peerwork` |
 | `DB_USERNAME` / `DB_PASSWORD` | yes    | Database credentials                      |
 | `JWT_SECRET`                | yes      | At least 32 characters, signs the JWT access tokens |
