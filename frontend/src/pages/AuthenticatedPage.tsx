@@ -25,6 +25,9 @@ export default function AuthenticatedPage() {
           Signed in as {user.email}
         </Typography>
       )}
+      <Button variant="outlined" onClick={() => navigate('/profile')} sx={{ mr: 1.5 }}>
+        My profile
+      </Button>
       <Button variant="contained" onClick={handleLogout}>
         Log out
       </Button>
