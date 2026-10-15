@@ -1,5 +1,8 @@
 # Restore a PeerWork database dump into the local Docker MySQL.
 #
+# If Docker Desktop is too heavy for your machine, use
+# restore-local-db-nodocker.ps1 instead (native MySQL Server).
+#
 # One-time local setup (run from the repo root):
 #   1. Unzip your dump next to this repo so that ./Dump20261014/*.sql exists.
 #      The dump itself is NEVER committed (see .gitignore) - it contains
