@@ -18,7 +18,8 @@ apply in a few clicks, and keep everything inside the Dal community.
 - Java 21 (e.g. Temurin 21)
 - Maven 3.9+
 - Node.js 22+
-- Docker Desktop (for the local MySQL + Mailpit, see Backend)
+- Docker Desktop (for the local MySQL + Mailpit, see Backend) — or MySQL
+  Server 8.0 + Mailpit binary if Docker is too heavy (see "No Docker?" below)
 
 ## Backend
 
@@ -34,6 +35,26 @@ This starts MySQL 8 + Mailpit in Docker, imports the dump into a local
 `peerwork` database (rewriting the DB name from `CSCI5308_3_DEVINT`), and
 repairs the Flyway history so the backend starts cleanly (see the script
 header for why). Re-running is safe.
+
+### No Docker? (lighter, for older machines)
+
+Docker Desktop runs a whole Linux VM and can be too heavy alongside VS Code.
+The native alternative uses far less RAM:
+
+1. Install **MySQL Server 8.0** via [MySQL Installer for Windows](https://dev.mysql.com/downloads/installer/)
+   (choose "Server only"). Set a root password and keep it. Make sure the
+   `mysql` command works in PowerShell.
+2. Download the **Mailpit** binary from
+   [github.com/axllent/mailpit/releases](https://github.com/axllent/mailpit/releases)
+   (`mailpit-windows-amd64.exe`) and run it for local mail (`:1025` / `:8025`).
+3. Run the no-Docker restore (you'll be prompted for the MySQL root password):
+
+```powershell
+.\scripts\restore-local-db-nodocker.ps1
+```
+
+Tip: stop the `MySQL80` service in Windows Services when you are not
+developing, to free RAM.
 
 Run:
 
