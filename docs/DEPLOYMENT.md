@@ -80,10 +80,25 @@ without any DNS setup, like the reference team):
 
 ```
 <host> {
-    root * /srv/peerwork/web
-    file_server
+    # Backend paths — proxied, never served as files. /oauth2/* starts the
+    # Google flow and /login/oauth2/* receives Google's callback; both
+    # must reach Spring, or sign-in silently serves the app instead.
     handle /api/* {
         reverse_proxy 127.0.0.1:8080
+    }
+    handle /oauth2/* {
+        reverse_proxy 127.0.0.1:8080
+    }
+    handle /login/oauth2/* {
+        reverse_proxy 127.0.0.1:8080
+    }
+    # Everything else is the SPA: serve the file if it exists, else index.html
+    # so client-side routes (/login, /verify-email, /reset-password) load
+    # on direct open or refresh.
+    handle {
+        root * /srv/peerwork/web
+        try_files {path} /index.html
+        file_server
     }
 }
 ```

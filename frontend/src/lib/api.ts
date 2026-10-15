@@ -3,7 +3,10 @@ import axios from 'axios';
 export const TOKEN_STORAGE_KEY = 'peerwork.token';
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1',
+  // Relative by default: the deployed app is served by Caddy on the same
+  // origin, so /api/v1 works on every deploy target. VITE_API_BASE_URL
+  // remains as an override (e.g. local dev against a remote API).
+  baseURL: import.meta.env.VITE_API_BASE_URL ?? '/api/v1',
   headers: { 'Content-Type': 'application/json' },
 });
 
@@ -86,9 +89,13 @@ export async function fetchCurrentUser(): Promise<UserDto> {
 }
 
 export function googleSignInUrl(): string {
-  const base = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080/api/v1';
-  // Strip the /api/v1 suffix: the OAuth2 endpoints live at the app root.
-  return base.replace(/\/api\/v1\/?$/, '') + '/oauth2/authorization/google';
+  // OAuth2 endpoints live at the app root on the same origin as the app,
+  // so the browser goes through Caddy (or the Vite dev proxy) to the backend.
+  // If VITE_API_BASE_URL is set, derive the origin from it instead.
+  const origin = import.meta.env.VITE_API_BASE_URL
+    ? import.meta.env.VITE_API_BASE_URL.replace(/\/api\/v1\/?$/, '')
+    : window.location.origin;
+  return origin + '/oauth2/authorization/google';
 }
 
 export function apiErrorMessage(error: unknown, fallback: string): string {
