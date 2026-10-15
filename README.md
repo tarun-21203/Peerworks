@@ -3,6 +3,12 @@
 PeerWork is a peer-to-peer job board for Dalhousie students: post campus jobs,
 apply in a few clicks, and keep everything inside the Dal community.
 
+This branch (`feature/auth`) holds the **authentication module only** —
+sign-up, log in, email verification, password reset, and Google sign-in,
+plus the landing page as the public entry. After authenticating, the
+app shows a single confirmation page; other modules (postings,
+applications, profile, notifications) are built on their own branches.
+
 ## Tech stack
 
 | Layer    | Technology                                  |
@@ -122,7 +128,10 @@ npm run build
   only; existing accounts are linked by verified email).
 - Sessions are JWTs with server-side revocation — logout kills the token
   immediately.
-- Every route except sign-up / login / verify is behind authentication.
+- After authenticating, the app shows a single confirmation page
+  (`/authenticated`). Public routes are the landing page (`/`) and the
+  auth screens (`/signup`, `/login`, `/forgot-password`, `/reset-password`,
+  `/verify-email`, `/oauth/callback`).
 
 ## Workflow
 
