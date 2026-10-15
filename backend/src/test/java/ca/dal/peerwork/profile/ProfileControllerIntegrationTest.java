@@ -181,4 +181,56 @@ class ProfileControllerIntegrationTest {
     void profile_requiresLogin() throws Exception {
         mockMvc.perform(get("/api/v1/profile/me")).andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void customInterest_isAddedToSharedList() throws Exception {
+        // US-05 AC3: a custom tag joins the same list everyone picks from.
+        send(post("/api/v1/tags/interests"), Map.of("name", "  Machine   Learning "))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Machine Learning"));
+
+        send(get("/api/v1/tags"), Map.of())
+                .andExpect(jsonPath("$.interests", hasSize(3)))
+                .andExpect(jsonPath("$.interests[1].name").value("Machine Learning"));
+    }
+
+    @Test
+    void customTag_existingNameInAnyCase_isReused() throws Exception {
+        send(post("/api/v1/tags/skills"), Map.of("name", "react"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(react.intValue()))
+                .andExpect(jsonPath("$.name").value("React"));
+        send(get("/api/v1/tags"), Map.of()).andExpect(jsonPath("$.skills", hasSize(1)));
+    }
+
+    @Test
+    void customTag_invalidName_isRejected() throws Exception {
+        send(post("/api/v1/tags/interests"), Map.of("name", "   ")).andExpect(status().isBadRequest());
+        send(post("/api/v1/tags/interests"), Map.of("name", "x".repeat(51)))
+                .andExpect(status().isBadRequest());
+        send(post("/api/v1/tags/skills"), Map.of("name", "<script>"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("can only use letters")));
+    }
+
+    @Test
+    void customSkill_canBeSavedOnProfile() throws Exception {
+        String body =
+                send(post("/api/v1/tags/skills"), Map.of("name", "C++"))
+                        .andExpect(status().isOk())
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString();
+        long cpp = objectMapper.readTree(body).get("id").asLong();
+
+        send(post("/api/v1/profile"),
+                        Map.of(
+                                "name", "Alex",
+                                "department", "CS",
+                                "interestIds", List.of(software),
+                                "skillIds", List.of(react, cpp)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.skills[0].name").value("C++"))
+                .andExpect(jsonPath("$.skills[1].name").value("React"));
+    }
 }
