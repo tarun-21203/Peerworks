@@ -48,6 +48,29 @@ public class TagService {
                 skillRepository.findAllByOrderByNameAsc().stream().map(TagDto::from).toList());
     }
 
+    /**
+     * Adds a student's own interest to the shared list (US-05). An existing tag
+     * with the same name in any letter case is reused, so the list stays unique.
+     */
+    @Transactional
+    public TagDto addInterest(String rawName) {
+        String name = normalize(rawName);
+        return TagDto.from(
+                interestRepository
+                        .findByNameIgnoreCase(name)
+                        .orElseGet(() -> interestRepository.save(new Interest(name))));
+    }
+
+    /** Same as {@link #addInterest} for expertise tags. */
+    @Transactional
+    public TagDto addSkill(String rawName) {
+        String name = normalize(rawName);
+        return TagDto.from(
+                skillRepository
+                        .findByNameIgnoreCase(name)
+                        .orElseGet(() -> skillRepository.save(new Skill(name))));
+    }
+
     @Transactional(readOnly = true)
     public List<TagDto> interestsOf(Long userId) {
         return userInterestRepository.findByUserIdOrderByInterestNameAsc(userId).stream()
@@ -77,6 +100,11 @@ public class TagService {
         userSkillRepository.deleteByUserId(userId);
         userInterestRepository.saveAll(interests.stream().map(i -> new UserInterest(userId, i)).toList());
         userSkillRepository.saveAll(skills.stream().map(s -> new UserSkill(userId, s)).toList());
+    }
+
+    /** Trims and collapses inner whitespace: "  Machine   Learning " -> "Machine Learning". */
+    private static String normalize(String name) {
+        return name.trim().replaceAll("\\s+", " ");
     }
 
     private static <T> List<T> findAll(List<T> found, Collection<Long> requested) {
