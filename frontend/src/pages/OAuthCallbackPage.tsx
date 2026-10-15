@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, Box, CircularProgress, Container, Typography } from '@mui/material';
 import { useAuth } from '../auth/AuthContext';
 
-/** Landing page for the Google OAuth2 flow: adopts the JWT and enters the app. */
+/** Landing page for the Google OAuth2 flow: adopts the JWT and goes to the authenticated confirmation page. */
 export default function OAuthCallbackPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -17,7 +17,7 @@ export default function OAuthCallbackPage() {
       return;
     }
     adoptToken(token)
-      .then(() => navigate('/', { replace: true }))
+      .then(() => navigate('/authenticated', { replace: true }))
       .catch(() => setError('Could not complete Google sign-in. Please try again.'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
