@@ -4,6 +4,7 @@ import { Alert, Box, Button, Divider, Link, TextField, Typography } from '@mui/m
 import { useAuth } from '../auth/AuthContext';
 import { apiErrorMessage, googleSignInUrl } from '../lib/api';
 import AuthLayout from '../components/AuthLayout';
+import PasswordField from '../components/PasswordField';
 
 /** Sign up — split branded layout. Logic unchanged. */
 export default function SignUpPage() {
@@ -59,21 +60,17 @@ export default function SignUpPage() {
           placeholder="you@dal.ca"
           helperText="Must end in @dal.ca"
         />
-        <TextField
+        <PasswordField
           label="Password"
-          type="password"
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
+          onChange={setPassword}
           autoComplete="new-password"
           helperText="At least 10 characters, with upper/lowercase, a digit and a symbol."
         />
-        <TextField
+        <PasswordField
           label="Confirm password"
-          type="password"
           value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          required
+          onChange={setConfirmPassword}
           autoComplete="new-password"
         />
         <Button type="submit" variant="contained" size="large" fullWidth disabled={busy} sx={{ mt: 1 }}>

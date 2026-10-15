@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
-import { Alert, Box, Button, Link, TextField } from '@mui/material';
+import { Alert, Box, Button, Link } from '@mui/material';
 import { apiErrorMessage, resetPassword } from '../lib/api';
 import AuthLayout from '../components/AuthLayout';
+import PasswordField from '../components/PasswordField';
 
 /** Sets a new password from a ?token= reset link. Logic unchanged. */
 export default function ResetPasswordPage() {
@@ -42,12 +43,10 @@ export default function ResetPasswordPage() {
         token && (
           <Box component="form" onSubmit={onSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             {error && <Alert severity="error">{error}</Alert>}
-            <TextField
+            <PasswordField
               label="New password"
-              type="password"
               value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
+              onChange={setNewPassword}
               fullWidth
               helperText="10+ characters with upper/lowercase, a digit and a special character."
             />

@@ -4,6 +4,7 @@ import { Alert, Box, Button, Divider, Link, TextField, Typography } from '@mui/m
 import { useAuth } from '../auth/AuthContext';
 import { apiErrorMessage, googleSignInUrl } from '../lib/api';
 import AuthLayout from '../components/AuthLayout';
+import PasswordField from '../components/PasswordField';
 
 /** Log in — split branded layout. Logic unchanged. */
 export default function LoginPage() {
@@ -59,12 +60,10 @@ export default function LoginPage() {
           autoComplete="email"
           placeholder="you@dal.ca"
         />
-        <TextField
+        <PasswordField
           label="Password"
-          type="password"
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
+          onChange={setPassword}
           autoComplete="current-password"
         />
         <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
