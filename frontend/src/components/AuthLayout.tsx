@@ -68,12 +68,12 @@ export default function AuthLayout({
           </Box>
           <Link
             component={RouterLink}
-            to="/"
+            to="/login"
             underline="none"
             color="text.secondary"
             sx={{ display: 'flex', alignItems: 'center', gap: 0.5, fontSize: '0.875rem', fontWeight: 500 }}
           >
-            <BackIcon sx={{ fontSize: 16 }} /> Back to home
+            <BackIcon sx={{ fontSize: 16 }} /> Back to log in
           </Link>
         </Box>
         <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center' }}>

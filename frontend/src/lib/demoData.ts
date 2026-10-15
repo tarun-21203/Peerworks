@@ -1,7 +1,6 @@
 /**
- * Demo data matching the Figma screens. Fictional sample content used
- * until the postings / applications / profile backends exist.
- * (Auth screens use the real backend; these screens are UI-only for now.)
+ * Sample postings for the landing page, matching the Figma screens.
+ * Fictional content; the landing page is the public entry of the app.
  */
 
 export type Posting = {
@@ -161,77 +160,3 @@ export const postings: Posting[] = [
   },
 ];
 
-export type Application = {
-  id: string;
-  postingId: string;
-  status: 'pending' | 'accepted' | 'declined';
-  appliedDate: string;
-};
-
-export const applications: Application[] = [
-  { id: 'a1', postingId: '3', status: 'pending', appliedDate: 'Oct 10, 2026' },
-  { id: 'a2', postingId: '5', status: 'accepted', appliedDate: 'Oct 8, 2026' },
-  { id: 'a3', postingId: '2', status: 'declined', appliedDate: 'Oct 5, 2026' },
-];
-
-export type Notification = {
-  id: string;
-  icon: string;
-  title: string;
-  detail: string;
-  time: string;
-  unread: boolean;
-};
-
-export const notifications: Notification[] = [
-  {
-    id: 'n1',
-    icon: '📋',
-    title: 'New applicant on your posting',
-    detail: 'Sara M. applied to "Help moving boxes to a new apartment".',
-    time: '10 min ago',
-    unread: true,
-  },
-  {
-    id: 'n2',
-    icon: '✅',
-    title: 'Your application was accepted',
-    detail: 'Omar F. accepted your application for "Logo and poster design".',
-    time: '1h ago',
-    unread: true,
-  },
-  {
-    id: 'n3',
-    icon: '❌',
-    title: 'Your application was declined',
-    detail: 'Your application for "Help moving boxes" was declined.',
-    time: 'Yesterday',
-    unread: false,
-  },
-  {
-    id: 'n4',
-    icon: '💼',
-    title: 'New posting matches your interests',
-    detail: 'A new Web Development posting was added near you.',
-    time: '2 days ago',
-    unread: false,
-  },
-];
-
-export const profile = {
-  name: 'Alex Carter',
-  program: 'Computer Science, 3rd year',
-  email: 'alex.carter@dal.ca',
-  initials: 'AC',
-  about:
-    'Third-year Computer Science student interested in web development, UI design, and helping fellow students. I enjoy building small projects and learning new tools.',
-  interests: ['Web Development', 'Design', 'Tutoring'],
-  skills: ['JavaScript', 'Python', 'React'],
-  stats: [
-    { label: 'Postings', value: 2 },
-    { label: 'Applications', value: 3 },
-    { label: 'Pending', value: 1 },
-    { label: 'Accepted', value: 1 },
-    { label: 'Declined', value: 1 },
-  ],
-};

@@ -1,39 +1,25 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import ProtectedRoute from './auth/ProtectedRoute';
-import AppShell from './components/AppShell';
+import AuthenticatedPage from './pages/AuthenticatedPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import HomePage from './pages/HomePage';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import OAuthCallbackPage from './pages/OAuthCallbackPage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import SignUpPage from './pages/SignUpPage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
-import PostingDetailsPage from './pages/PostingDetailsPage';
-import CreatePostingPage from './pages/CreatePostingPage';
-import MyApplicationsPage from './pages/MyApplicationsPage';
-import MyPostingsPage from './pages/MyPostingsPage';
-import ProfilePage from './pages/ProfilePage';
-import NotificationsPage from './pages/NotificationsPage';
 
-/** Root: landing for visitors, Home (in the app shell) for signed-in users. */
+/**
+ * Auth-only routes (feature/auth): the landing page is the public entry
+ * with login / sign-up options; after auth the app shows one
+ * confirmation page.
+ */
 function RootRoute() {
-  const { user } = useAuth();
-  if (!user) return <LandingPage />;
-  return (
-    <AppShell>
-      <HomePage />
-    </AppShell>
-  );
-}
-
-function Shelled({ children }: { children: React.ReactNode }) {
-  return (
-    <ProtectedRoute>
-      <AppShell>{children}</AppShell>
-    </ProtectedRoute>
-  );
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (user) return <Navigate to="/authenticated" replace />;
+  return <LandingPage />;
 }
 
 export default function App() {
@@ -41,8 +27,8 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          {/* Public */}
-          <Route path="/landing" element={<LandingPage />} />
+          {/* Public: landing + auth screens */}
+          <Route path="/" element={<RootRoute />} />
           <Route path="/signup" element={<SignUpPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -50,14 +36,15 @@ export default function App() {
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
 
-          {/* Authenticated, in the app shell */}
-          <Route path="/" element={<RootRoute />} />
-          <Route path="/create-posting" element={<Shelled><CreatePostingPage /></Shelled>} />
-          <Route path="/postings/:id" element={<Shelled><PostingDetailsPage /></Shelled>} />
-          <Route path="/applications" element={<Shelled><MyApplicationsPage /></Shelled>} />
-          <Route path="/postings" element={<Shelled><MyPostingsPage /></Shelled>} />
-          <Route path="/profile" element={<Shelled><ProfilePage /></Shelled>} />
-          <Route path="/notifications" element={<Shelled><NotificationsPage /></Shelled>} />
+          {/* Authenticated: single confirmation page, nothing else */}
+          <Route
+            path="/authenticated"
+            element={
+              <ProtectedRoute>
+                <AuthenticatedPage />
+              </ProtectedRoute>
+            }
+          />
 
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

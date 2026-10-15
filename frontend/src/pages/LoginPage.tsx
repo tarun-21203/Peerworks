@@ -29,7 +29,7 @@ export default function LoginPage() {
     setBusy(true);
     try {
       await login(email.trim(), password);
-      navigate('/', { replace: true });
+      navigate('/authenticated', { replace: true });
     } catch (err) {
       setError(apiErrorMessage(err, 'Log in failed. Please try again.'));
     } finally {
