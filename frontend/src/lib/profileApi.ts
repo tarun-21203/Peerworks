@@ -1,0 +1,61 @@
+import axios from 'axios';
+import api from './api';
+
+export interface Tag {
+  id: number;
+  name: string;
+}
+
+export interface TagOptions {
+  interests: Tag[];
+  skills: Tag[];
+}
+
+export interface Profile {
+  name: string;
+  email: string;
+  department: string | null;
+  bio: string | null;
+  interests: Tag[];
+  skills: Tag[];
+  active: boolean;
+}
+
+export interface ProfileInput {
+  name: string;
+  department: string;
+  bio: string;
+  interestIds: number[];
+  skillIds: number[];
+}
+
+/** The signed-in student's profile, or null if they have not created one yet. */
+export async function fetchMyProfile(): Promise<Profile | null> {
+  try {
+    return (await api.get<Profile>('/profile/me')).data;
+  } catch (error) {
+    if (axios.isAxiosError(error) && error.response?.status === 404) return null;
+    throw error;
+  }
+}
+
+export async function fetchTagOptions(): Promise<TagOptions> {
+  return (await api.get<TagOptions>('/tags')).data;
+}
+
+export async function createProfile(input: ProfileInput): Promise<Profile> {
+  return (await api.post<Profile>('/profile', input)).data;
+}
+
+export async function updateProfile(input: ProfileInput): Promise<Profile> {
+  return (await api.put<Profile>('/profile/me', input)).data;
+}
+
+/** Client-side copy of the backend rules (US-04 AC2, US-05 AC2, US-06 AC2). */
+export function validateProfile(input: ProfileInput): Partial<Record<keyof ProfileInput, string>> {
+  const errors: Partial<Record<keyof ProfileInput, string>> = {};
+  if (!input.name.trim()) errors.name = 'Name is required';
+  if (!input.department.trim()) errors.department = 'Department is required';
+  if (input.interestIds.length === 0) errors.interestIds = 'Choose at least one interest tag';
+  return errors;
+}
