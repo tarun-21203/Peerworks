@@ -1,7 +1,8 @@
 # PeerWork CI pipeline.
 #
-# Stages mirror the team's workflow: validate -> test -> build.
-# Deployment jobs will be added once the team picks a hosting target.
+# Stages mirror the team's workflow: validate -> test -> build -> deploy.
+# Deploy runs only on dev, shipping the merged tree to the course VM over SSH
+# (same shape as the reference team's deploy:development).
 #
 # Conventions (kept consistent with the reference auth implementation):
 # - work happens on feature/* branches, merged into dev via merge requests
@@ -17,6 +18,7 @@ stages:
   - validate
   - test
   - build
+  - deploy
 
 # --- Branch flow: feature/* must merge into dev via merge requests ----------
 branch-flow:
@@ -103,3 +105,113 @@ frontend-build:
     paths:
       - frontend/dist/
     expire_in: 1 week
+
+# --- Deploy --------------------------------------------------------------------
+# deploy runs ONLY on the dev branch — in practice, right after a merge
+# request is merged. It ships the merged tree over SSH, picking the target
+# at runtime (same shape as the reference team's deploy:development):
+#   1. if the course VM is SSH-reachable, deploy there (primary);
+#      otherwise fall back to the cloud VM (like the reference team's GCP VM)
+#   2. renders the server .env from the production-scoped CI/CD
+#      variables (ci/deploy-env-vars.txt is the contract — a missing
+#      variable fails the job before anything is shipped)
+#   3. rsyncs the backend JAR (from backend-build) and the
+#      frontend:build dist/ output
+#   4. restarts the peerwork-api systemd service
+#   5. smoke-checks /api/v1/health locally on the VM and via its public URL
+#
+# Login uses per-target SSH keys (COURSE_VM_SSH_KEY / CLOUD_VM_SSH_KEY),
+# protected CI/CD variables scoped to the production environment; the
+# matching public keys live in the deploy user's authorized_keys on each
+# VM. Until a target is provisioned and its variables are set, the job
+# skips gracefully instead of failing.
+#
+# VM provisioning (one-time) is documented in docs/DEPLOYMENT.md.
+deploy:
+  stage: deploy
+  image: alpine:3.20
+  environment:
+    name: production
+    url: $CLOUD_VM_URL
+  variables:
+    DEPLOY_PATH: "/srv/peerwork"
+  needs:
+    - job: backend-build
+      artifacts: true
+    - job: frontend-build
+      artifacts: true
+  before_script:
+    - apk add --no-cache openssh-client rsync curl netcat-openbsd python3
+  script:
+    - |
+      # Deploy to every configured target: the course VM (Dal network only)
+      # and the cloud VM (public, reachable from everywhere). A target that is
+      # not configured is skipped; a configured target that fails fails the job.
+      deploy_to() {
+        TARGET_HOST="$1"; TARGET_USER="$2"; TARGET_KEY="$3"; TARGET_URL="$4"
+        echo "=== Deploying to $TARGET_URL ($TARGET_HOST) ==="
+        cp "$TARGET_KEY" ~/.ssh/deploy_key || return 1
+        chmod 600 ~/.ssh/deploy_key
+        ssh-keyscan -H "$TARGET_HOST" >> ~/.ssh/known_hosts || true
+        export FRONTEND_BASE_URL="$TARGET_URL"
+        python3 ci/render_env.py ci/deploy-env-vars.txt > /tmp/app.env || return 1
+        scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes /tmp/app.env "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/backend/.env.new" || return 1
+        ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET_USER@$TARGET_HOST" "mv $DEPLOY_PATH/backend/.env.new $DEPLOY_PATH/backend/.env && chmod 600 $DEPLOY_PATH/backend/.env" || return 1
+        JAR=$(ls backend/target/peerwork-backend-*.jar | head -1)
+        rsync -az --delete -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes" "$JAR" "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/backend/app.jar" || return 1
+        rsync -az --delete -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes" frontend/dist/ "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/web/" || return 1
+        ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET_USER@$TARGET_HOST" "sudo systemctl restart peerwork-api" || return 1
+        for i in $(seq 1 12); do
+          if ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET_USER@$TARGET_HOST" "curl -fs http://127.0.0.1:8080/api/v1/health"; then
+            echo "API is up on $TARGET_HOST."
+            break
+          fi
+          if [ "$i" = "12" ]; then echo "API did not come up after deploy on $TARGET_HOST."; return 1; fi
+          sleep 5
+        done
+        for i in $(seq 1 6); do
+          if ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET_USER@$TARGET_HOST" "curl -fs $TARGET_URL/api/v1/health"; then
+            echo "Deploy verified at $TARGET_URL."
+            return 0
+          fi
+          if [ "$i" = "6" ]; then echo "Public URL health check failed after deploy to $TARGET_URL."; return 1; fi
+          sleep 5
+        done
+      }
+      mkdir -p ~/.ssh && chmod 700 ~/.ssh
+      FAILED=0
+      DEPLOYED=""
+      if [ -n "$COURSE_VM_HOST" ] && nc -z -w 10 "$COURSE_VM_HOST" 22 2>/dev/null; then
+        if deploy_to "$COURSE_VM_HOST" "$COURSE_VM_USER" "$COURSE_VM_SSH_KEY" "$COURSE_VM_URL"; then
+          DEPLOYED="$DEPLOYED course"
+        else
+          echo "Deploy to course VM FAILED."
+          FAILED=1
+        fi
+      else
+        echo "Course VM not configured or unreachable - skipping."
+      fi
+      if [ -n "$CLOUD_VM_HOST" ] && [ -n "$CLOUD_VM_SSH_KEY" ]; then
+        if deploy_to "$CLOUD_VM_HOST" "$CLOUD_VM_USER" "$CLOUD_VM_SSH_KEY" "$CLOUD_VM_URL"; then
+          DEPLOYED="$DEPLOYED cloud"
+        else
+          echo "Deploy to cloud VM FAILED."
+          FAILED=1
+        fi
+      else
+        echo "Cloud VM not configured - skipping."
+      fi
+      if [ -z "$DEPLOYED" ]; then
+        echo "No deploy target configured - skipping."
+        exit 0
+      fi
+      echo "Deployed to:$DEPLOYED"
+      if [ "$FAILED" = "1" ]; then echo "One or more deploys failed."; exit 1; fi
+  rules:
+    - if: $CI_COMMIT_BRANCH == "dev"
+
+# --- Security scanning -------------------------------------------------------
+# GitLab Secret Detection scans every pipeline for accidentally committed
+# credentials. Findings appear under Secure > Secret Detection.
+include:
+  - template: Security/Secret-Detection.gitlab-ci.yml

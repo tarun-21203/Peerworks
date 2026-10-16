@@ -1,0 +1,33 @@
+# Local development services — PeerWork.
+# Dev-only credentials (match the backend defaults). NEVER use these in production.
+# Start with:  docker compose -f docker-compose.dev.yml up -d
+# Or run the full restore:  .\scripts\restore-local-db.ps1
+
+services:
+  mysql:
+    image: mysql:8
+    container_name: peerwork-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: peerwork
+      MYSQL_USER: peerwork
+      MYSQL_PASSWORD: peerwork
+    ports:
+      - "3306:3306"
+    volumes:
+      - peerwork-db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpass"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit
+    container_name: peerwork-mailpit
+    ports:
+      - "1025:1025" # SMTP — the backend's mail default
+      - "8025:8025" # Web inbox: http://localhost:8025
+
+volumes:
+  peerwork-db:

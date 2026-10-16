@@ -14,6 +14,11 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 
+/**
+ * A student's profile (US-04). The display name lives on {@link User}; tags
+ * live in user_interests / user_skills. Same mapping as feature/#US-11's
+ * Profile so the branches merge cleanly.
+ */
 @Entity
 @Table(name = "profiles")
 public class Profile {

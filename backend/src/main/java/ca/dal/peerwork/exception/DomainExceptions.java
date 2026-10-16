@@ -58,4 +58,10 @@ public final class DomainExceptions {
             super("You are not authorized to perform this action on the posting.");
         }
     }
+
+    public static class InvalidPasswordResetTokenException extends RuntimeException {
+        public InvalidPasswordResetTokenException(String message) {
+            super(message);
+        }
+    }
 }

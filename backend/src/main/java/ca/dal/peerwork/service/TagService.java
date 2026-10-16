@@ -1,0 +1,88 @@
+package ca.dal.peerwork.service;
+
+import ca.dal.peerwork.exception.ProfileExceptions.UnknownTagException;
+import ca.dal.peerwork.tag.Interest;
+import ca.dal.peerwork.tag.InterestRepository;
+import ca.dal.peerwork.tag.Skill;
+import ca.dal.peerwork.tag.SkillRepository;
+import ca.dal.peerwork.tag.UserInterest;
+import ca.dal.peerwork.tag.UserInterestRepository;
+import ca.dal.peerwork.tag.UserSkill;
+import ca.dal.peerwork.tag.UserSkillRepository;
+import ca.dal.peerwork.tag.dto.TagDto;
+import ca.dal.peerwork.tag.dto.TagOptionsResponse;
+import java.util.Collection;
+import java.util.List;
+import java.util.Set;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * US-05: the single source of interest and expertise tags. Profiles, postings
+ * and filters all read from here so matching uses the same tag set (AC3).
+ */
+@Service
+public class TagService {
+
+    private final InterestRepository interestRepository;
+    private final SkillRepository skillRepository;
+    private final UserInterestRepository userInterestRepository;
+    private final UserSkillRepository userSkillRepository;
+
+    public TagService(
+            InterestRepository interestRepository,
+            SkillRepository skillRepository,
+            UserInterestRepository userInterestRepository,
+            UserSkillRepository userSkillRepository) {
+        this.interestRepository = interestRepository;
+        this.skillRepository = skillRepository;
+        this.userInterestRepository = userInterestRepository;
+        this.userSkillRepository = userSkillRepository;
+    }
+
+    /** AC1: every tag a student can pick from. */
+    @Transactional(readOnly = true)
+    public TagOptionsResponse options() {
+        return new TagOptionsResponse(
+                interestRepository.findAllByOrderByNameAsc().stream().map(TagDto::from).toList(),
+                skillRepository.findAllByOrderByNameAsc().stream().map(TagDto::from).toList());
+    }
+
+    @Transactional(readOnly = true)
+    public List<TagDto> interestsOf(Long userId) {
+        return userInterestRepository.findByUserIdOrderByInterestNameAsc(userId).stream()
+                .map(link -> TagDto.from(link.getInterest()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<TagDto> skillsOf(Long userId) {
+        return userSkillRepository.findByUserIdOrderBySkillNameAsc(userId).stream()
+                .map(link -> TagDto.from(link.getSkill()))
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public boolean hasInterests(Long userId) {
+        return userInterestRepository.existsByUserId(userId);
+    }
+
+    /** Replaces the user's tags; unknown ids are rejected before anything changes. */
+    @Transactional
+    public void replaceUserTags(Long userId, Set<Long> interestIds, Set<Long> skillIds) {
+        List<Interest> interests = findAll(interestRepository.findAllById(interestIds), interestIds);
+        List<Skill> skills = findAll(skillRepository.findAllById(skillIds), skillIds);
+
+        userInterestRepository.deleteByUserId(userId);
+        userSkillRepository.deleteByUserId(userId);
+        userInterestRepository.saveAll(interests.stream().map(i -> new UserInterest(userId, i)).toList());
+        userSkillRepository.saveAll(skills.stream().map(s -> new UserSkill(userId, s)).toList());
+    }
+
+    private static <T> List<T> findAll(List<T> found, Collection<Long> requested) {
+        if (found.size() != requested.size()) {
+            throw new UnknownTagException();
+        }
+        return found;
+    }
+}

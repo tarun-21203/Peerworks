@@ -52,7 +52,7 @@ export default function Sidebar() {
   const navItems: NavItem[] = [
     {
       label: 'Home',
-      path: '/',
+      path: '/postings',
       icon: <HomeIcon sx={{ fontSize: 22 }} />,
       activeIcon: <HomeIcon sx={{ fontSize: 22, color: '#1B4D3E' }} />,
     },
@@ -122,8 +122,8 @@ export default function Sidebar() {
         <List sx={{ p: 0, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
           {navItems.map((item) => {
             const isActive =
-              item.path === '/'
-                ? location.pathname === '/' || location.pathname.startsWith('/postings')
+              item.path === '/postings'
+                ? location.pathname.startsWith('/postings')
                 : location.pathname.startsWith(item.path);
 
             return (

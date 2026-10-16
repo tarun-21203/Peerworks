@@ -1,43 +1,50 @@
 import { Box, Typography } from '@mui/material';
 
-export default function Logo() {
+/** PeerWork wordmark: green rounded tile + wordmark. `light` for dark backgrounds. */
+export default function Logo({ light = false, size = 38 }: { light?: boolean; size?: number }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25 }}>
-      <svg
-        width="28"
-        height="28"
-        viewBox="0 0 32 32"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-      >
-        {/* Left ring */}
-        <circle
-          cx="12"
-          cy="16"
-          r="8"
-          stroke="#F59E0B"
-          strokeWidth="3.2"
-        />
-        {/* Right ring */}
-        <circle
-          cx="20"
-          cy="16"
-          r="8"
-          stroke="#1B4D3E"
-          strokeWidth="3.2"
-        />
-      </svg>
-      <Typography
-        variant="h6"
+      <Box
         sx={{
-          fontWeight: 700,
-          color: '#111827',
+          width: size,
+          height: size,
+          borderRadius: 11,
+          bgcolor: light ? '#FFFFFF' : 'primary.main',
+          color: light ? 'primary.main' : '#FFFFFF',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontWeight: 800,
+          fontSize: size * 0.55,
           letterSpacing: '-0.02em',
-          fontSize: '1.25rem',
+          boxShadow: light ? 'none' : '0 6px 14px -6px rgba(27,67,50,0.6)',
         }}
       >
-        PeerWork
-      </Typography>
+        P
+      </Box>
+      <Box sx={{ lineHeight: 1 }}>
+        <Typography
+          variant="h6"
+          sx={{
+            fontWeight: 800,
+            letterSpacing: '-0.02em',
+            color: light ? '#FFFFFF' : 'text.primary',
+            fontSize: 19,
+          }}
+        >
+          PeerWork
+        </Typography>
+        <Typography
+          variant="caption"
+          sx={{
+            fontWeight: 600,
+            letterSpacing: '0.14em',
+            color: light ? 'rgba(255,255,255,0.65)' : 'text.secondary',
+          }}
+        >
+          DALHOUSIE
+        </Typography>
+      </Box>
     </Box>
   );
 }

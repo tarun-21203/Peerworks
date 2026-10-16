@@ -12,6 +12,10 @@ node_modules/
 *.env
 !.env.example
 
+# Local database dumps — contain real user rows from the shared DB, never commit
+Dump20261014/
+Dump20261014.zip
+
 # IDE
 .idea/
 .vscode/

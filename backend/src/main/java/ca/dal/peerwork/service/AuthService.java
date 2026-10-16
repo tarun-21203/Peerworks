@@ -7,6 +7,7 @@ import ca.dal.peerwork.auth.dto.UserDto;
 import ca.dal.peerwork.exception.DomainExceptions.EmailAlreadyRegisteredException;
 import ca.dal.peerwork.exception.DomainExceptions.EmailNotVerifiedException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidCredentialsException;
+import ca.dal.peerwork.exception.DomainExceptions.InvalidPasswordResetTokenException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidVerificationTokenException;
 import ca.dal.peerwork.security.JwtService;
 import ca.dal.peerwork.security.RevokedToken;
@@ -14,6 +15,8 @@ import ca.dal.peerwork.security.RevokedTokenRepository;
 import ca.dal.peerwork.user.Role;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
+import ca.dal.peerwork.user.PasswordResetToken;
+import ca.dal.peerwork.user.PasswordResetTokenRepository;
 import ca.dal.peerwork.user.VerificationToken;
 import ca.dal.peerwork.user.VerificationTokenRepository;
 import io.jsonwebtoken.Claims;
@@ -34,29 +37,35 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final VerificationTokenRepository verificationTokenRepository;
+    private final PasswordResetTokenRepository passwordResetTokenRepository;
     private final RevokedTokenRepository revokedTokenRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final EmailService emailService;
     private final long verificationTtlHours;
+    private final long passwordResetTtlHours;
     private final String frontendBaseUrl;
 
     public AuthService(
             UserRepository userRepository,
             VerificationTokenRepository verificationTokenRepository,
+            PasswordResetTokenRepository passwordResetTokenRepository,
             RevokedTokenRepository revokedTokenRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             EmailService emailService,
             @Value("${peerwork.auth.verification-token-ttl-hours:24}") long verificationTtlHours,
+            @Value("${peerwork.auth.password-reset-token-ttl-hours:1}") long passwordResetTtlHours,
             @Value("${peerwork.auth.frontend-base-url:http://localhost:5173}") String frontendBaseUrl) {
         this.userRepository = userRepository;
         this.verificationTokenRepository = verificationTokenRepository;
+        this.passwordResetTokenRepository = passwordResetTokenRepository;
         this.revokedTokenRepository = revokedTokenRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.emailService = emailService;
         this.verificationTtlHours = verificationTtlHours;
+        this.passwordResetTtlHours = passwordResetTtlHours;
         this.frontendBaseUrl = frontendBaseUrl;
     }
 
@@ -141,6 +150,52 @@ public class AuthService {
         revokedTokenRepository.save(new RevokedToken(claims.getId(), expiresAt));
     }
 
+    /**
+     * Password reset request: invalidates outstanding reset tokens and emails a
+     * fresh single-use link. Unknown addresses get no email but the same
+     * response, so attackers cannot probe registered addresses. Google-only
+     * accounts (no password) cannot reset by email.
+     */
+    @Transactional
+    public void requestPasswordReset(String emailRaw) {
+        String email = emailRaw.trim().toLowerCase();
+        var user = userRepository.findByEmail(email);
+        if (user.isEmpty() || user.get().getPasswordHash() == null) {
+            return; // do not reveal whether the address is registered
+        }
+        invalidateOutstandingResetTokens(user.get());
+        String tokenValue = UUID.randomUUID().toString();
+        PasswordResetToken token =
+                new PasswordResetToken(
+                        tokenValue,
+                        user.get(),
+                        Instant.now().plus(passwordResetTtlHours, ChronoUnit.HOURS));
+        passwordResetTokenRepository.save(token);
+        String link = frontendBaseUrl + "/reset-password?token=" + tokenValue;
+        emailService.sendPasswordResetEmail(user.get().getEmail(), user.get().getName(), link);
+    }
+
+    /** Consumes a valid reset token and sets the new password. */
+    @Transactional
+    public void resetPassword(String tokenValue, String newPassword) {
+        PasswordResetToken token =
+                passwordResetTokenRepository
+                        .findByToken(tokenValue)
+                        .orElseThrow(
+                                () ->
+                                        new InvalidPasswordResetTokenException(
+                                                "This password reset link is invalid."));
+        if (!token.isUsable()) {
+            throw new InvalidPasswordResetTokenException(
+                    "This password reset link has expired or was already used.");
+        }
+        User user = token.getUser();
+        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        token.setConsumed(true);
+        userRepository.save(user);
+        passwordResetTokenRepository.save(token);
+    }
+
     @Transactional(readOnly = true)
     public UserDto currentUser(Long userId) {
         User user =
@@ -164,5 +219,11 @@ public class AuthService {
         var outstanding = verificationTokenRepository.findByUserAndConsumedFalse(user);
         outstanding.forEach(t -> t.setConsumed(true));
         verificationTokenRepository.saveAll(outstanding);
+    }
+
+    private void invalidateOutstandingResetTokens(User user) {
+        var outstanding = passwordResetTokenRepository.findByUserAndConsumedFalse(user);
+        outstanding.forEach(t -> t.setConsumed(true));
+        passwordResetTokenRepository.saveAll(outstanding);
     }
 }

@@ -68,7 +68,7 @@ export default function PostingDetailsPage() {
         <Box sx={{ mb: 3 }}>
           <Button
             startIcon={<ArrowBackIcon />}
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/postings')}
             sx={{
               color: '#1B4D3E',
               textTransform: 'none',
@@ -97,7 +97,7 @@ export default function PostingDetailsPage() {
       <Box sx={{ mb: 3.5 }}>
         <Box
           component="button"
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/postings')}
           sx={{
             display: 'inline-flex',
             alignItems: 'center',

@@ -1,14 +1,51 @@
+import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider } from './auth/AuthContext';
+import { Box, Typography } from '@mui/material';
+import { AuthProvider, useAuth } from './auth/AuthContext';
+import ProfileRequiredRoute from './auth/ProfileRequiredRoute';
 import ProtectedRoute from './auth/ProtectedRoute';
+import Layout from './components/Layout';
+import ProfileLayout from './components/ProfileLayout';
+import AuthenticatedPage from './pages/AuthenticatedPage';
 import BrowsePostingsPage from './pages/BrowsePostingsPage';
-import PostingDetailsPage from './pages/PostingDetailsPage';
+import ForgotPasswordPage from './pages/ForgotPasswordPage';
+import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import OAuthCallbackPage from './pages/OAuthCallbackPage';
+import PostingDetailsPage from './pages/PostingDetailsPage';
+import ProfileEditPage from './pages/ProfileEditPage';
+import ProfilePage from './pages/ProfilePage';
+import ResetPasswordPage from './pages/ResetPasswordPage';
 import SignUpPage from './pages/SignUpPage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
-import Layout from './components/Layout';
-import { Typography, Box } from '@mui/material';
+
+/**
+ * The landing page is the public entry with login / sign-up options;
+ * signed-in users go straight to the postings feed (US-11).
+ */
+function RootRoute() {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (user) return <Navigate to="/postings" replace />;
+  return <LandingPage />;
+}
+
+/** Signed in and has an active profile (US-04 AC3). */
+function ActiveProfileRoute({ children }: { children: ReactNode }) {
+  return (
+    <ProtectedRoute>
+      <ProfileRequiredRoute>{children}</ProfileRequiredRoute>
+    </ProtectedRoute>
+  );
+}
+
+function ProfileScreen({ children }: { children: ReactNode }) {
+  return (
+    <ProtectedRoute>
+      <ProfileLayout>{children}</ProfileLayout>
+    </ProtectedRoute>
+  );
+}
 
 function PlaceholderPage({ title, description }: { title: string; description: string }) {
   return (
@@ -28,69 +65,72 @@ export default function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
+          {/* Public: landing + auth screens */}
+          <Route path="/" element={<RootRoute />} />
           <Route path="/signup" element={<SignUpPage />} />
           <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
           <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
 
-          {/* Core Job Postings & Application Pages */}
-          <Route path="/" element={<BrowsePostingsPage />} />
-          <Route path="/postings/:id" element={<PostingDetailsPage />} />
+          {/* Authenticated: needs an active profile first (US-04 AC3) */}
+          <Route
+            path="/authenticated"
+            element={<ActiveProfileRoute><AuthenticatedPage /></ActiveProfileRoute>}
+          />
 
-          {/* Navigation modules sharing the common layout */}
+          {/* Postings feed and details (US-11) */}
+          <Route path="/postings" element={<ActiveProfileRoute><BrowsePostingsPage /></ActiveProfileRoute>} />
+          <Route path="/postings/:id" element={<ActiveProfileRoute><PostingDetailsPage /></ActiveProfileRoute>} />
+
+          {/* Profile (US-04, US-05, US-06) */}
+          <Route path="/profile" element={<ProfileScreen><ProfilePage /></ProfileScreen>} />
+          <Route path="/profile/edit" element={<ProfileScreen><ProfileEditPage /></ProfileScreen>} />
+
+          {/* Navigation modules not built yet, sharing the common layout */}
           <Route
             path="/create-posting"
             element={
-              <ProtectedRoute>
+              <ActiveProfileRoute>
                 <PlaceholderPage
                   title="Create posting"
                   description="Share an opening or project with Dalhousie students."
                 />
-              </ProtectedRoute>
+              </ActiveProfileRoute>
             }
           />
           <Route
             path="/my-applications"
             element={
-              <ProtectedRoute>
+              <ActiveProfileRoute>
                 <PlaceholderPage
                   title="My applications"
                   description="Track the status of positions and projects you applied for."
                 />
-              </ProtectedRoute>
+              </ActiveProfileRoute>
             }
           />
           <Route
             path="/my-postings"
             element={
-              <ProtectedRoute>
+              <ActiveProfileRoute>
                 <PlaceholderPage
                   title="My postings"
                   description="Manage your posted openings and review applicant submissions."
                 />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/profile"
-            element={
-              <ProtectedRoute>
-                <PlaceholderPage
-                  title="Profile"
-                  description="Update your bio, department, skills, and interests."
-                />
-              </ProtectedRoute>
+              </ActiveProfileRoute>
             }
           />
           <Route
             path="/notifications"
             element={
-              <ProtectedRoute>
+              <ActiveProfileRoute>
                 <PlaceholderPage
                   title="Notifications"
                   description="Recent updates regarding applications and project postings."
                 />
-              </ProtectedRoute>
+              </ActiveProfileRoute>
             }
           />
 
