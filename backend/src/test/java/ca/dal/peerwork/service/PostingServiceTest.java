@@ -3,12 +3,13 @@ package ca.dal.peerwork.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import ca.dal.peerwork.application.ApplicationRepository;
-import ca.dal.peerwork.exception.DomainExceptions.ProfileRequiredException;
+import ca.dal.peerwork.exception.ProfileExceptions.ProfileIncompleteException;
 import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingRepository;
 import ca.dal.peerwork.posting.PostingStatus;
@@ -34,6 +35,7 @@ class PostingServiceTest {
     @Mock ProfileRepository profileRepository;
     @Mock ApplicationRepository applicationRepository;
     @Mock UserRepository userRepository;
+    @Mock ProfileService profileService;
 
     private PostingService postingService;
     private User poster;
@@ -41,24 +43,23 @@ class PostingServiceTest {
     @BeforeEach
     void setUp() {
         postingService = new PostingService(
-                postingRepository, profileRepository, applicationRepository, userRepository);
+                postingRepository, profileRepository, applicationRepository, userRepository, profileService);
         poster = new User("Sarah Chen", "sarah@dal.ca", "hash", Role.STUDENT);
         ReflectionTestUtils.setField(poster, "id", 1L);
         when(userRepository.findById(1L)).thenReturn(Optional.of(poster));
     }
 
     @Test
-    void createPosting_withoutProfile_throwsAndSavesNothing() {
-        when(profileRepository.existsByUserId(1L)).thenReturn(false);
+    void createPosting_withoutActiveProfile_throwsAndSavesNothing() {
+        doThrow(new ProfileIncompleteException()).when(profileService).requireActiveProfile(1L);
 
-        assertThrows(ProfileRequiredException.class, () -> postingService.createPosting(request(), 1L));
+        assertThrows(ProfileIncompleteException.class, () -> postingService.createPosting(request(), 1L));
 
         verify(postingRepository, never()).save(any());
     }
 
     @Test
-    void createPosting_withProfile_savesOpenPostingWithSkillNeeded() {
-        when(profileRepository.existsByUserId(1L)).thenReturn(true);
+    void createPosting_withActiveProfile_savesOpenPostingWithSkillNeeded() {
         when(postingRepository.save(any(Posting.class))).thenAnswer(invocation -> {
             Posting saved = invocation.getArgument(0);
             ReflectionTestUtils.setField(saved, "id", 10L);

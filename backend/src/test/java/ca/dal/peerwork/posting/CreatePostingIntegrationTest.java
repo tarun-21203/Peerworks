@@ -15,12 +15,18 @@ import ca.dal.peerwork.posting.dto.CreatePostingRequest;
 import ca.dal.peerwork.profile.Profile;
 import ca.dal.peerwork.profile.ProfileRepository;
 import ca.dal.peerwork.security.JwtService;
+import ca.dal.peerwork.tag.Interest;
+import ca.dal.peerwork.tag.InterestRepository;
+import ca.dal.peerwork.tag.UserInterest;
+import ca.dal.peerwork.tag.UserInterestRepository;
+import ca.dal.peerwork.user.PasswordResetTokenRepository;
 import ca.dal.peerwork.user.Role;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
 import ca.dal.peerwork.user.VerificationTokenRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,30 +45,46 @@ class CreatePostingIntegrationTest {
     @Autowired ObjectMapper objectMapper;
     @Autowired UserRepository userRepository;
     @Autowired ProfileRepository profileRepository;
+    @Autowired InterestRepository interestRepository;
+    @Autowired UserInterestRepository userInterestRepository;
     @Autowired PostingRepository postingRepository;
     @Autowired ApplicationRepository applicationRepository;
     @Autowired NotificationRepository notificationRepository;
     @Autowired VerificationTokenRepository verificationTokenRepository;
+    @Autowired PasswordResetTokenRepository passwordResetTokenRepository;
     @Autowired JwtService jwtService;
 
     @MockBean JavaMailSender mailSender;
 
+    private Interest tutoring;
     private String posterToken;
     private String otherStudentToken;
     private String noProfileToken;
+    private String noInterestToken;
 
     @BeforeEach
     void setup() {
+        clean();
+        tutoring = interestRepository.save(new Interest("Tutoring"));
+
+        posterToken = tokenFor(student("Sarah Chen", "sarah@dal.ca", "Computer Science", true));
+        otherStudentToken = tokenFor(student("John Doe", "john@dal.ca", "Informatics", true));
+        noProfileToken = tokenFor(student("New Student", "new@dal.ca", null, false));
+        noInterestToken = tokenFor(student("Half Done", "half@dal.ca", "Design", false));
+    }
+
+    // Other test classes share this H2 database, so leave it empty.
+    @AfterEach
+    void clean() {
         notificationRepository.deleteAll();
         applicationRepository.deleteAll();
         postingRepository.deleteAll();
+        userInterestRepository.deleteAll();
+        interestRepository.deleteAll();
         profileRepository.deleteAll();
         verificationTokenRepository.deleteAll();
+        passwordResetTokenRepository.deleteAll();
         userRepository.deleteAll();
-
-        posterToken = tokenFor(verifiedStudent("Sarah Chen", "sarah@dal.ca", true));
-        otherStudentToken = tokenFor(verifiedStudent("John Doe", "john@dal.ca", true));
-        noProfileToken = tokenFor(verifiedStudent("New Student", "new@dal.ca", false));
     }
 
     // AC1: a student with an active profile fills in every field and publishes -> posting is OPEN.
@@ -122,7 +144,7 @@ class CreatePostingIntegrationTest {
                 .andExpect(jsonPath("$.data[0].posterName", is("Sarah Chen")));
     }
 
-    // Active-profile rule: a verified student with no profile cannot publish.
+    // Active-profile rule (US-04 AC3): a verified student with no profile cannot publish.
     @Test
     void createPosting_withoutProfile_isForbidden() throws Exception {
         mockMvc.perform(post("/api/v1/postings")
@@ -130,17 +152,33 @@ class CreatePostingIntegrationTest {
                         .contentType(APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(validRequest())))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.message", is("Complete your profile before creating a posting.")));
+                .andExpect(jsonPath("$.message", is("Please complete your profile first.")));
 
         assertEquals(0, postingRepository.count());
     }
 
-    private User verifiedStudent(String name, String email, boolean withProfile) {
+    // Active-profile rule (US-04 AC3): a profile with a department but no interest is not active yet.
+    @Test
+    void createPosting_withProfileButNoInterest_isForbidden() throws Exception {
+        mockMvc.perform(post("/api/v1/postings")
+                        .header("Authorization", "Bearer " + noInterestToken)
+                        .contentType(APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(validRequest())))
+                .andExpect(status().isForbidden());
+
+        assertEquals(0, postingRepository.count());
+    }
+
+    /** A verified student; a department creates a profile, and withInterest makes it active. */
+    private User student(String name, String email, String department, boolean withInterest) {
         User user = new User(name, email, "hash", Role.STUDENT);
         user.setEmailVerified(true);
         user = userRepository.save(user);
-        if (withProfile) {
-            profileRepository.save(new Profile(user, "Computer Science", "CS student"));
+        if (department != null) {
+            profileRepository.save(new Profile(user, department, null));
+        }
+        if (withInterest) {
+            userInterestRepository.save(new UserInterest(user.getId(), tutoring));
         }
         return user;
     }

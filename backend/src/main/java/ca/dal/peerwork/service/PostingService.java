@@ -2,7 +2,6 @@ package ca.dal.peerwork.service;
 
 import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.exception.DomainExceptions.PostingNotFoundException;
-import ca.dal.peerwork.exception.DomainExceptions.ProfileRequiredException;
 import ca.dal.peerwork.posting.CommitmentType;
 import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingRepository;
@@ -29,16 +28,19 @@ public class PostingService {
     private final ProfileRepository profileRepository;
     private final ApplicationRepository applicationRepository;
     private final UserRepository userRepository;
+    private final ProfileService profileService;
 
     public PostingService(
             PostingRepository postingRepository,
             ProfileRepository profileRepository,
             ApplicationRepository applicationRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            ProfileService profileService) {
         this.postingRepository = postingRepository;
         this.profileRepository = profileRepository;
         this.applicationRepository = applicationRepository;
         this.userRepository = userRepository;
+        this.profileService = profileService;
     }
 
     @Transactional(readOnly = true)
@@ -108,11 +110,8 @@ public class PostingService {
         User poster = userRepository.findById(posterId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found: " + posterId));
 
-        // US-07: only students with an active profile may publish. "Active" currently means a
-        // profile record exists; verified email is already enforced for every protected endpoint.
-        if (!profileRepository.existsByUserId(posterId)) {
-            throw new ProfileRequiredException();
-        }
+        // US-07: only students with an active profile (US-04 AC3) may publish.
+        profileService.requireActiveProfile(posterId);
 
         CommitmentType commitment = parseCommitmentType(request.commitmentType());
         if (commitment == null) {

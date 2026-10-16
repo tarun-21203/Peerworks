@@ -64,10 +64,4 @@ public final class DomainExceptions {
             super(message);
         }
     }
-
-    public static class ProfileRequiredException extends RuntimeException {
-        public ProfileRequiredException() {
-            super("Complete your profile before creating a posting.");
-        }
-    }
 }

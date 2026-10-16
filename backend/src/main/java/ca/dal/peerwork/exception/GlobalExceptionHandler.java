@@ -82,10 +82,7 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
-    @ExceptionHandler({
-        DomainExceptions.UnauthorizedPostingAccessException.class,
-        DomainExceptions.ProfileRequiredException.class
-    })
+    @ExceptionHandler(DomainExceptions.UnauthorizedPostingAccessException.class)
     public ResponseEntity<ApiError> handleUnauthorizedPosting(RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
     }

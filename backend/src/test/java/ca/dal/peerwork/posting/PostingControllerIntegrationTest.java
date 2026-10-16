@@ -44,6 +44,8 @@ class PostingControllerIntegrationTest {
     @Autowired NotificationRepository notificationRepository;
     @Autowired ca.dal.peerwork.user.VerificationTokenRepository verificationTokenRepository;
     @Autowired ca.dal.peerwork.user.PasswordResetTokenRepository passwordResetTokenRepository;
+    @Autowired ca.dal.peerwork.tag.InterestRepository interestRepository;
+    @Autowired ca.dal.peerwork.tag.UserInterestRepository userInterestRepository;
     @Autowired JwtService jwtService;
 
     @MockBean JavaMailSender mailSender;
@@ -62,6 +64,10 @@ class PostingControllerIntegrationTest {
         poster.setEmailVerified(true);
         poster = userRepository.save(poster);
         profileRepository.save(new Profile(poster, "Computer Science", "CS Student"));
+        // An active profile (US-04 AC3) also needs an interest; required to publish (US-07).
+        ca.dal.peerwork.tag.Interest software =
+                interestRepository.save(new ca.dal.peerwork.tag.Interest("Software"));
+        userInterestRepository.save(new ca.dal.peerwork.tag.UserInterest(poster.getId(), software));
         posterToken = jwtService.generateToken(poster).token();
 
         applicant = new User("John Doe", "john@dal.ca", "hash", Role.STUDENT);
@@ -88,6 +94,8 @@ class PostingControllerIntegrationTest {
         notificationRepository.deleteAll();
         applicationRepository.deleteAll();
         postingRepository.deleteAll();
+        userInterestRepository.deleteAll();
+        interestRepository.deleteAll();
         profileRepository.deleteAll();
         verificationTokenRepository.deleteAll();
         passwordResetTokenRepository.deleteAll();
