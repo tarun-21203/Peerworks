@@ -32,8 +32,8 @@ public class User {
     private String email;
 
     /**
-     * BCrypt hash. Null for accounts created via Google sign-in that never
-     * set a password.
+     * BCrypt hash. Null only for legacy accounts created without a password
+     * (all current registrations set one).
      */
     @Column(name = "password_hash")
     private String passwordHash;
