@@ -5,12 +5,10 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   server: {
-    // Local dev: the frontend uses relative /api/v1 + same-origin OAuth
-    // URLs, so the dev server proxies backend paths to Spring Boot.
+    // Local dev: the frontend uses relative /api/v1, so the dev server
+    // proxies backend paths to Spring Boot.
     proxy: {
       '/api': 'http://localhost:8080',
-      '/oauth2': 'http://localhost:8080',
-      '/login/oauth2': 'http://localhost:8080',
     },
   },
 })

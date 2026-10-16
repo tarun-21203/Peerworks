@@ -32,16 +32,6 @@ spring:
           starttls:
             enable: ${MAIL_STARTTLS:false}
 
-  security:
-    oauth2:
-      client:
-        registration:
-          google:
-            client-id: ${GOOGLE_CLIENT_ID:}
-            client-secret: ${GOOGLE_CLIENT_SECRET:}
-            scope: openid, profile, email
-            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
-
 peerwork:
   mail:
     # Sender shown on system emails; override per environment.
@@ -63,6 +53,6 @@ logging:
 
 server:
   # Behind Caddy (reverse proxy): trust X-Forwarded-* headers so Spring
-  # builds absolute URLs (e.g. the OAuth2 redirect_uri) from the public
-  # origin instead of the internal 127.0.0.1:8080 connection.
+  # builds absolute URLs from the public origin instead of the internal
+  # 127.0.0.1:8080 connection.
   forward-headers-strategy: framework

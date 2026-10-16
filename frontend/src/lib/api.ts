@@ -88,16 +88,6 @@ export async function fetchCurrentUser(): Promise<UserDto> {
   return res.data;
 }
 
-export function googleSignInUrl(): string {
-  // OAuth2 endpoints live at the app root on the same origin as the app,
-  // so the browser goes through Caddy (or the Vite dev proxy) to the backend.
-  // If VITE_API_BASE_URL is set, derive the origin from it instead.
-  const origin = import.meta.env.VITE_API_BASE_URL
-    ? import.meta.env.VITE_API_BASE_URL.replace(/\/api\/v1\/?$/, '')
-    : window.location.origin;
-  return origin + '/oauth2/authorization/google';
-}
-
 export function apiErrorMessage(error: unknown, fallback: string): string {
   if (axios.isAxiosError(error)) {
     const message = error.response?.data?.message;
