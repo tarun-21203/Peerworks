@@ -46,6 +46,4 @@ the source branch is removed after merge.
   password alike; unverified accounts get a distinct, non-enumerating error.
 - **Sessions**: JWTs with server-side revocation — logout kills the token
   immediately; unverified tokens cannot reach protected endpoints.
-- **Google sign-in**: Dal identities only (`hd` claim or `@dal.ca` suffix);
-  non-Dal accounts are rejected before any session is created.
 - **CORS**: restricted to the configured frontend origin.
