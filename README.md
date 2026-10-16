@@ -4,7 +4,7 @@ PeerWork is a peer-to-peer job board for Dalhousie students: post campus jobs,
 apply in a few clicks, and keep everything inside the Dal community.
 
 This branch (`feature/auth`) holds the **authentication module only** —
-sign-up, log in, email verification, password reset, and Google sign-in,
+sign-up, log in, email verification, and password reset,
 plus the landing page as the public entry. After authenticating, the
 app shows a single confirmation page; other modules (postings,
 applications, profile, notifications) are built on their own branches.
@@ -15,7 +15,7 @@ applications, profile, notifications) are built on their own branches.
 | -------- | ------------------------------------------- |
 | Backend  | Java 21, Spring Boot 3.3, Spring Security    |
 | Database | MySQL 8 (JPA/Hibernate, Flyway migrations)  |
-| Auth     | Email/password + Google OAuth2, JWT sessions |
+| Auth     | Email/password, JWT sessions                 |
 | Frontend | React 18, TypeScript, Vite, Material UI     |
 | CI/CD    | GitLab CI (validate → test → build)         |
 
@@ -99,8 +99,7 @@ They are required in production, via GitLab CI variables.
 | `DB_USERNAME` / `DB_PASSWORD` | yes    | Database credentials                      |
 | `JWT_SECRET`                | yes      | At least 32 characters, signs the JWT access tokens |
 | `MAIL_*`                    | yes      | SMTP host/port/user/pass/from for verification emails |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | no | Enables the "Continue with Google" button |
-| `FRONTEND_BASE_URL`         | no       | Where OAuth2 logins redirect (default `http://localhost:5173`) |
+| `FRONTEND_BASE_URL`         | no       | Base URL of the frontend, used in emailed links (verification, password reset) |
 
 ## Frontend
 
@@ -124,21 +123,20 @@ npm run build
   emailed link is opened. Non-Dal emails are rejected.
 - Unverified accounts cannot log in; verification links expire after 24 hours
   and resending invalidates the previous link.
-- Verified users log in with email + password or Google (Dal Google accounts
-  only; existing accounts are linked by verified email).
+- Verified users log in with email + password.
 - Sessions are JWTs with server-side revocation — logout kills the token
   immediately.
 - After authenticating, the app shows a single confirmation page
   (`/authenticated`). Public routes are the landing page (`/`) and the
   auth screens (`/signup`, `/login`, `/forgot-password`, `/reset-password`,
-  `/verify-email`, `/oauth/callback`).
+  `/verify-email`).
 
 ## Workflow
 
 - `main` ← `release` ← `dev` ← `feature/*`. Feature branches merge into `dev`
   via merge requests; CI enforces this on MRs.
 - Small, single-purpose commits tagged with the story, e.g.
-  `feat(auth): Google sign-in (US-01)`.
+  `feat(auth): email verification (US-01)`.
 - One feature branch and MR per story; follow-up hardening gets its own
   branch/MR.
 
