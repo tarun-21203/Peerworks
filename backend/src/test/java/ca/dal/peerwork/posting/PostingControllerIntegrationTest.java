@@ -21,6 +21,7 @@ import ca.dal.peerwork.user.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -42,6 +43,7 @@ class PostingControllerIntegrationTest {
     @Autowired ApplicationRepository applicationRepository;
     @Autowired NotificationRepository notificationRepository;
     @Autowired ca.dal.peerwork.user.VerificationTokenRepository verificationTokenRepository;
+    @Autowired ca.dal.peerwork.user.PasswordResetTokenRepository passwordResetTokenRepository;
     @Autowired JwtService jwtService;
 
     @MockBean JavaMailSender mailSender;
@@ -54,12 +56,7 @@ class PostingControllerIntegrationTest {
 
     @BeforeEach
     void setup() {
-        notificationRepository.deleteAll();
-        applicationRepository.deleteAll();
-        postingRepository.deleteAll();
-        profileRepository.deleteAll();
-        verificationTokenRepository.deleteAll();
-        userRepository.deleteAll();
+        clean();
 
         poster = new User("Sarah Chen", "sarah@dal.ca", "hash", Role.STUDENT);
         poster.setEmailVerified(true);
@@ -83,6 +80,18 @@ class PostingControllerIntegrationTest {
                 CommitmentType.PART_TIME,
                 new BigDecimal("20.00"));
         testPosting = postingRepository.save(testPosting);
+    }
+
+    // Other test classes share this H2 database, so leave it empty.
+    @AfterEach
+    void clean() {
+        notificationRepository.deleteAll();
+        applicationRepository.deleteAll();
+        postingRepository.deleteAll();
+        profileRepository.deleteAll();
+        verificationTokenRepository.deleteAll();
+        passwordResetTokenRepository.deleteAll();
+        userRepository.deleteAll();
     }
 
     @Test
