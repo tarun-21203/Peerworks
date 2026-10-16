@@ -22,7 +22,6 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<UserDto>;
   register: (name: string, email: string, password: string) => Promise<string>;
   logout: () => Promise<void>;
-  adoptToken: (token: string) => Promise<UserDto>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -64,16 +63,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
-  const adoptToken = useCallback(async (token: string) => {
-    localStorage.setItem(TOKEN_STORAGE_KEY, token);
-    const me = await fetchCurrentUser();
-    setUser(me);
-    return me;
-  }, []);
-
   const value = useMemo(
-    () => ({ user, loading, login, register, logout, adoptToken }),
-    [user, loading, login, register, logout, adoptToken],
+    () => ({ user, loading, login, register, logout }),
+    [user, loading, login, register, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
