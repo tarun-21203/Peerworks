@@ -80,16 +80,8 @@ without any DNS setup, like the reference team):
 
 ```
 <host> {
-    # Backend paths — proxied, never served as files. /oauth2/* starts the
-    # Google flow and /login/oauth2/* receives Google's callback; both
-    # must reach Spring, or sign-in silently serves the app instead.
+    # Backend paths — proxied, never served as files.
     handle /api/* {
-        reverse_proxy 127.0.0.1:8080
-    }
-    handle /oauth2/* {
-        reverse_proxy 127.0.0.1:8080
-    }
-    handle /login/oauth2/* {
         reverse_proxy 127.0.0.1:8080
     }
     # Everything else is the SPA: serve the file if it exists, else index.html
@@ -120,7 +112,7 @@ sudo systemctl reload caddy
 | `CLOUD_VM_SSH_KEY`  | —                             | private deploy key           |
 | `CLOUD_VM_URL`      | —                             | `https://<ip>.sslip.io`      |
 
-Plus every name in `ci/deploy-env-vars.txt` (DB, JWT, mail, Google).
+Plus every name in `ci/deploy-env-vars.txt` (DB, JWT, mail).
 `FRONTEND_BASE_URL` is set automatically from each target's URL (the `.env`
 is rendered per target).
 

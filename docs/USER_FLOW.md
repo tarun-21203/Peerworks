@@ -1,0 +1,184 @@
+# PeerWork — User Flow
+
+## 1. High-Level User Journey
+
+![PeerWork User Flow](images/peerwork-user-flow.png)
+
+The primary user journey is:
+
+```text
+Landing Page
+    ↓
+Login / Sign Up
+    ↓
+Successful Authentication
+    ↓
+Home / All Active Postings
+    ↓
+┌────────────┬───────────────┬──────────────┬───────────────┐
+│ Profile    │ Create Post   │ Applications │ My Postings   │
+└────────────┴───────────────┴──────────────┴───────────────┘
+    ↓
+Posting Details
+    ↓
+Apply
+    ↓
+Application Review
+    ↓
+Accept / Decline
+    ↓
+Notification + Off-Platform Connection
+```
+
+## 2. Authentication Flow
+
+### New User
+
+1. User visits the PeerWork landing page.
+2. User selects **Sign Up**.
+3. User enters name, Dal email, password, and confirmation password.
+4. Backend validates the Dal email requirement.
+5. Backend checks whether the email already exists.
+6. Password is securely hashed.
+7. User account is created.
+8. User is redirected to login/home according to the implemented authentication flow.
+
+### Existing User
+
+1. User enters Dal email and password.
+2. Spring Security validates credentials.
+3. Backend generates a JWT.
+4. Frontend stores authentication state.
+5. Axios attaches the JWT to protected requests.
+6. User is redirected to the Home page.
+
+## 3. Home / All Postings
+
+After authentication, the Home page displays open postings.
+
+User actions:
+
+1. Load active/open postings.
+2. Search postings.
+3. Filter by domain.
+4. Filter by commitment type.
+5. Select a posting.
+6. Navigate to Posting Details.
+
+## 4. Posting Details and Application
+
+1. Frontend requests the posting using its ID.
+2. Backend retrieves posting details.
+3. Frontend displays title, domain, description, required skill, time commitment, and compensation.
+4. User selects **Apply**.
+5. Application form opens.
+6. User enters a short note.
+7. Backend validates the request.
+8. Application is stored with `PENDING` status.
+9. Poster and applicant receive the appropriate notification/email events.
+
+## 5. My Applications
+
+The My Applications page retrieves applications belonging to the authenticated user.
+
+Applications can be represented by status:
+
+- Pending
+- Accepted
+- Declined
+
+The user can review application details and status changes.
+
+## 6. My Postings
+
+The My Postings page retrieves postings created by the authenticated user.
+
+The poster can:
+
+1. View created postings.
+2. View open/filled status.
+3. View applicant count.
+4. Open the applicant list.
+5. Review applicant profiles and notes.
+6. Accept or decline an application.
+
+## 7. Application Review
+
+When the poster reviews an application:
+
+```text
+Applicant
+   ↓
+Application = PENDING
+   ↓
+Poster reviews profile + short note
+   ↓
+┌───────────────┬────────────────┐
+│ ACCEPT        │ DECLINE        │
+├───────────────┼────────────────┤
+│ ACCEPTED      │ DECLINED       │
+│ Notify users  │ Notify user    │
+│ Contact info  │ “Not selected” │
+└───────────────┴────────────────┘
+```
+
+Only the posting owner is authorized to accept or decline applications for that posting.
+
+## 8. Profile
+
+The Profile page allows a student to:
+
+- View profile information.
+- Edit profile information.
+- Manage interests.
+- Manage skills.
+- View activity information such as postings and applications.
+
+## 9. Notifications
+
+The Notifications page retrieves notifications for the authenticated user.
+
+Users can:
+
+- View all notifications.
+- Filter unread/read notifications.
+- Mark an individual notification as read.
+- Mark all notifications as read.
+
+## 10. Navigation Structure
+
+After login, the main navigation provides access to:
+
+```text
+Home
+├── All Active Postings
+├── Search / Filter
+
+Postings
+├── Browse postings
+
+Create Posting
+├── Create a new opportunity
+
+My Applications
+├── Pending
+├── Accepted
+└── Declined
+
+My Postings
+├── Open
+└── Filled
+
+Profile
+├── View / Edit
+├── Interests
+├── Skills
+└── Activity
+
+Notifications
+├── All
+├── Unread
+└── Read
+
+Logout
+```

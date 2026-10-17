@@ -29,6 +29,36 @@ public final class DomainExceptions {
         }
     }
 
+    public static class PostingNotFoundException extends RuntimeException {
+        public PostingNotFoundException(Long id) {
+            super("Posting not found with id: " + id);
+        }
+    }
+
+    public static class CannotApplyToOwnPostingException extends RuntimeException {
+        public CannotApplyToOwnPostingException() {
+            super("You cannot apply to your own posting.");
+        }
+    }
+
+    public static class AlreadyAppliedException extends RuntimeException {
+        public AlreadyAppliedException() {
+            super("You have already applied to this posting.");
+        }
+    }
+
+    public static class PostingNotOpenException extends RuntimeException {
+        public PostingNotOpenException() {
+            super("This posting is no longer open for applications.");
+        }
+    }
+
+    public static class UnauthorizedPostingAccessException extends RuntimeException {
+        public UnauthorizedPostingAccessException() {
+            super("You are not authorized to perform this action on the posting.");
+        }
+    }
+
     public static class InvalidPasswordResetTokenException extends RuntimeException {
         public InvalidPasswordResetTokenException(String message) {
             super(message);

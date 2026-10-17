@@ -1,0 +1,38 @@
+package ca.dal.peerwork.application;
+
+import ca.dal.peerwork.application.dto.ApplicationDto;
+import ca.dal.peerwork.common.ApiResponse;
+import ca.dal.peerwork.service.ApplicationService;
+import java.util.List;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1")
+public class ApplicationController {
+
+    private final ApplicationService applicationService;
+
+    public ApplicationController(ApplicationService applicationService) {
+        this.applicationService = applicationService;
+    }
+
+    @GetMapping("/applications/my")
+    public ResponseEntity<ApiResponse<List<ApplicationDto>>> getMyApplications(
+            @AuthenticationPrincipal Long currentUserId) {
+        List<ApplicationDto> applications = applicationService.getUserApplications(currentUserId);
+        return ResponseEntity.ok(ApiResponse.success(applications));
+    }
+
+    @GetMapping("/postings/{postingId}/applications")
+    public ResponseEntity<ApiResponse<List<ApplicationDto>>> getPostingApplications(
+            @PathVariable Long postingId,
+            @AuthenticationPrincipal Long currentUserId) {
+        List<ApplicationDto> applications = applicationService.getPostingApplications(postingId, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success(applications));
+    }
+}

@@ -263,7 +263,7 @@ class AuthServiceTest {
     }
 
     @Test
-    void requestPasswordResetSkipsGoogleOnlyAccounts() {
+    void requestPasswordResetSkipsPasswordlessAccounts() {
         User u = user(true);
         ReflectionTestUtils.setField(u, "passwordHash", null);
         when(userRepository.findByEmail("test@dal.ca")).thenReturn(Optional.of(u));

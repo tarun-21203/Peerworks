@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router-dom';
-import { Alert, Box, Button, Divider, Link, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Link, TextField, Typography } from '@mui/material';
 import { useAuth } from '../auth/AuthContext';
-import { apiErrorMessage, googleSignInUrl } from '../lib/api';
+import { apiErrorMessage } from '../lib/api';
 import AuthLayout from '../components/AuthLayout';
 import PasswordField from '../components/PasswordField';
 
@@ -77,10 +77,6 @@ export default function SignUpPage() {
           {busy ? 'Creating account…' : 'Create account'}
         </Button>
       </Box>
-      <Divider sx={{ my: 3 }}>or</Divider>
-      <Button fullWidth variant="outlined" size="large" onClick={() => (window.location.href = googleSignInUrl())}>
-        Continue with Google
-      </Button>
       <Typography variant="body2" sx={{ mt: 3 }} align="center">
         Already have an account? <Link component={RouterLink} to="/login">Log in</Link>
       </Typography>

@@ -66,7 +66,7 @@ export default function LandingPage() {
           </RouterLink>
           <Box sx={{ display: { xs: 'none', md: 'flex' }, gap: 3.5, flexGrow: 1, justifyContent: 'center' }}>
             {[
-              { label: 'Browse postings', to: '/' },
+              { label: 'Browse postings', to: '/login' },
               { label: 'How it works', to: '#how-it-works' },
               { label: 'About', to: '#about' },
             ].map((l) => (
@@ -105,7 +105,7 @@ export default function LandingPage() {
               <Button component={RouterLink} to="/signup" variant="contained" size="large" endIcon={<ArrowIcon />}>
                 Get Started
               </Button>
-              <Button component={RouterLink} to="/" variant="outlined" size="large">
+              <Button component={RouterLink} to="/login" variant="outlined" size="large">
                 Browse postings
               </Button>
             </Box>

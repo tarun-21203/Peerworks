@@ -7,7 +7,7 @@
 # Conventions (kept consistent with the reference auth implementation):
 # - work happens on feature/* branches, merged into dev via merge requests
 # - small, single-purpose commits tagged with the user story, e.g.
-#   "feat(auth): Google sign-in (US-01)"
+#   "feat(auth): email verification (US-01)"
 
 workflow:
   rules:

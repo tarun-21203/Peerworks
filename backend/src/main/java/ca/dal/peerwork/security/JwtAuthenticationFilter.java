@@ -39,8 +39,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     "/api/v1/auth/resend-verification",
                     "/api/v1/auth/forgot-password",
                     "/api/v1/auth/reset-password",
-                    "/oauth2/authorization/**",
-                    "/login/oauth2/code/**",
                     "/error");
 
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
@@ -65,14 +63,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         String path = request.getRequestURI();
-
-        if (isPublic(path)) {
-            filterChain.doFilter(request, response);
-            return;
-        }
+        boolean isPublicGet = "GET".equalsIgnoreCase(request.getMethod())
+                && (pathMatcher.match("/api/v1/postings", path)
+                        || (pathMatcher.match("/api/v1/postings/*", path) && !path.endsWith("/my") && !path.contains("/applications")));
 
         String header = request.getHeader("Authorization");
         if (header == null || !header.startsWith("Bearer ")) {
+            if (isPublic(path) || isPublicGet) {
+                filterChain.doFilter(request, response);
+                return;
+            }
             writeError(response, HttpStatus.UNAUTHORIZED, "Authentication required. Please log in.");
             return;
         }

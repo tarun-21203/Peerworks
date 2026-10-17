@@ -153,8 +153,8 @@ public class AuthService {
     /**
      * Password reset request: invalidates outstanding reset tokens and emails a
      * fresh single-use link. Unknown addresses get no email but the same
-     * response, so attackers cannot probe registered addresses. Google-only
-     * accounts (no password) cannot reset by email.
+     * response, so attackers cannot probe registered addresses. Accounts
+     * without a password hash cannot reset by email.
      */
     @Transactional
     public void requestPasswordReset(String emailRaw) {
