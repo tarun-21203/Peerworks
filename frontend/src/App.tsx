@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Box, Typography } from '@mui/material';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import ProfileRequiredRoute from './auth/ProfileRequiredRoute';
 import ProtectedRoute from './auth/ProtectedRoute';
+import { afterLoginPath } from './auth/redirect';
 import Layout from './components/Layout';
 import BrowsePostingsPage from './pages/BrowsePostingsPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
@@ -30,8 +31,9 @@ function RootRoute() {
 /** Log in and sign up are for visitors; a signed-in user goes to the app. */
 function GuestRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
+  const { state } = useLocation();
   if (loading) return null;
-  if (user) return <Navigate to="/postings" replace />;
+  if (user) return <Navigate to={afterLoginPath(state)} replace />;
   return <>{children}</>;
 }
 
