@@ -23,7 +23,6 @@ export default function LoginPage() {
     setBusy(true);
     try {
       await login(email.trim(), password);
-      // The profile gate sends first-time users to create a profile either way.
       navigate(afterLoginPath(state), { replace: true });
     } catch (err) {
       setError(apiErrorMessage(err, 'Log in failed. Please try again.'));
