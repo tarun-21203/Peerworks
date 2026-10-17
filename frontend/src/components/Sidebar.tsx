@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Box,
-  Button,
   List,
   ListItemButton,
   ListItemIcon,
@@ -31,12 +30,10 @@ interface NavItem {
 export default function Sidebar() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { logout, user } = useAuth();
-  const profileLocked = !user?.profileComplete;
+  const { logout } = useAuth();
   const [unreadCount, setUnreadCount] = useState<number>(0);
 
   useEffect(() => {
-    if (profileLocked) return;
     let mounted = true;
     notificationService
       .getUnreadCount()
@@ -50,7 +47,7 @@ export default function Sidebar() {
     return () => {
       mounted = false;
     };
-  }, [profileLocked]);
+  }, []);
 
   const navItems: NavItem[] = [
     {
@@ -187,20 +184,6 @@ export default function Sidebar() {
             );
           })}
         </List>
-
-        {profileLocked && (
-          <Box sx={{ mt: 3, p: 2, borderRadius: 2, backgroundColor: '#F3F7F5', border: '1px solid #E7EFEA' }}>
-            <Typography sx={{ fontSize: '0.85rem', fontWeight: 600, color: '#1B4D3E', mb: 0.5 }}>
-              Finish your profile
-            </Typography>
-            <Typography sx={{ fontSize: '0.8rem', color: '#4B5563', mb: 1.5 }}>
-              Add your department and at least one interest to browse, post and apply.
-            </Typography>
-            <Button size="small" variant="contained" fullWidth onClick={() => navigate('/profile/edit')}>
-              Complete profile
-            </Button>
-          </Box>
-        )}
       </Box>
 
       {/* Bottom Log out */}
