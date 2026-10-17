@@ -50,9 +50,15 @@ Notification + Off-Platform Connection
 3. Backend generates a JWT.
 4. Frontend stores authentication state.
 5. Axios attaches the JWT to protected requests.
-6. User is redirected to the Home page (`/postings`).
+6. User is redirected to the Home page (`/postings`), or back to the page they
+   tried to open before logging in (for example a posting linked from the
+   landing page).
 7. A user without an active profile is first sent to **Complete your profile**
    (`/profile/edit`); saving it continues to the Home page.
+8. Until the profile is complete, the sidebar shows Home, Create posting, My
+   applications, My postings and Notifications as locked, with a
+   **Complete profile** button. Profile and Log out stay available.
+9. A signed-in user who opens `/login` or `/signup` is taken to the app instead.
 
 ## 3. Home / All Postings
 
