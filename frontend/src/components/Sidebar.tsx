@@ -36,9 +36,10 @@ export default function Sidebar() {
   const navigate = useNavigate();
   const { logout, user } = useAuth();
   const profileLocked = !user?.profileComplete;
-  const [unreadCount, setUnreadCount] = useState<number>(2);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
 
   useEffect(() => {
+    if (profileLocked) return;
     let mounted = true;
     notificationService
       .getUnreadCount()
@@ -46,13 +47,13 @@ export default function Sidebar() {
         if (mounted) setUnreadCount(count);
       })
       .catch(() => {
-        // Fallback to default mock count if offline or initial load
+        // Keep the badge hidden when the count cannot be loaded.
       });
 
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [profileLocked]);
 
   const navItems: NavItem[] = [
     {
