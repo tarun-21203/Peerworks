@@ -138,71 +138,86 @@ The frontend clears its authentication state/token.
 
 ## 5. Profile APIs
 
-### Get Current User Profile
+All profile endpoints need a valid JWT. The user is taken from the token, so
+the frontend never sends its own user ID.
 
-```http
-GET /api/v1/profile
-```
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/profile/me` | Get the current user's profile (`404` if none exists yet) |
+| `POST` | `/api/v1/profile` | Create the current user's profile (`201`) |
+| `PUT` | `/api/v1/profile/me` | Update the current user's profile |
 
-The authenticated user's ID is obtained from the JWT. The frontend should not need to send its own user ID.
-
-### Update Profile
-
-```http
-PUT /api/v1/profile
-```
-
-Example request:
+Create and update take the same body:
 
 ```json
 {
   "name": "Student Name",
   "department": "Computer Science",
   "bio": "Software engineering student",
-  "interests": [
-    "Machine Learning",
-    "Web Development"
-  ],
-  "skills": [
-    "Java",
-    "React",
-    "Python"
-  ]
+  "interestIds": [1, 4],
+  "skillIds": [2, 7]
 }
 ```
 
-## 6. Interest APIs
+Rules: `name` and `department` are required, `bio` is optional (max 500
+characters), at least one interest is required, and skills are optional.
+Unknown tag IDs are rejected with `400`.
 
-| Method | Endpoint | Purpose |
-|---|---|---|
-| `GET` | `/api/v1/interests` | Get available interests |
-| `POST` | `/api/v1/profile/interests` | Add an interest to current profile |
-| `DELETE` | `/api/v1/profile/interests/{interestId}` | Remove an interest |
-
-Add interest:
+Response:
 
 ```json
 {
-  "interestId": 1
+  "name": "Student Name",
+  "email": "student@dal.ca",
+  "department": "Computer Science",
+  "bio": "Software engineering student",
+  "interests": [{ "id": 1, "name": "Data Science" }],
+  "skills": [{ "id": 2, "name": "Java" }],
+  "active": true
 }
 ```
 
-## 7. Skill APIs
+`active` is `true` once the profile has a department and at least one
+interest. Browsing, posting and applying require an active profile.
+
+## 6. Interest and Skill APIs
+
+Interests and skills are shared tag lists. A student picks from the list or
+adds their own tag, which then joins the list for everyone.
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `GET` | `/api/v1/skills` | Get available skills |
-| `POST` | `/api/v1/profile/skills` | Add a skill to current profile |
-| `DELETE` | `/api/v1/profile/skills/{skillId}` | Remove a skill |
-``
+| `GET` | `/api/v1/tags` | List all interests and skills |
 
-Add skill:
+List response:
 
 ```json
 {
-  "skillId": 3
+  "interests": [{ "id": 1, "name": "Data Science" }],
+  "skills": [{ "id": 2, "name": "Java" }]
 }
 ```
+
+## 7. Custom Tag APIs
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `POST` | `/api/v1/tags/interests` | Add a custom interest |
+| `POST` | `/api/v1/tags/skills` | Add a custom skill |
+
+Request:
+
+```json
+{
+  "name": "Machine Learning"
+}
+```
+
+The name is trimmed and inner spaces are collapsed. It must be 1–50
+characters using letters, numbers, spaces and `& + # . / ( ) ' -`. If a tag
+with the same name already exists (in any letter case), that tag is returned
+instead of creating a duplicate. Response: the tag, `{ "id": 9, "name":
+"Machine Learning" }`.
 
 ## 8. Posting APIs
 
@@ -381,18 +396,14 @@ Example dashboard response data:
 │   └── POST /logout
 │
 ├── profile
+│   ├── POST /
+│   ├── GET /me
+│   └── PUT /me
+│
+├── tags
 │   ├── GET /
-│   ├── PUT /
 │   ├── POST /interests
-│   ├── DELETE /interests/{id}
-│   ├── POST /skills
-│   └── DELETE /skills/{id}
-│
-├── interests
-│   └── GET /
-│
-├── skills
-│   └── GET /
+│   └── POST /skills
 │
 ├── postings
 │   ├── GET /
@@ -431,7 +442,7 @@ Authorization: Bearer <JWT>
 Example:
 
 ```http
-GET /api/v1/profile
+GET /api/v1/profile/me
 Authorization: Bearer eyJhbGciOi...
 ```
 
