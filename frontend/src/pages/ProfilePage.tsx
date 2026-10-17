@@ -70,8 +70,9 @@ export default function ProfilePage() {
       </Typography>
 
       {!profile.active && (
-        <Alert severity="warning" sx={{ mb: 3 }}>
-          Your profile is incomplete. Add a department and at least one interest to browse, post or apply.
+        <Alert severity="info" sx={{ mb: 3 }}>
+          Your profile is incomplete. Add a department and at least one interest so postings can be
+          matched to you.
         </Alert>
       )}
 
