@@ -6,7 +6,6 @@ import ProfileRequiredRoute from './auth/ProfileRequiredRoute';
 import ProtectedRoute from './auth/ProtectedRoute';
 import Layout from './components/Layout';
 import ProfileLayout from './components/ProfileLayout';
-import AuthenticatedPage from './pages/AuthenticatedPage';
 import BrowsePostingsPage from './pages/BrowsePostingsPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import LandingPage from './pages/LandingPage';
@@ -72,13 +71,7 @@ export default function App() {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
 
-          {/* Authenticated: needs an active profile first (US-04 AC3) */}
-          <Route
-            path="/authenticated"
-            element={<ActiveProfileRoute><AuthenticatedPage /></ActiveProfileRoute>}
-          />
-
-          {/* Postings feed and details (US-11) */}
+          {/* Postings feed and details (US-11); the main page after log in */}
           <Route path="/postings" element={<ActiveProfileRoute><BrowsePostingsPage /></ActiveProfileRoute>} />
           <Route path="/postings/:id" element={<ActiveProfileRoute><PostingDetailsPage /></ActiveProfileRoute>} />
 
