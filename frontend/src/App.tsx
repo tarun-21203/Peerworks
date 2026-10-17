@@ -27,6 +27,14 @@ function RootRoute() {
   return <LandingPage />;
 }
 
+/** Log in and sign up are for visitors; a signed-in user goes to the app. */
+function GuestRoute({ children }: { children: ReactNode }) {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (user) return <Navigate to="/postings" replace />;
+  return <>{children}</>;
+}
+
 /** Signed in and has an active profile (US-04 AC3). */
 function ActiveProfileRoute({ children }: { children: ReactNode }) {
   return (
@@ -70,8 +78,8 @@ export default function App() {
         <Routes>
           {/* Public: landing + auth screens */}
           <Route path="/" element={<RootRoute />} />
-          <Route path="/signup" element={<SignUpPage />} />
-          <Route path="/login" element={<LoginPage />} />
+          <Route path="/signup" element={<GuestRoute><SignUpPage /></GuestRoute>} />
+          <Route path="/login" element={<GuestRoute><LoginPage /></GuestRoute>} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
