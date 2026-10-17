@@ -5,7 +5,6 @@ import { AuthProvider, useAuth } from './auth/AuthContext';
 import ProfileRequiredRoute from './auth/ProfileRequiredRoute';
 import ProtectedRoute from './auth/ProtectedRoute';
 import Layout from './components/Layout';
-import ProfileLayout from './components/ProfileLayout';
 import BrowsePostingsPage from './pages/BrowsePostingsPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import LandingPage from './pages/LandingPage';
@@ -37,10 +36,16 @@ function ActiveProfileRoute({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Profile screens share the sidebar shell with the feed. They are not behind
+ * the profile gate, since this is where an incomplete profile gets completed.
+ */
 function ProfileScreen({ children }: { children: ReactNode }) {
   return (
     <ProtectedRoute>
-      <ProfileLayout>{children}</ProfileLayout>
+      <Layout>
+        <Box sx={{ maxWidth: 900 }}>{children}</Box>
+      </Layout>
     </ProtectedRoute>
   );
 }
