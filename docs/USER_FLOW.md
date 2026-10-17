@@ -50,7 +50,9 @@ Notification + Off-Platform Connection
 3. Backend generates a JWT.
 4. Frontend stores authentication state.
 5. Axios attaches the JWT to protected requests.
-6. User is redirected to the Home page.
+6. User is redirected to the Home page (`/postings`).
+7. A user without an active profile is first sent to **Complete your profile**
+   (`/profile/edit`); saving it continues to the Home page.
 
 ## 3. Home / All Postings
 
@@ -126,13 +128,18 @@ Only the posting owner is authorized to accept or decline applications for that 
 
 ## 8. Profile
 
-The Profile page allows a student to:
+The Profile page opens from **Profile** in the sidebar and allows a student to:
 
 - View profile information.
 - Edit profile information.
 - Manage interests.
 - Manage skills.
 - View activity information such as postings and applications.
+
+Interests and skills are picked from shared tag lists. If a tag is missing,
+the student selects **+ Custom tag**, types a name and selects **Add**. The
+new tag is added to the shared list and selected on the profile; if the name
+already exists in any letter case, the existing tag is reused instead.
 
 ## 9. Notifications
 
