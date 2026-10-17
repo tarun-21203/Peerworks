@@ -21,7 +21,8 @@ export default function LoginPage() {
     setBusy(true);
     try {
       await login(email.trim(), password);
-      navigate('/authenticated', { replace: true });
+      // Main page; the profile gate sends first-time users to create a profile.
+      navigate('/postings', { replace: true });
     } catch (err) {
       setError(apiErrorMessage(err, 'Log in failed. Please try again.'));
     } finally {
