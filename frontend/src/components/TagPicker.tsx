@@ -71,8 +71,9 @@ export default function TagPicker({ label, hint, options, selected, onChange, on
         })}
         {!adding && (
           <Chip
-            label="Custom"
+            label="Custom tag"
             icon={<AddIcon />}
+            aria-label={`Add a custom tag to ${label.replace(/\W/g, '')}`}
             variant="outlined"
             onClick={() => setAdding(true)}
             sx={{ borderStyle: 'dashed' }}
