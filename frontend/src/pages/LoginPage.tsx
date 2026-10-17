@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Box, Button, Link, TextField, Typography } from '@mui/material';
 import { useAuth } from '../auth/AuthContext';
 import { apiErrorMessage } from '../lib/api';
@@ -10,6 +10,7 @@ import PasswordField from '../components/PasswordField';
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -21,8 +22,10 @@ export default function LoginPage() {
     setBusy(true);
     try {
       await login(email.trim(), password);
-      // Main page; the profile gate sends first-time users to create a profile.
-      navigate('/postings', { replace: true });
+      // Back to the page that asked for login, else the main page. The profile
+      // gate sends first-time users to create a profile either way.
+      const from = typeof state?.from === 'string' && state.from.startsWith('/') ? state.from : '/postings';
+      navigate(from, { replace: true });
     } catch (err) {
       setError(apiErrorMessage(err, 'Log in failed. Please try again.'));
     } finally {
