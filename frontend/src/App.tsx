@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Box, Typography } from '@mui/material';
 import { AuthProvider, useAuth } from './auth/AuthContext';
-import ProfileRequiredRoute from './auth/ProfileRequiredRoute';
 import ProtectedRoute from './auth/ProtectedRoute';
 import { afterLoginPath } from './auth/redirect';
 import Layout from './components/Layout';
@@ -37,19 +36,7 @@ function GuestRoute({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** Signed in and has an active profile (US-04 AC3). */
-function ActiveProfileRoute({ children }: { children: ReactNode }) {
-  return (
-    <ProtectedRoute>
-      <ProfileRequiredRoute>{children}</ProfileRequiredRoute>
-    </ProtectedRoute>
-  );
-}
-
-/**
- * Profile screens share the sidebar shell with the feed. They are not behind
- * the profile gate, since this is where an incomplete profile gets completed.
- */
+/** Profile screens share the sidebar shell with the feed. */
 function ProfileScreen({ children }: { children: ReactNode }) {
   return (
     <ProtectedRoute>
@@ -87,8 +74,8 @@ export default function App() {
           <Route path="/verify-email" element={<VerifyEmailPage />} />
 
           {/* Postings feed and details (US-11); the main page after log in */}
-          <Route path="/postings" element={<ActiveProfileRoute><BrowsePostingsPage /></ActiveProfileRoute>} />
-          <Route path="/postings/:id" element={<ActiveProfileRoute><PostingDetailsPage /></ActiveProfileRoute>} />
+          <Route path="/postings" element={<ProtectedRoute><BrowsePostingsPage /></ProtectedRoute>} />
+          <Route path="/postings/:id" element={<ProtectedRoute><PostingDetailsPage /></ProtectedRoute>} />
 
           {/* Profile (US-04, US-05, US-06) */}
           <Route path="/profile" element={<ProfileScreen><ProfilePage /></ProfileScreen>} />
@@ -98,45 +85,45 @@ export default function App() {
           <Route
             path="/create-posting"
             element={
-              <ActiveProfileRoute>
+              <ProtectedRoute>
                 <PlaceholderPage
                   title="Create posting"
                   description="Share an opening or project with Dalhousie students."
                 />
-              </ActiveProfileRoute>
+              </ProtectedRoute>
             }
           />
           <Route
             path="/my-applications"
             element={
-              <ActiveProfileRoute>
+              <ProtectedRoute>
                 <PlaceholderPage
                   title="My applications"
                   description="Track the status of positions and projects you applied for."
                 />
-              </ActiveProfileRoute>
+              </ProtectedRoute>
             }
           />
           <Route
             path="/my-postings"
             element={
-              <ActiveProfileRoute>
+              <ProtectedRoute>
                 <PlaceholderPage
                   title="My postings"
                   description="Manage your posted openings and review applicant submissions."
                 />
-              </ActiveProfileRoute>
+              </ProtectedRoute>
             }
           />
           <Route
             path="/notifications"
             element={
-              <ActiveProfileRoute>
+              <ProtectedRoute>
                 <PlaceholderPage
                   title="Notifications"
                   description="Recent updates regarding applications and project postings."
                 />
-              </ActiveProfileRoute>
+              </ProtectedRoute>
             }
           />
 
