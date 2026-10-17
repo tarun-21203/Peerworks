@@ -7,14 +7,14 @@ import ca.dal.peerwork.user.User;
 public record UserDto(
         Long id, String name, String email, Role role, boolean emailVerified, boolean profileComplete) {
 
-    public static UserDto from(User user) {
-        // TODO (profile module, US-04): resolve profileComplete from the profile entity.
+    /** {@code profileComplete} is the active-profile rule from US-04 AC3. */
+    public static UserDto from(User user, boolean profileComplete) {
         return new UserDto(
                 user.getId(),
                 user.getName(),
                 user.getEmail(),
                 user.getRole(),
                 user.isEmailVerified(),
-                false);
+                profileComplete);
     }
 }

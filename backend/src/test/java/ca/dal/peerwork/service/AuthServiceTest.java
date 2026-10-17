@@ -50,6 +50,7 @@ class AuthServiceTest {
     @Mock PasswordEncoder passwordEncoder;
     @Mock JwtService jwtService;
     @Mock EmailService emailService;
+    @Mock ProfileService profileService;
 
     private AuthService authService;
 
@@ -64,6 +65,7 @@ class AuthServiceTest {
                         passwordEncoder,
                         jwtService,
                         emailService,
+                        profileService,
                         24,
                         1,
                         "http://localhost:5173");
@@ -85,6 +87,7 @@ class AuthServiceTest {
 
         assertEquals("test@dal.ca", dto.email());
         assertFalse(dto.emailVerified());
+        assertFalse(dto.profileComplete());
         ArgumentCaptor<User> userCaptor = ArgumentCaptor.forClass(User.class);
         verify(userRepository).save(userCaptor.capture());
         assertFalse(userCaptor.getValue().isEmailVerified());
@@ -177,6 +180,30 @@ class AuthServiceTest {
         assertEquals("jwt", response.accessToken());
         assertEquals("Bearer", response.tokenType());
         assertEquals("test@dal.ca", response.user().email());
+        assertFalse(response.user().profileComplete());
+    }
+
+    @Test
+    void loginReportsCompleteProfile() {
+        // US-04 AC3: the client learns at login whether browsing is unlocked.
+        User u = user(true);
+        when(userRepository.findByEmail("test@dal.ca")).thenReturn(Optional.of(u));
+        when(passwordEncoder.matches("Str0ng!Pass", "hashed")).thenReturn(true);
+        when(jwtService.generateToken(u))
+                .thenReturn(new JwtService.GeneratedToken("jwt", "jti-1", Instant.now()));
+        when(profileService.isActive(7L)).thenReturn(true);
+
+        var response = authService.login(new LoginRequest("test@dal.ca", "Str0ng!Pass"));
+
+        assertTrue(response.user().profileComplete());
+    }
+
+    @Test
+    void currentUserReportsProfileStatus() {
+        when(userRepository.findById(7L)).thenReturn(Optional.of(user(true)));
+        when(profileService.isActive(7L)).thenReturn(true);
+
+        assertTrue(authService.currentUser(7L).profileComplete());
     }
 
     @Test
@@ -221,6 +248,7 @@ class AuthServiceTest {
                         passwordEncoder,
                         realJwt,
                         emailService,
+                        profileService,
                         24,
                         1,
                         "http://localhost:5173");
