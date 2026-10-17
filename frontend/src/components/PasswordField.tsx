@@ -40,6 +40,8 @@ export default function PasswordField({
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
                 onClick={() => setShowPassword((v) => !v)}
                 edge="end"
+                // Skipped by Tab so the keyboard goes from the password to the next field or button.
+                tabIndex={-1}
               >
                 {showPassword ? <VisibilityOff /> : <Visibility />}
               </IconButton>
