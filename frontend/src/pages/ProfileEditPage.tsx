@@ -55,7 +55,8 @@ export default function ProfileEditPage() {
     // Refresh the signed-in user so the shell shows the updated name.
     const token = localStorage.getItem(TOKEN_STORAGE_KEY);
     if (token) await adoptToken(token);
-    navigate('/profile');
+    // A new profile unlocks the feed, so continue there; edits return to the profile.
+    navigate(isNew ? '/postings' : '/profile');
   }
 
   return (
