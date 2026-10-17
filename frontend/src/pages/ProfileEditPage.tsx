@@ -71,7 +71,7 @@ export default function ProfileEditPage() {
             tags={tags}
             submitLabel={isNew ? 'Create profile' : 'Save changes'}
             onSubmit={save}
-            onCancel={profile?.active ? () => navigate('/profile') : undefined}
+            onCancel={() => navigate(profile ? '/profile' : '/postings')}
           />
         </CardContent>
       </Card>
