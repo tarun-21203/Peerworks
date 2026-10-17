@@ -128,8 +128,7 @@ Response:
 ```
 
 `profileComplete` is `true` once the user has an active profile (department
-and at least one interest, see Profile APIs). The frontend uses it to unlock
-the postings feed, posting and applying.
+and at least one interest, see Profile APIs).
 
 ### Current User
 
@@ -190,7 +189,7 @@ Response:
 ```
 
 `active` is `true` once the profile has a department and at least one
-interest. Browsing, posting and applying require an active profile.
+interest.
 
 ## 6. Interest and Skill APIs
 
