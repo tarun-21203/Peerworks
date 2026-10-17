@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Box, Card, CardContent, CircularProgress, Typography } from '@mui/material';
 import ProfileForm from '../components/ProfileForm';
 import { useAuth } from '../auth/AuthContext';
-import { TOKEN_STORAGE_KEY, apiErrorMessage } from '../lib/api';
+import { apiErrorMessage } from '../lib/api';
 import {
   createProfile,
   fetchMyProfile,
@@ -18,7 +18,7 @@ import {
 export default function ProfileEditPage() {
   const navigate = useNavigate();
   const { state } = useLocation();
-  const { user, adoptToken } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [tags, setTags] = useState<TagOptions | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -52,9 +52,8 @@ export default function ProfileEditPage() {
 
   async function save(input: ProfileInput) {
     await (isNew ? createProfile(input) : updateProfile(input));
-    // Refresh the signed-in user so the shell shows the updated name.
-    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
-    if (token) await adoptToken(token);
+    // Refresh the signed-in user so the shell sees the new name and profile status.
+    await refreshUser();
     // A new profile unlocks the feed, so continue there; edits return to the profile.
     navigate(isNew ? '/postings' : '/profile');
   }
