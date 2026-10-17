@@ -66,9 +66,10 @@ export default function ProfileEditPage() {
       <Typography variant="body1" color="text.secondary" sx={{ mb: 3.5, maxWidth: 640 }}>
         Add your department and interests so postings can be matched to you.
       </Typography>
-      {state?.incomplete && (
+      {(isNew || state?.incomplete) && (
         <Alert severity="info" sx={{ mb: 3 }}>
-          Please complete your profile first to browse, post or apply.
+          Home, posting and applying unlock once your profile is complete. Fill in the required
+          fields below to continue to the postings feed.
         </Alert>
       )}
       <Card>
