@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Alert, Box, Card, CardContent, CircularProgress, Typography } from '@mui/material';
 import ProfileForm from '../components/ProfileForm';
 import { useAuth } from '../auth/AuthContext';
@@ -17,7 +17,6 @@ import {
 /** Create (US-04) or edit (US-06) the signed-in student's profile. */
 export default function ProfileEditPage() {
   const navigate = useNavigate();
-  const { state } = useLocation();
   const { user, refreshUser } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [tags, setTags] = useState<TagOptions | null>(null);
@@ -66,12 +65,6 @@ export default function ProfileEditPage() {
       <Typography variant="body1" color="text.secondary" sx={{ mb: 3.5, maxWidth: 640 }}>
         Add your department and interests so postings can be matched to you.
       </Typography>
-      {(isNew || state?.incomplete) && (
-        <Alert severity="info" sx={{ mb: 3 }}>
-          Home, posting and applying unlock once your profile is complete. Fill in the required
-          fields below to continue to the postings feed.
-        </Alert>
-      )}
       <Card>
         <CardContent sx={{ p: { xs: 3, md: 4 } }}>
           <ProfileForm
