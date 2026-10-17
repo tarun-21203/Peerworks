@@ -53,8 +53,7 @@ export default function ProfileEditPage() {
     await (isNew ? createProfile(input) : updateProfile(input));
     // Refresh the signed-in user so the shell sees the new name and profile status.
     await refreshUser();
-    // A new profile unlocks the feed, so continue there; edits return to the profile.
-    navigate(isNew ? '/postings' : '/profile');
+    navigate('/profile');
   }
 
   return (
