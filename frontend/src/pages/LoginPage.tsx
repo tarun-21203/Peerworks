@@ -54,14 +54,15 @@ export default function LoginPage() {
           onChange={setPassword}
           autoComplete="current-password"
         />
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+        {/* Log in comes before "Forgot password?" in the Tab order; `order` keeps the link shown above it. */}
+        <Button type="submit" variant="contained" size="large" fullWidth disabled={busy} sx={{ order: 2 }}>
+          {busy ? 'Logging in…' : 'Log in'}
+        </Button>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', order: 1 }}>
           <Link component={RouterLink} to="/forgot-password" variant="body2">
             Forgot password?
           </Link>
         </Box>
-        <Button type="submit" variant="contained" size="large" fullWidth disabled={busy}>
-          {busy ? 'Logging in…' : 'Log in'}
-        </Button>
       </Box>
       <Typography variant="body2" sx={{ mt: 3 }} align="center">
         New to PeerWork? <Link component={RouterLink} to="/signup">Sign up with your Dal email</Link>
