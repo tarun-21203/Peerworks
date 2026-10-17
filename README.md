@@ -126,8 +126,8 @@ npm run build
 - Verified users log in with email + password.
 - Sessions are JWTs with server-side revocation — logout kills the token
   immediately.
-- After logging in, the app opens the postings feed (`/postings`); a student
-  without a complete profile is sent to create one first (`/profile/edit`).
+- After logging in, the app opens the postings feed (`/postings`). Students
+  set up their profile from **Profile** in the sidebar (`/profile/edit`).
   Public routes are the landing page (`/`) and the auth screens (`/signup`,
   `/login`, `/forgot-password`, `/reset-password`, `/verify-email`).
 
