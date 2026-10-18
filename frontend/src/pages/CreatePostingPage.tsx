@@ -234,7 +234,7 @@ export default function CreatePostingPage() {
                 <Button
                   type="button"
                   variant="text"
-                  onClick={() => navigate('/')}
+                  onClick={() => navigate('/postings')}
                   sx={{ textTransform: 'none', fontWeight: 600, fontSize: '1rem', color: '#1B4D3E' }}
                 >
                   Cancel
