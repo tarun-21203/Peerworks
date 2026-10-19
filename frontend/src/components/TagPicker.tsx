@@ -71,7 +71,7 @@ export default function TagPicker({ label, hint, options, selected, onChange, on
         })}
         {!adding && (
           <Chip
-            label="Custom tag"
+            label="Custom"
             icon={<AddIcon />}
             aria-label={`Add a custom tag to ${label.replace(/\W/g, '')}`}
             variant="outlined"
