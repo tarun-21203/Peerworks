@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import {
   Alert,
@@ -16,6 +16,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import { useAuth } from '../auth/AuthContext';
 import Layout from '../components/Layout';
 import { postingService } from '../services/postingService';
 import type { CommitmentType } from '../types';
@@ -24,6 +25,7 @@ import type { CommitmentType } from '../types';
  * US-07 Create a Posting, laid out per the Figma "Create a posting" frame, with fields matched
  * to POST /api/v1/postings. The API owns the required-field rules:
  * the form sends whatever was typed and shows each `fieldErrors` message under its field.
+ * Publishing also needs an active profile (US-04 AC3), so an incomplete profile disables Publish.
  */
 const DOMAIN_OPTIONS = ['Software', 'Data Science', 'Design', 'Research', 'Tutoring'];
 const COMMITMENT_OPTIONS: { label: string; value: CommitmentType }[] = [
@@ -45,6 +47,8 @@ type FieldErrors = Partial<Record<FieldName, string>>;
 
 export default function CreatePostingPage() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const profileIncomplete = user !== null && !user.profileComplete;
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [skillNeeded, setSkillNeeded] = useState('');
@@ -100,6 +104,19 @@ export default function CreatePostingPage() {
         <Typography sx={{ color: '#374151', mb: 3.5 }}>
           Tell students what you need help with. Your posting goes live as soon as you publish it.
         </Typography>
+        {profileIncomplete && (
+          <Alert
+            severity="info"
+            sx={{ mb: 3 }}
+            action={
+              <Button color="inherit" size="small" component={RouterLink} to="/profile/edit">
+                Complete profile
+              </Button>
+            }
+          >
+            Complete your profile to publish a posting. Add a department and at least one interest.
+          </Alert>
+        )}
         <Card
           elevation={0}
           sx={{ border: '1px solid #E5E7EB', borderRadius: '12px', backgroundColor: '#FFFFFF' }}
@@ -123,6 +140,7 @@ export default function CreatePostingPage() {
 
               <TextField
                 label="Title"
+                required
                 value={title}
                 onChange={(e) => {
                   setTitle(e.target.value);
@@ -134,6 +152,7 @@ export default function CreatePostingPage() {
               />
               <TextField
                 label="Description"
+                required
                 value={description}
                 onChange={(e) => {
                   setDescription(e.target.value);
@@ -167,6 +186,7 @@ export default function CreatePostingPage() {
               </FormControl>
               <TextField
                 label="Skill needed"
+                required
                 value={skillNeeded}
                 onChange={(e) => {
                   setSkillNeeded(e.target.value);
@@ -178,6 +198,7 @@ export default function CreatePostingPage() {
 
               <TextField
                 label="Time commitment"
+                required
                 value={timeCommitment}
                 onChange={(e) => {
                   setTimeCommitment(e.target.value);
@@ -207,6 +228,7 @@ export default function CreatePostingPage() {
 
               <TextField
                 label="Compensation per hour"
+                required
                 type="number"
                 value={compensation}
                 onChange={(e) => {
@@ -243,7 +265,7 @@ export default function CreatePostingPage() {
                   type="submit"
                   variant="contained"
                   disableElevation
-                  disabled={submitting}
+                  disabled={submitting || profileIncomplete}
                   sx={{
                     px: 3,
                     py: 1.2,
