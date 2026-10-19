@@ -30,7 +30,7 @@ class EmailServiceTest {
 
     @Test
     void verificationEmailHasSubjectRecipientAndLinkInBothBodies() throws Exception {
-        EmailService service = new EmailService(mailSender, "PeerWork <noreply@dal.ca>", 24);
+        EmailService service = new EmailService(mailSender, "PeerWork <noreply@dal.ca>", 2);
 
         service.sendVerificationEmail("student@dal.ca", "Sam <Lee>", LINK);
 
@@ -44,14 +44,15 @@ class EmailServiceTest {
         String text = bodies.stream().filter(b -> !b.contains("<html>")).findFirst().orElseThrow();
         String html = bodies.stream().filter(b -> b.contains("<html>")).findFirst().orElseThrow();
         assertTrue(text.contains(LINK));
-        assertTrue(text.contains("24 hours"));
+        assertTrue(text.contains("expires in 2 minutes"));
+        assertTrue(html.contains("expires in 2 minutes"));
         assertTrue(html.contains("href=\"" + LINK + "\""));
         assertTrue(html.contains("Sam &lt;Lee&gt;"), "name must be HTML-escaped");
     }
 
     @Test
     void passwordResetEmailCarriesResetLink() throws Exception {
-        EmailService service = new EmailService(mailSender, "PeerWork <noreply@dal.ca>", 24);
+        EmailService service = new EmailService(mailSender, "PeerWork <noreply@dal.ca>", 2);
         String resetLink = "http://localhost:5173/reset-password?token=xyz";
 
         service.sendPasswordResetEmail("student@dal.ca", "Sam", resetLink);

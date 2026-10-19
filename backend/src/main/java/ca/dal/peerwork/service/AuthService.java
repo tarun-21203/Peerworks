@@ -42,7 +42,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final EmailService emailService;
-    private final long verificationTtlHours;
+    private final long verificationTtlMinutes;
     private final long passwordResetTtlHours;
     private final String frontendBaseUrl;
 
@@ -54,7 +54,7 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             EmailService emailService,
-            @Value("${peerwork.auth.verification-token-ttl-hours:24}") long verificationTtlHours,
+            @Value("${peerwork.auth.verification-token-ttl-minutes:2}") long verificationTtlMinutes,
             @Value("${peerwork.auth.password-reset-token-ttl-hours:1}") long passwordResetTtlHours,
             @Value("${peerwork.auth.frontend-base-url:http://localhost:5173}") String frontendBaseUrl) {
         this.userRepository = userRepository;
@@ -64,7 +64,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.emailService = emailService;
-        this.verificationTtlHours = verificationTtlHours;
+        this.verificationTtlMinutes = verificationTtlMinutes;
         this.passwordResetTtlHours = passwordResetTtlHours;
         this.frontendBaseUrl = frontendBaseUrl;
     }
@@ -209,7 +209,9 @@ public class AuthService {
         String tokenValue = UUID.randomUUID().toString();
         VerificationToken token =
                 new VerificationToken(
-                        tokenValue, user, Instant.now().plus(verificationTtlHours, ChronoUnit.HOURS));
+                        tokenValue,
+                        user,
+                        Instant.now().plus(verificationTtlMinutes, ChronoUnit.MINUTES));
         verificationTokenRepository.save(token);
         String link = frontendBaseUrl + "/verify-email?token=" + tokenValue;
         emailService.sendVerificationEmail(user.getEmail(), user.getName(), link);

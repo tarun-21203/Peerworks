@@ -137,7 +137,7 @@ npm run build
 
 - Sign up with a `@dal.ca` email; the account stays unverified until the
   emailed link is opened. Non-Dal emails are rejected.
-- Unverified accounts cannot log in; verification links expire after 24 hours
+- Unverified accounts cannot log in; verification links expire after 2 minutes
   and resending invalidates the previous link.
 - Verified users log in with email + password.
 - Sessions are JWTs with server-side revocation — logout kills the token

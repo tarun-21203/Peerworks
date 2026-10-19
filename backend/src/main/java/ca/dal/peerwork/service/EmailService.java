@@ -20,19 +20,24 @@ public class EmailService {
 
     private final JavaMailSender mailSender;
     private final String fromAddress;
-    private final long verificationTtlHours;
+    private final long verificationTtlMinutes;
 
     public EmailService(
             JavaMailSender mailSender,
             @Value("${peerwork.mail.from:PeerWork <noreply@dal.ca>}") String fromAddress,
-            @Value("${peerwork.auth.verification-token-ttl-hours:24}") long verificationTtlHours) {
+            @Value("${peerwork.auth.verification-token-ttl-minutes:2}") long verificationTtlMinutes) {
         this.mailSender = mailSender;
         this.fromAddress = fromAddress;
-        this.verificationTtlHours = verificationTtlHours;
+        this.verificationTtlMinutes = verificationTtlMinutes;
     }
 
     public void sendVerificationEmail(String to, String name, String verificationLink) {
-        String expiry = "This link expires in " + verificationTtlHours + " hours.";
+        String expiry =
+                "This link expires in "
+                        + verificationTtlMinutes
+                        + (verificationTtlMinutes == 1 ? " minute" : " minutes")
+                        + " and only the most recent link works. If it has expired, request a"
+                        + " new one from the verification page.";
         String text =
                 "Hi "
                         + name

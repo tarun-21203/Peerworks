@@ -64,7 +64,7 @@ class AuthServiceTest {
                         passwordEncoder,
                         jwtService,
                         emailService,
-                        24,
+                        2,
                         1,
                         "http://localhost:5173");
     }
@@ -90,6 +90,26 @@ class AuthServiceTest {
         assertFalse(userCaptor.getValue().isEmailVerified());
         verify(emailService).sendVerificationEmail(eq("test@dal.ca"), anyString(), anyString());
         verify(verificationTokenRepository).save(any(VerificationToken.class));
+    }
+
+    @Test
+    void verificationLinkExpiresAfterTwoMinutes() {
+        when(userRepository.existsByEmail("test@dal.ca")).thenReturn(false);
+        when(passwordEncoder.encode("Str0ng!Pass")).thenReturn("hashed");
+        Instant before = Instant.now();
+
+        authService.register(new RegisterRequest("Test User", "test@dal.ca", "Str0ng!Pass"));
+
+        var captor = ArgumentCaptor.forClass(VerificationToken.class);
+        verify(verificationTokenRepository).save(captor.capture());
+        Instant expiresAt = captor.getValue().getExpiresAt();
+        assertFalse(expiresAt.isBefore(before.plusSeconds(120)));
+        assertTrue(expiresAt.isBefore(Instant.now().plusSeconds(121)));
+        verify(emailService)
+                .sendVerificationEmail(
+                        eq("test@dal.ca"),
+                        anyString(),
+                        org.mockito.ArgumentMatchers.endsWith(captor.getValue().getToken()));
     }
 
     private static String eq(String s) {
@@ -221,7 +241,7 @@ class AuthServiceTest {
                         passwordEncoder,
                         realJwt,
                         emailService,
-                        24,
+                        2,
                         1,
                         "http://localhost:5173");
 
