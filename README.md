@@ -101,6 +101,22 @@ They are required in production, via GitLab CI variables.
 | `MAIL_*`                    | yes      | SMTP host/port/user/pass/from for verification emails |
 | `FRONTEND_BASE_URL`         | no       | Base URL of the frontend, used in emailed links (verification, password reset) |
 
+### Sending real emails locally
+
+By default verification and reset emails go to Mailpit. To deliver them to
+the real inbox instead, point the backend at a real SMTP server. With Gmail,
+create an [app password](https://myaccount.google.com/apppasswords) (needs
+2-Step Verification) and set these in the shell before `mvn spring-boot:run`:
+
+```bash
+export MAIL_HOST=smtp.gmail.com MAIL_PORT=587
+export MAIL_SMTP_AUTH=true MAIL_STARTTLS=true
+export MAIL_USERNAME=you@gmail.com MAIL_PASSWORD='your-app-password'
+export MAIL_FROM='PeerWork <you@gmail.com>'   # Gmail sends as the signed-in account
+```
+
+Never commit the app password; keep it in your shell or a password manager.
+
 ## Frontend
 
 ```bash
