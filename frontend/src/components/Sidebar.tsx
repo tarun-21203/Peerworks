@@ -31,7 +31,7 @@ export default function Sidebar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { logout } = useAuth();
-  const [unreadCount, setUnreadCount] = useState<number>(2);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
 
   useEffect(() => {
     let mounted = true;
@@ -41,7 +41,7 @@ export default function Sidebar() {
         if (mounted) setUnreadCount(count);
       })
       .catch(() => {
-        // Fallback to default mock count if offline or initial load
+        // Keep the badge hidden when the count cannot be loaded.
       });
 
     return () => {

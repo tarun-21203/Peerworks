@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Alert, Box, Card, CardContent, CircularProgress, Typography } from '@mui/material';
 import ProfileForm from '../components/ProfileForm';
 import { useAuth } from '../auth/AuthContext';
-import { TOKEN_STORAGE_KEY, apiErrorMessage } from '../lib/api';
+import { apiErrorMessage } from '../lib/api';
 import {
   createProfile,
   fetchMyProfile,
@@ -17,8 +17,7 @@ import {
 /** Create (US-04) or edit (US-06) the signed-in student's profile. */
 export default function ProfileEditPage() {
   const navigate = useNavigate();
-  const { state } = useLocation();
-  const { user, adoptToken } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [tags, setTags] = useState<TagOptions | null>(null);
   const [loadError, setLoadError] = useState('');
@@ -52,11 +51,9 @@ export default function ProfileEditPage() {
 
   async function save(input: ProfileInput) {
     await (isNew ? createProfile(input) : updateProfile(input));
-    // Refresh the signed-in user so the shell shows the updated name.
-    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
-    if (token) await adoptToken(token);
-    // A new profile unlocks the feed, so continue there; edits return to the profile.
-    navigate(isNew ? '/postings' : '/profile');
+    // Refresh the signed-in user so the shell sees the new name and profile status.
+    await refreshUser();
+    navigate('/profile');
   }
 
   return (
@@ -67,11 +64,6 @@ export default function ProfileEditPage() {
       <Typography variant="body1" color="text.secondary" sx={{ mb: 3.5, maxWidth: 640 }}>
         Add your department and interests so postings can be matched to you.
       </Typography>
-      {state?.incomplete && (
-        <Alert severity="info" sx={{ mb: 3 }}>
-          Please complete your profile first to browse, post or apply.
-        </Alert>
-      )}
       <Card>
         <CardContent sx={{ p: { xs: 3, md: 4 } }}>
           <ProfileForm
@@ -79,7 +71,7 @@ export default function ProfileEditPage() {
             tags={tags}
             submitLabel={isNew ? 'Create profile' : 'Save changes'}
             onSubmit={save}
-            onCancel={profile?.active ? () => navigate('/profile') : undefined}
+            onCancel={() => navigate(profile ? '/profile' : '/postings')}
           />
         </CardContent>
       </Card>

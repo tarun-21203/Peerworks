@@ -42,6 +42,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final EmailService emailService;
+    private final ProfileService profileService;
     private final long verificationTtlMinutes;
     private final long passwordResetTtlHours;
     private final String frontendBaseUrl;
@@ -54,6 +55,7 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             EmailService emailService,
+            ProfileService profileService,
             @Value("${peerwork.auth.verification-token-ttl-minutes:2}") long verificationTtlMinutes,
             @Value("${peerwork.auth.password-reset-token-ttl-hours:1}") long passwordResetTtlHours,
             @Value("${peerwork.auth.frontend-base-url:http://localhost:5173}") String frontendBaseUrl) {
@@ -64,6 +66,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.emailService = emailService;
+        this.profileService = profileService;
         this.verificationTtlMinutes = verificationTtlMinutes;
         this.passwordResetTtlHours = passwordResetTtlHours;
         this.frontendBaseUrl = frontendBaseUrl;
@@ -84,7 +87,7 @@ public class AuthService {
                         Role.STUDENT);
         userRepository.save(user);
         sendVerificationEmail(user);
-        return UserDto.from(user);
+        return UserDto.from(user, false); // a new account has no profile yet
     }
 
     /** US-02 AC1: consumes a valid token and marks the email verified. */
@@ -139,7 +142,7 @@ public class AuthService {
             throw new EmailNotVerifiedException();
         }
         String token = jwtService.generateToken(user).token();
-        return AuthResponse.bearer(token, UserDto.from(user));
+        return AuthResponse.bearer(token, UserDto.from(user, profileService.isActive(user.getId())));
     }
 
     /** US-03 AC3: revokes the token so the session ends server-side. */
@@ -202,7 +205,7 @@ public class AuthService {
                 userRepository
                         .findById(userId)
                         .orElseThrow(InvalidCredentialsException::new);
-        return UserDto.from(user);
+        return UserDto.from(user, profileService.isActive(userId));
     }
 
     private void sendVerificationEmail(User user) {

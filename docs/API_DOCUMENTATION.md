@@ -114,19 +114,30 @@ Response:
 
 ```json
 {
-  "success": true,
-  "message": "Login successful",
-  "data": {
-    "accessToken": "JWT_TOKEN",
-    "user": {
-      "id": 1,
-      "name": "Student Name",
-      "email": "student@dal.ca",
-      "role": "STUDENT"
-    }
+  "accessToken": "JWT_TOKEN",
+  "tokenType": "Bearer",
+  "user": {
+    "id": 1,
+    "name": "Student Name",
+    "email": "student@dal.ca",
+    "role": "STUDENT",
+    "emailVerified": true,
+    "profileComplete": false
   }
 }
 ```
+
+`profileComplete` is `true` once the user has an active profile (department
+and at least one interest, see Profile APIs).
+
+### Current User
+
+```http
+GET /api/v1/auth/me
+```
+
+Returns the signed-in user in the same shape as `user` above. The frontend
+calls it on page load and again after saving a profile.
 
 ### Logout
 
@@ -178,7 +189,7 @@ Response:
 ```
 
 `active` is `true` once the profile has a department and at least one
-interest. Browsing, posting and applying require an active profile.
+interest.
 
 ## 6. Interest and Skill APIs
 

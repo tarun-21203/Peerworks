@@ -124,6 +124,17 @@ class ProfileControllerIntegrationTest {
     }
 
     @Test
+    void currentUser_reportsProfileCompleteOnceCreated() throws Exception {
+        // US-04 AC3: the signed-in user carries the active-profile flag.
+        send(get("/api/v1/auth/me"), Map.of()).andExpect(jsonPath("$.profileComplete").value(false));
+
+        send(post("/api/v1/profile"), profile("Alex Carter", "Computer Science", List.of(software)))
+                .andExpect(status().isCreated());
+
+        send(get("/api/v1/auth/me"), Map.of()).andExpect(jsonPath("$.profileComplete").value(true));
+    }
+
+    @Test
     void create_missingFields_identifiesEachAndSavesNothing() throws Exception {
         // US-04 AC2 + US-05 AC2: every missing item is named; nothing is saved.
         send(post("/api/v1/profile"), profile("", "", List.of()))

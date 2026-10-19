@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Link as RouterLink, useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Box, Button, Link, TextField, Typography } from '@mui/material';
 import { useAuth } from '../auth/AuthContext';
+import { afterLoginPath } from '../auth/redirect';
 import { apiErrorMessage } from '../lib/api';
 import AuthLayout from '../components/AuthLayout';
 import PasswordField from '../components/PasswordField';
@@ -10,6 +11,7 @@ import PasswordField from '../components/PasswordField';
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -21,8 +23,7 @@ export default function LoginPage() {
     setBusy(true);
     try {
       await login(email.trim(), password);
-      // Main page; the profile gate sends first-time users to create a profile.
-      navigate('/postings', { replace: true });
+      navigate(afterLoginPath(state), { replace: true });
     } catch (err) {
       setError(apiErrorMessage(err, 'Log in failed. Please try again.'));
     } finally {
@@ -53,14 +54,15 @@ export default function LoginPage() {
           onChange={setPassword}
           autoComplete="current-password"
         />
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
+        {/* Log in comes before "Forgot password?" in the Tab order; `order` keeps the link shown above it. */}
+        <Button type="submit" variant="contained" size="large" fullWidth disabled={busy} sx={{ order: 2 }}>
+          {busy ? 'Logging in…' : 'Log in'}
+        </Button>
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', order: 1 }}>
           <Link component={RouterLink} to="/forgot-password" variant="body2">
             Forgot password?
           </Link>
         </Box>
-        <Button type="submit" variant="contained" size="large" fullWidth disabled={busy}>
-          {busy ? 'Logging in…' : 'Log in'}
-        </Button>
       </Box>
       <Typography variant="body2" sx={{ mt: 3 }} align="center">
         New to PeerWork? <Link component={RouterLink} to="/signup">Sign up with your Dal email</Link>
