@@ -24,6 +24,21 @@ export interface PostingSummary {
   createdAt: string;
 }
 
+/** One of the poster's own postings on My Postings (US-09). */
+export interface MyPosting {
+  id: number;
+  title: string;
+  skillNeeded: string;
+  domain: string;
+  timeCommitment: string;
+  commitmentType: CommitmentType;
+  compensation: number;
+  status: 'OPEN' | 'FILLED' | 'CLOSED';
+  createdAt: string;
+  applicantCount: number;
+  toReviewCount: number;
+}
+
 export interface PostingDetail extends PostingSummary {
   posterEmail: string;
   hasApplied: boolean;

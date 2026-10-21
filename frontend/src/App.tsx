@@ -10,6 +10,7 @@ import CreatePostingPage from './pages/CreatePostingPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
+import MyPostingsPage from './pages/MyPostingsPage';
 import PostingDetailsPage from './pages/PostingDetailsPage';
 import ProfileEditPage from './pages/ProfileEditPage';
 import ProfilePage from './pages/ProfilePage';
@@ -106,9 +107,18 @@ export default function App() {
             path="/my-postings"
             element={
               <ProtectedRoute>
+                <MyPostingsPage />
+              </ProtectedRoute>
+            }
+          />
+          {/* US-09 "View applicants" lands here; the applicants page itself comes with US-16 */}
+          <Route
+            path="/my-postings/:id/applicants"
+            element={
+              <ProtectedRoute>
                 <PlaceholderPage
-                  title="My postings"
-                  description="Manage your posted openings and review applicant submissions."
+                  title="Applicants"
+                  description="Review the students who applied to this posting and their notes."
                 />
               </ProtectedRoute>
             }

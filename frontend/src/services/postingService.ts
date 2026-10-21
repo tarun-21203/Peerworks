@@ -1,5 +1,5 @@
 import api from '../lib/api';
-import type { ApiResponse, CreatePostingInput, PostingDetail, PostingSummary } from '../types';
+import type { ApiResponse, CreatePostingInput, MyPosting, PostingDetail, PostingSummary } from '../types';
 
 export const postingService = {
   async getOpenPostings(filters?: {
@@ -36,8 +36,8 @@ export const postingService = {
     return res.data.data;
   },
 
-  async getMyPostings(): Promise<PostingSummary[]> {
-    const res = await api.get<ApiResponse<PostingSummary[]>>('/postings/my');
+  async getMyPostings(): Promise<MyPosting[]> {
+    const res = await api.get<ApiResponse<MyPosting[]>>('/postings/my');
     return res.data.data;
   },
 };
