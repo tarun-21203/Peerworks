@@ -16,7 +16,12 @@ import Layout from '../components/Layout';
 import ApplyModal from '../components/ApplyModal';
 import { postingService } from '../services/postingService';
 import type { PostingDetail } from '../types';
-import { formatCommitmentType, formatRelativeTime, getDomainColor } from '../utils/formatters';
+import {
+  formatCommitmentType,
+  formatCompensation,
+  formatRelativeTime,
+  getDomainColor,
+} from '../utils/formatters';
 
 export default function PostingDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -316,7 +321,7 @@ export default function PostingDetailsPage() {
                 color: '#111827',
               }}
             >
-              ${Number(posting.compensation).toFixed(0)} per hour
+              {formatCompensation(posting.compensation, posting.commitmentType, true)}
             </Typography>
           </Box>
 

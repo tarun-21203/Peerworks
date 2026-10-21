@@ -20,9 +20,7 @@ interface ApplyModalProps {
 }
 
 export default function ApplyModal({ open, posting, onClose, onSuccess }: ApplyModalProps) {
-  const [note, setNote] = useState(
-    'I have built two React projects with hooks and React Router, and I can meet on Tuesdays and Thursdays. Happy to share my GitHub.',
-  );
+  const [note, setNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

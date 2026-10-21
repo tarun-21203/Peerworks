@@ -39,6 +39,19 @@ export function formatCommitmentType(type: CommitmentType | string): string {
   }
 }
 
+// One-time postings are a flat fee; everything else is paid hourly.
+export function formatCompensation(
+  amount: number,
+  type: CommitmentType | string,
+  long = false,
+): string {
+  const value = `$${Number(amount).toFixed(0)}`;
+  if (type === 'ONE_TIME') {
+    return long ? `${value} flat fee` : `${value} flat`;
+  }
+  return long ? `${value} per hour` : `${value}/hr`;
+}
+
 export interface DomainColorConfig {
   bg: string;
   iconColor: string;

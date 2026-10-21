@@ -3,7 +3,12 @@ import WorkIcon from '@mui/icons-material/WorkRounded';
 import AccessTimeIcon from '@mui/icons-material/AccessTimeRounded';
 import AttachMoneyIcon from '@mui/icons-material/AttachMoneyRounded';
 import type { PostingSummary } from '../types';
-import { formatCommitmentType, formatRelativeTime, getDomainColor } from '../utils/formatters';
+import {
+  formatCommitmentType,
+  formatCompensation,
+  formatRelativeTime,
+  getDomainColor,
+} from '../utils/formatters';
 
 interface PostingCardProps {
   posting: PostingSummary;
@@ -121,7 +126,7 @@ export default function PostingCard({ posting, onClick }: PostingCardProps) {
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25 }}>
             <AttachMoneyIcon sx={{ fontSize: 17, color: '#6B7280' }} />
             <Typography sx={{ fontSize: '0.85rem', color: '#4B5563', fontWeight: 500 }}>
-              ${Number(posting.compensation).toFixed(0)}/hr
+              {formatCompensation(posting.compensation, posting.commitmentType)}
             </Typography>
           </Box>
 
