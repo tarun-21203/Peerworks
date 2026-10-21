@@ -17,7 +17,7 @@ export interface PostingSummary {
   timeCommitment: string;
   commitmentType: CommitmentType;
   compensation: number;
-  status: 'OPEN' | 'FILLED';
+  status: 'OPEN' | 'FILLED' | 'CLOSED';
   posterId: number;
   posterName: string;
   posterDepartment: string;

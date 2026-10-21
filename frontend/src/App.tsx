@@ -111,6 +111,14 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/my-postings/:id/edit"
+            element={
+              <ProtectedRoute>
+                <CreatePostingPage />
+              </ProtectedRoute>
+            }
+          />
           {/* US-09 "View applicants" lands here; the applicants page itself comes with US-16 */}
           <Route
             path="/my-postings/:id/applicants"
