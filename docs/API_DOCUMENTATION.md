@@ -294,11 +294,46 @@ createdAt = current server timestamp
 
 The frontend must not be trusted to provide the poster identity.
 
+Rules: `title`, `description`, `skillNeeded`, `domain`, `timeCommitment` and
+`commitmentType` are required, and `compensation` must be greater than 0. A missing
+field is rejected with `400` and named in `fieldErrors` (see Standard Response Format).
+Only a student with an active profile (a department and at least one interest, as for
+`profileComplete`) can publish; otherwise the response is `403` with
+`"Please complete your profile first."`. For `ONE_TIME` postings the compensation is a
+total flat fee; for the other commitment types it is per hour.
+
 ### Get Current User's Postings
 
 ```http
 GET /api/v1/postings/my
 ```
+
+Returns the current user's postings, newest first, each with its status and
+how many students applied:
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": 12,
+      "title": "Help preparing for a Java interview",
+      "skillNeeded": "Java",
+      "domain": "Software",
+      "timeCommitment": "2 hrs/week",
+      "commitmentType": "PART_TIME",
+      "compensation": 20.00,
+      "status": "OPEN",
+      "createdAt": "2026-10-21T15:02:11Z",
+      "applicantCount": 2,
+      "toReviewCount": 1
+    }
+  ]
+}
+```
+
+`status` is `OPEN`, `FILLED` or `CLOSED`. `toReviewCount` counts applications that are
+still `PENDING`. A user with no postings gets an empty list.
 
 ### Update Posting
 
@@ -306,7 +341,21 @@ GET /api/v1/postings/my
 PUT /api/v1/postings/{postingId}
 ```
 
-Only the owner of the posting can update it.
+Only the owner of the posting can update it; anyone else gets `403`. The body
+and the field rules are the same as Create Posting, with field errors in the same
+`400` format. Only `OPEN` postings can be edited; editing a closed or filled posting
+returns `400` with `"Only open postings can be edited."`. Returns the updated posting.
+
+### Close Posting
+
+```http
+POST /api/v1/postings/{postingId}/close
+```
+
+Sets the posting to `CLOSED`. Only the owner can close it; anyone else gets
+`403`. A closed posting no longer appears in `GET /api/v1/postings`, and applying to it
+returns `400` with `"This posting is no longer open for applications."`. Returns the
+closed posting.
 
 ## 9. Application APIs
 
@@ -422,6 +471,7 @@ Example dashboard response data:
 │   ├── GET /my
 │   ├── GET /{id}
 │   ├── PUT /{id}
+│   ├── POST /{id}/close
 │   └── /{id}/applications
 │       ├── POST /
 │       └── GET /
@@ -460,6 +510,8 @@ Authorization: Bearer eyJhbGciOi...
 ## 14. Authorization Rules
 
 ### Posting Ownership
+
+Applies to updating (`PUT /postings/{id}`) and closing (`POST /postings/{id}/close`).
 
 ```text
 User
@@ -514,21 +566,29 @@ ROLE_ADMIN?
 
 ```json
 {
-  "success": false,
-  "message": "Posting not found",
-  "errorCode": "POSTING_NOT_FOUND"
+  "timestamp": "2026-10-21T15:02:11Z",
+  "status": 404,
+  "error": "Not Found",
+  "message": "Posting not found with id: 101",
+  "path": "/api/v1/postings/101"
 }
 ```
 
 ### Validation Error
 
+A `400` for invalid request fields also includes `fieldErrors`, one message per field,
+so a form can show each message under its field:
+
 ```json
 {
-  "success": false,
-  "message": "Validation failed",
-  "errors": {
-    "title": "Title is required",
-    "compensation": "Compensation must be greater than 0"
+  "timestamp": "2026-10-21T15:02:11Z",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "skillNeeded: Skill needed is required; compensation: Compensation is required",
+  "path": "/api/v1/postings",
+  "fieldErrors": {
+    "skillNeeded": "Skill needed is required",
+    "compensation": "Compensation is required"
   }
 }
 ```
