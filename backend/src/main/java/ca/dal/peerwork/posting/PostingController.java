@@ -2,6 +2,7 @@ package ca.dal.peerwork.posting;
 
 import ca.dal.peerwork.common.ApiResponse;
 import ca.dal.peerwork.posting.dto.CreatePostingRequest;
+import ca.dal.peerwork.posting.dto.MyPostingDto;
 import ca.dal.peerwork.posting.dto.PostingDetailDto;
 import ca.dal.peerwork.posting.dto.PostingSummaryDto;
 import ca.dal.peerwork.application.dto.ApplicationDto;
@@ -70,9 +71,9 @@ public class PostingController {
     }
 
     @GetMapping("/my")
-    public ResponseEntity<ApiResponse<List<PostingSummaryDto>>> getMyPostings(
+    public ResponseEntity<ApiResponse<List<MyPostingDto>>> getMyPostings(
             @AuthenticationPrincipal Long currentUserId) {
-        List<PostingSummaryDto> myPostings = postingService.getUserPostings(currentUserId);
+        List<MyPostingDto> myPostings = postingService.getUserPostings(currentUserId);
         return ResponseEntity.ok(ApiResponse.success(myPostings));
     }
 }

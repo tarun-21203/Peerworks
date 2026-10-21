@@ -1,12 +1,14 @@
 package ca.dal.peerwork.service;
 
 import ca.dal.peerwork.application.ApplicationRepository;
+import ca.dal.peerwork.application.ApplicationRepository.PostingApplicantCount;
 import ca.dal.peerwork.exception.DomainExceptions.PostingNotFoundException;
 import ca.dal.peerwork.posting.CommitmentType;
 import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingRepository;
 import ca.dal.peerwork.posting.PostingStatus;
 import ca.dal.peerwork.posting.dto.CreatePostingRequest;
+import ca.dal.peerwork.posting.dto.MyPostingDto;
 import ca.dal.peerwork.posting.dto.PostingDetailDto;
 import ca.dal.peerwork.posting.dto.PostingSummaryDto;
 import ca.dal.peerwork.profile.Profile;
@@ -132,14 +134,32 @@ public class PostingService {
         return getPostingDetails(saved.getId(), posterId);
     }
 
+    /** US-09: the poster's own postings, newest first, each with its status and applicant count. */
     @Transactional(readOnly = true)
-    public List<PostingSummaryDto> getUserPostings(Long userId) {
+    public List<MyPostingDto> getUserPostings(Long userId) {
         List<Posting> postings = postingRepository.findByPosterId(userId);
-        Map<Long, String> departments = profileRepository.findAll().stream()
-                .filter(p -> p.getUser() != null && p.getDepartment() != null)
-                .collect(Collectors.toMap(p -> p.getUser().getId(), Profile::getDepartment, (a, b) -> a));
+        if (postings.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Long> applicantCounts = applicationRepository
+                .countByPostingIds(postings.stream().map(Posting::getId).toList())
+                .stream()
+                .collect(Collectors.toMap(
+                        PostingApplicantCount::getPostingId, PostingApplicantCount::getApplicantCount));
 
-        return postings.stream().map(p -> mapToSummary(p, departments)).toList();
+        return postings.stream()
+                .map(p -> new MyPostingDto(
+                        p.getId(),
+                        p.getTitle(),
+                        p.getSkillNeeded(),
+                        p.getDomain(),
+                        p.getTimeCommitment(),
+                        p.getCommitmentType().name(),
+                        p.getCompensation(),
+                        p.getStatus().name(),
+                        p.getCreatedAt(),
+                        applicantCounts.getOrDefault(p.getId(), 0L)))
+                .toList();
     }
 
     private PostingSummaryDto mapToSummary(Posting p, Map<Long, String> departments) {
