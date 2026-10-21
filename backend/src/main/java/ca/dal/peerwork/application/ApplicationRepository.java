@@ -20,13 +20,21 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
 
     boolean existsByPostingIdAndApplicantId(Long postingId, Long applicantId);
 
-    /** Number of applications per posting, for the given postings only (postings with none are absent). */
-    @Query("SELECT a.posting.id AS postingId, COUNT(a) AS applicantCount FROM Application a WHERE a.posting.id IN :postingIds GROUP BY a.posting.id")
-    List<PostingApplicantCount> countByPostingIds(@Param("postingIds") List<Long> postingIds);
+    /**
+     * Per posting: all applications and those still to review (status {@code pending}), for the given
+     * postings only. Postings without applications are absent.
+     */
+    @Query("SELECT a.posting.id AS postingId, COUNT(a) AS applicantCount,"
+            + " SUM(CASE WHEN a.status = :pending THEN 1 ELSE 0 END) AS toReviewCount"
+            + " FROM Application a WHERE a.posting.id IN :postingIds GROUP BY a.posting.id")
+    List<PostingApplicantCount> countByPostingIds(
+            @Param("postingIds") List<Long> postingIds, @Param("pending") ApplicationStatus pending);
 
     interface PostingApplicantCount {
         Long getPostingId();
 
         long getApplicantCount();
+
+        long getToReviewCount();
     }
 }

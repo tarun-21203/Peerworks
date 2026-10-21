@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import ca.dal.peerwork.application.Application;
 import ca.dal.peerwork.application.ApplicationRepository;
+import ca.dal.peerwork.application.ApplicationStatus;
 import ca.dal.peerwork.notification.NotificationRepository;
 import ca.dal.peerwork.profile.Profile;
 import ca.dal.peerwork.profile.ProfileRepository;
@@ -67,7 +68,9 @@ class MyPostingsIntegrationTest {
         Posting filledPosting = posting(poster, "Poster design help", PostingStatus.FILLED);
         posting(applicantOne, "Someone else's posting", PostingStatus.OPEN);
 
-        applicationRepository.save(new Application(tutoringPosting, applicantOne, "I TA'd CSCI 2110."));
+        Application reviewed = new Application(tutoringPosting, applicantOne, "I TA'd CSCI 2110.");
+        reviewed.setStatus(ApplicationStatus.ACCEPTED);
+        applicationRepository.save(reviewed);
         applicationRepository.save(new Application(tutoringPosting, applicantTwo, "Happy to help weekly."));
         applicationRepository.save(new Application(filledPosting, applicantOne, "Earlier application."));
     }
@@ -86,9 +89,9 @@ class MyPostingsIntegrationTest {
         userRepository.deleteAll();
     }
 
-    // AC1: I see each of my postings with its status (and how many students applied).
+    // AC1: I see each of my postings with its status, how many applied and how many are still to review.
     @Test
-    void myPostings_listsOnlyMyPostingsWithStatusAndApplicantCount() throws Exception {
+    void myPostings_listsOnlyMyPostingsWithStatusAndCounts() throws Exception {
         mockMvc.perform(get("/api/v1/postings/my").header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
@@ -96,8 +99,10 @@ class MyPostingsIntegrationTest {
                 .andExpect(jsonPath("$.data[*].title", containsInAnyOrder("Tutor for CSCI 2110", "Poster design help")))
                 .andExpect(jsonPath("$.data[?(@.title == 'Tutor for CSCI 2110')].status", contains("OPEN")))
                 .andExpect(jsonPath("$.data[?(@.title == 'Tutor for CSCI 2110')].applicantCount", contains(2)))
+                .andExpect(jsonPath("$.data[?(@.title == 'Tutor for CSCI 2110')].toReviewCount", contains(1)))
                 .andExpect(jsonPath("$.data[?(@.title == 'Poster design help')].status", contains("FILLED")))
-                .andExpect(jsonPath("$.data[?(@.title == 'Poster design help')].applicantCount", contains(1)));
+                .andExpect(jsonPath("$.data[?(@.title == 'Poster design help')].applicantCount", contains(1)))
+                .andExpect(jsonPath("$.data[?(@.title == 'Poster design help')].toReviewCount", contains(1)));
     }
 
     // AC3: a student who has not created any postings gets an empty list.

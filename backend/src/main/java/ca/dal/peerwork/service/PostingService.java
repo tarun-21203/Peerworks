@@ -2,6 +2,7 @@ package ca.dal.peerwork.service;
 
 import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.application.ApplicationRepository.PostingApplicantCount;
+import ca.dal.peerwork.application.ApplicationStatus;
 import ca.dal.peerwork.exception.DomainExceptions.PostingNotFoundException;
 import ca.dal.peerwork.posting.CommitmentType;
 import ca.dal.peerwork.posting.Posting;
@@ -134,18 +135,17 @@ public class PostingService {
         return getPostingDetails(saved.getId(), posterId);
     }
 
-    /** US-09: the poster's own postings, newest first, each with its status and applicant count. */
+    /** US-09: the poster's own postings, newest first, with status, applicants and how many to review. */
     @Transactional(readOnly = true)
     public List<MyPostingDto> getUserPostings(Long userId) {
         List<Posting> postings = postingRepository.findByPosterId(userId);
         if (postings.isEmpty()) {
             return List.of();
         }
-        Map<Long, Long> applicantCounts = applicationRepository
-                .countByPostingIds(postings.stream().map(Posting::getId).toList())
+        Map<Long, PostingApplicantCount> counts = applicationRepository
+                .countByPostingIds(postings.stream().map(Posting::getId).toList(), ApplicationStatus.PENDING)
                 .stream()
-                .collect(Collectors.toMap(
-                        PostingApplicantCount::getPostingId, PostingApplicantCount::getApplicantCount));
+                .collect(Collectors.toMap(PostingApplicantCount::getPostingId, count -> count));
 
         return postings.stream()
                 .map(p -> new MyPostingDto(
@@ -158,7 +158,8 @@ public class PostingService {
                         p.getCompensation(),
                         p.getStatus().name(),
                         p.getCreatedAt(),
-                        applicantCounts.getOrDefault(p.getId(), 0L)))
+                        counts.containsKey(p.getId()) ? counts.get(p.getId()).getApplicantCount() : 0L,
+                        counts.containsKey(p.getId()) ? counts.get(p.getId()).getToReviewCount() : 0L))
                 .toList();
     }
 
