@@ -3,7 +3,9 @@ package ca.dal.peerwork.service;
 import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.application.ApplicationRepository.PostingApplicantCount;
 import ca.dal.peerwork.application.ApplicationStatus;
+import ca.dal.peerwork.exception.DomainExceptions.PostingNotEditableException;
 import ca.dal.peerwork.exception.DomainExceptions.PostingNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.UnauthorizedPostingAccessException;
 import ca.dal.peerwork.posting.CommitmentType;
 import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingRepository;
@@ -133,6 +135,40 @@ public class PostingService {
 
         Posting saved = postingRepository.save(posting);
         return getPostingDetails(saved.getId(), posterId);
+    }
+
+    /** US-10 AC1: the poster updates an open posting; the create-posting field rules still apply. */
+    public PostingDetailDto updatePosting(Long postingId, CreatePostingRequest request, Long posterId) {
+        Posting posting = findOwnPosting(postingId, posterId);
+        if (posting.getStatus() != PostingStatus.OPEN) {
+            throw new PostingNotEditableException();
+        }
+
+        CommitmentType commitment = parseCommitmentType(request.commitmentType());
+        posting.setTitle(request.title());
+        posting.setDescription(request.description());
+        posting.setSkillNeeded(request.skillNeeded());
+        posting.setDomain(request.domain());
+        posting.setTimeCommitment(request.timeCommitment());
+        posting.setCommitmentType(commitment != null ? commitment : posting.getCommitmentType());
+        posting.setCompensation(request.compensation());
+        return getPostingDetails(posting.getId(), posterId);
+    }
+
+    /** US-10 AC2: the poster closes their posting, which removes it from the feed and stops applications. */
+    public PostingDetailDto closePosting(Long postingId, Long posterId) {
+        Posting posting = findOwnPosting(postingId, posterId);
+        posting.setStatus(PostingStatus.CLOSED);
+        return getPostingDetails(posting.getId(), posterId);
+    }
+
+    private Posting findOwnPosting(Long postingId, Long posterId) {
+        Posting posting = postingRepository.findById(postingId)
+                .orElseThrow(() -> new PostingNotFoundException(postingId));
+        if (!posting.getPoster().getId().equals(posterId)) {
+            throw new UnauthorizedPostingAccessException();
+        }
+        return posting;
     }
 
     /** US-09: the poster's own postings, newest first, with status, applicants and how many to review. */

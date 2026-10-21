@@ -77,7 +77,11 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
-    @ExceptionHandler({DomainExceptions.CannotApplyToOwnPostingException.class, DomainExceptions.PostingNotOpenException.class})
+    @ExceptionHandler({
+        DomainExceptions.CannotApplyToOwnPostingException.class,
+        DomainExceptions.PostingNotOpenException.class,
+        DomainExceptions.PostingNotEditableException.class
+    })
     public ResponseEntity<ApiError> handleDomainBadRequest(RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }

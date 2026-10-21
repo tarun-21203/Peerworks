@@ -53,6 +53,12 @@ public final class DomainExceptions {
         }
     }
 
+    public static class PostingNotEditableException extends RuntimeException {
+        public PostingNotEditableException() {
+            super("Only open postings can be edited.");
+        }
+    }
+
     public static class UnauthorizedPostingAccessException extends RuntimeException {
         public UnauthorizedPostingAccessException() {
             super("You are not authorized to perform this action on the posting.");
