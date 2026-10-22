@@ -7,10 +7,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ca.dal.peerwork.application.ApplicationRepository;
+import ca.dal.peerwork.notification.NotificationRepository;
+import ca.dal.peerwork.posting.PostingRepository;
+import ca.dal.peerwork.profile.ProfileRepository;
 import ca.dal.peerwork.security.JwtService;
+import ca.dal.peerwork.tag.InterestRepository;
+import ca.dal.peerwork.tag.SkillRepository;
+import ca.dal.peerwork.tag.UserInterestRepository;
+import ca.dal.peerwork.tag.UserSkillRepository;
+import ca.dal.peerwork.user.PasswordResetTokenRepository;
 import ca.dal.peerwork.user.Role;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
+import ca.dal.peerwork.user.VerificationTokenRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +44,16 @@ class AdminAccessIntegrationTest {
     @Autowired MockMvc mockMvc;
     @Autowired ObjectMapper objectMapper;
     @Autowired UserRepository userRepository;
+    @Autowired VerificationTokenRepository verificationTokenRepository;
+    @Autowired PasswordResetTokenRepository passwordResetTokenRepository;
+    @Autowired NotificationRepository notificationRepository;
+    @Autowired ApplicationRepository applicationRepository;
+    @Autowired PostingRepository postingRepository;
+    @Autowired ProfileRepository profileRepository;
+    @Autowired UserInterestRepository userInterestRepository;
+    @Autowired UserSkillRepository userSkillRepository;
+    @Autowired InterestRepository interestRepository;
+    @Autowired SkillRepository skillRepository;
     @Autowired JwtService jwtService;
     @Autowired PasswordEncoder passwordEncoder;
 
@@ -41,6 +61,19 @@ class AdminAccessIntegrationTest {
 
     @BeforeEach
     void clean() {
+        // The test database is shared with the other integration tests, so
+        // rows that reference users must go first, in dependency order —
+        // the same cleanup order the posting/profile tests use.
+        notificationRepository.deleteAll();
+        applicationRepository.deleteAll();
+        postingRepository.deleteAll();
+        userInterestRepository.deleteAll();
+        userSkillRepository.deleteAll();
+        profileRepository.deleteAll();
+        interestRepository.deleteAll();
+        skillRepository.deleteAll();
+        verificationTokenRepository.deleteAll();
+        passwordResetTokenRepository.deleteAll();
         userRepository.deleteAll();
     }
 
