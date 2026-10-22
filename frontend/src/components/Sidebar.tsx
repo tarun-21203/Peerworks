@@ -14,6 +14,7 @@ import AssignmentIcon from '@mui/icons-material/AssignmentOutlined';
 import WorkOutlineIcon from '@mui/icons-material/WorkOutlineRounded';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutlineRounded';
 import NotificationsNoneIcon from '@mui/icons-material/NotificationsNoneRounded';
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettingsRounded';
 import LogoutIcon from '@mui/icons-material/LogoutRounded';
 import Logo from './Logo';
 import { useAuth } from '../auth/AuthContext';
@@ -30,7 +31,7 @@ interface NavItem {
 export default function Sidebar() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
   const [unreadCount, setUnreadCount] = useState<number>(0);
 
   useEffect(() => {
@@ -87,6 +88,17 @@ export default function Sidebar() {
       activeIcon: <NotificationsNoneIcon sx={{ fontSize: 22, color: '#1B4D3E' }} />,
       badge: unreadCount,
     },
+    // US-25: administrators also get the admin area; students never see this.
+    ...(user?.role === 'ADMIN'
+      ? [
+          {
+            label: 'Admin panel',
+            path: '/admin',
+            icon: <AdminPanelSettingsIcon sx={{ fontSize: 22 }} />,
+            activeIcon: <AdminPanelSettingsIcon sx={{ fontSize: 22, color: '#1B4D3E' }} />,
+          },
+        ]
+      : []),
   ];
 
   const handleLogout = async () => {

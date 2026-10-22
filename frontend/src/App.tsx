@@ -2,9 +2,12 @@ import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Box, Typography } from '@mui/material';
 import { AuthProvider, useAuth } from './auth/AuthContext';
+import AdminRoute from './auth/AdminRoute';
 import ProtectedRoute from './auth/ProtectedRoute';
 import { afterLoginPath } from './auth/redirect';
 import Layout from './components/Layout';
+import AdminHomePage from './pages/admin/AdminHomePage';
+import AdminLayout from './pages/admin/AdminLayout';
 import BrowsePostingsPage from './pages/BrowsePostingsPage';
 import CreatePostingPage from './pages/CreatePostingPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
@@ -25,7 +28,7 @@ import VerifyEmailPage from './pages/VerifyEmailPage';
 function RootRoute() {
   const { user, loading } = useAuth();
   if (loading) return null;
-  if (user) return <Navigate to="/postings" replace />;
+  if (user) return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/postings'} replace />;
   return <LandingPage />;
 }
 
@@ -34,7 +37,7 @@ function GuestRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const { state } = useLocation();
   if (loading) return null;
-  if (user) return <Navigate to={afterLoginPath(state)} replace />;
+  if (user) return <Navigate to={afterLoginPath(state, user.role)} replace />;
   return <>{children}</>;
 }
 
@@ -74,6 +77,19 @@ export default function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
+
+          {/* Admin area (US-25); Users (US-26), Posts (US-27) and the
+              overview dashboard (US-28) plug into this shell. */}
+          <Route
+            path="/admin"
+            element={
+              <AdminRoute>
+                <AdminLayout />
+              </AdminRoute>
+            }
+          >
+            <Route index element={<AdminHomePage />} />
+          </Route>
 
           {/* Postings feed and details (US-11); the main page after log in */}
           <Route path="/postings" element={<ProtectedRoute><BrowsePostingsPage /></ProtectedRoute>} />

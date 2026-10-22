@@ -1,8 +1,12 @@
 /**
  * Where to go after logging in: the in-app page that sent the visitor to the
- * login screen (see ProtectedRoute), otherwise the postings feed.
+ * login screen (see ProtectedRoute), otherwise the role's home — the admin
+ * area for administrators (US-25), the postings feed for students.
  */
-export function afterLoginPath(state: unknown): string {
+export function afterLoginPath(state: unknown, role?: string): string {
   const from = (state as { from?: unknown } | null)?.from;
-  return typeof from === 'string' && from.startsWith('/') && !from.startsWith('//') ? from : '/postings';
+  if (typeof from === 'string' && from.startsWith('/') && !from.startsWith('//')) {
+    return from;
+  }
+  return role === 'ADMIN' ? '/admin' : '/postings';
 }
