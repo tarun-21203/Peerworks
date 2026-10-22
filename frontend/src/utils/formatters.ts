@@ -40,12 +40,14 @@ export function formatCommitmentType(type: CommitmentType | string): string {
 }
 
 // One-time postings are a flat fee; everything else is paid hourly.
+// Cents are shown only when non-zero ($22.50, but $200).
 export function formatCompensation(
   amount: number,
   type: CommitmentType | string,
   long = false,
 ): string {
-  const value = `$${Number(amount).toFixed(0)}`;
+  const n = Number(amount);
+  const value = `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
   if (type === 'ONE_TIME') {
     return long ? `${value} flat fee` : `${value} flat`;
   }
