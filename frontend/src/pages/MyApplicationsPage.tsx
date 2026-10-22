@@ -167,7 +167,15 @@ function ApplicationCard({ application }: { application: Application }) {
           )}
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-          <Chip label={status.label} color={status.color} />
+          <Chip
+            label={status.label}
+            color={status.color}
+            sx={
+              application.status === 'ACCEPTED'
+                ? { '& .MuiChip-label': { color: '#FFFFFF' } }
+                : undefined
+            }
+          />
           <Typography
             aria-live="polite"
             sx={{
