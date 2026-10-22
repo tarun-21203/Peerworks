@@ -35,6 +35,24 @@ public final class DomainExceptions {
         }
     }
 
+    public static class ApplicationNotFoundException extends RuntimeException {
+        public ApplicationNotFoundException(Long id) {
+            super("Application not found with id: " + id);
+        }
+    }
+
+    public static class ApplicationNotPendingException extends RuntimeException {
+        public ApplicationNotPendingException(Long id) {
+            super("Application is not pending and cannot be accepted: " + id);
+        }
+    }
+
+    public static class ApplicationAcceptanceConflictException extends RuntimeException {
+        public ApplicationAcceptanceConflictException(Long postingId) {
+            super("This posting already has an accepted applicant: " + postingId);
+        }
+    }
+
     public static class CannotApplyToOwnPostingException extends RuntimeException {
         public CannotApplyToOwnPostingException() {
             super("You cannot apply to your own posting.");

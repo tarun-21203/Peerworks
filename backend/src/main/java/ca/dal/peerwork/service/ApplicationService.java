@@ -5,10 +5,14 @@ import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.application.dto.ApplicationDto;
 import ca.dal.peerwork.application.dto.ApplyPostingRequest;
 import ca.dal.peerwork.exception.DomainExceptions.AlreadyAppliedException;
+import ca.dal.peerwork.exception.DomainExceptions.ApplicationAcceptanceConflictException;
+import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotPendingException;
 import ca.dal.peerwork.exception.DomainExceptions.CannotApplyToOwnPostingException;
 import ca.dal.peerwork.exception.DomainExceptions.PostingNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.PostingNotOpenException;
 import ca.dal.peerwork.exception.DomainExceptions.UnauthorizedPostingAccessException;
+import ca.dal.peerwork.application.ApplicationStatus;
 import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingRepository;
 import ca.dal.peerwork.posting.PostingStatus;
@@ -98,6 +102,29 @@ public class ApplicationService {
         return applicationRepository.findByPostingId(postingId).stream()
                 .map(this::toDto)
                 .toList();
+    }
+
+    public ApplicationDto acceptApplication(Long applicationId, Long posterId) {
+        Long postingId = applicationRepository.findPostingIdById(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Posting posting = postingRepository.findByIdForUpdate(postingId)
+                .orElseThrow(() -> new PostingNotFoundException(postingId));
+
+        if (!posting.getPoster().getId().equals(posterId)) {
+            throw new UnauthorizedPostingAccessException();
+        }
+
+        Application application = applicationRepository.findByIdForUpdate(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        if (application.getStatus() != ApplicationStatus.PENDING) {
+            throw new ApplicationNotPendingException(applicationId);
+        }
+        if (applicationRepository.existsByPostingIdAndStatus(postingId, ApplicationStatus.ACCEPTED)) {
+            throw new ApplicationAcceptanceConflictException(postingId);
+        }
+
+        application.setStatus(ApplicationStatus.ACCEPTED);
+        return toDto(applicationRepository.save(application));
     }
 
     private ApplicationDto toDto(Application application) {

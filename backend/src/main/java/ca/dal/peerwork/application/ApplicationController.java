@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -34,5 +35,13 @@ public class ApplicationController {
             @AuthenticationPrincipal Long currentUserId) {
         List<ApplicationDto> applications = applicationService.getPostingApplications(postingId, currentUserId);
         return ResponseEntity.ok(ApiResponse.success(applications));
+    }
+
+    @PostMapping("/applications/{applicationId}/accept")
+    public ResponseEntity<ApiResponse<ApplicationDto>> acceptApplication(
+            @PathVariable Long applicationId,
+            @AuthenticationPrincipal Long currentUserId) {
+        ApplicationDto application = applicationService.acceptApplication(applicationId, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("Application accepted successfully", application));
     }
 }
