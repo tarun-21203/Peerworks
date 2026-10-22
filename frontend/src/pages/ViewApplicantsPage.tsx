@@ -193,6 +193,11 @@ export default function ApplicantsPage() {
                       label={getStatusLabel(applicant.status)}
                       color={getStatusColor(applicant.status)}
                       size="small"
+                      sx={
+                        applicant.status === 'ACCEPTED'
+                          ? { '& .MuiChip-label': { color: '#FFFFFF !important' } }
+                          : undefined
+                      }
                     />
                     {applicant.status === 'PENDING' && !acceptedApplicantExists && (
                       <Button
