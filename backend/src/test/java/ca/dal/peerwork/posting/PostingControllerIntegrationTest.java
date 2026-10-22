@@ -228,6 +228,37 @@ class PostingControllerIntegrationTest {
     }
 
     @Test
+    void getPostingApplications_includesApplicantProfileDetailsForPoster() throws Exception {
+        ca.dal.peerwork.tag.Interest interest =
+                interestRepository.save(new ca.dal.peerwork.tag.Interest("Interaction Design"));
+        userInterestRepository.save(new ca.dal.peerwork.tag.UserInterest(applicant.getId(), interest));
+
+        mockMvc.perform(post("/api/v1/postings/" + testPosting.getId() + "/applications")
+                        .header("Authorization", "Bearer " + applicantToken)
+                        .contentType(APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("shortNote", "I enjoy user research."))))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/v1/postings/" + testPosting.getId() + "/applications")
+                        .header("Authorization", "Bearer " + posterToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].applicantName", is("John Doe")))
+                .andExpect(jsonPath("$.data[0].applicantDepartment", is("Informatics")))
+                .andExpect(jsonPath("$.data[0].applicantBio", is("Informatics student")))
+                .andExpect(jsonPath("$.data[0].applicantInterests", hasSize(1)))
+                .andExpect(jsonPath("$.data[0].applicantInterests[0].name", is("Interaction Design")))
+                .andExpect(jsonPath("$.data[0].shortNote", is("I enjoy user research.")));
+    }
+
+    @Test
+    void getPostingApplications_forbiddenForNonPoster() throws Exception {
+        mockMvc.perform(get("/api/v1/postings/" + testPosting.getId() + "/applications")
+                        .header("Authorization", "Bearer " + applicantToken))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void applyToPosting_posterCannotApplyToOwnPosting() throws Exception {
         mockMvc.perform(post("/api/v1/postings/" + testPosting.getId() + "/applications")
                         .header("Authorization", "Bearer " + posterToken)
