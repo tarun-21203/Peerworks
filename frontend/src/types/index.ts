@@ -64,6 +64,8 @@ export interface Application {
   applicantName: string;
   applicantEmail: string;
   applicantDepartment?: string;
+  applicantBio: string | null;
+  applicantInterests: Array<{ id: number; name: string }>;
   shortNote: string;
   status: 'PENDING' | 'ACCEPTED' | 'DECLINED';
   createdAt: string;

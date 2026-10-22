@@ -14,6 +14,7 @@ import ca.dal.peerwork.posting.PostingRepository;
 import ca.dal.peerwork.posting.PostingStatus;
 import ca.dal.peerwork.profile.Profile;
 import ca.dal.peerwork.profile.ProfileRepository;
+import ca.dal.peerwork.tag.dto.TagDto;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
 import java.util.List;
@@ -28,6 +29,7 @@ public class ApplicationService {
     private final PostingRepository postingRepository;
     private final UserRepository userRepository;
     private final ProfileRepository profileRepository;
+    private final TagService tagService;
     private final NotificationService notificationService;
 
     public ApplicationService(
@@ -35,11 +37,13 @@ public class ApplicationService {
             PostingRepository postingRepository,
             UserRepository userRepository,
             ProfileRepository profileRepository,
+            TagService tagService,
             NotificationService notificationService) {
         this.applicationRepository = applicationRepository;
         this.postingRepository = postingRepository;
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
+        this.tagService = tagService;
         this.notificationService = notificationService;
     }
 
@@ -72,42 +76,13 @@ public class ApplicationService {
                 applicant.getName() + " applied to your posting: \"" + posting.getTitle() + "\"",
                 posting.getId());
 
-        String department = profileRepository.findByUserId(applicantId)
-                .map(Profile::getDepartment)
-                .orElse("Student");
-
-        return new ApplicationDto(
-                saved.getId(),
-                posting.getId(),
-                posting.getTitle(),
-                applicant.getId(),
-                applicant.getName(),
-                applicant.getEmail(),
-                department,
-                saved.getMessage(),
-                saved.getStatus().name(),
-                saved.getCreatedAt());
+        return toDto(saved);
     }
 
     @Transactional(readOnly = true)
     public List<ApplicationDto> getUserApplications(Long applicantId) {
         return applicationRepository.findByApplicantId(applicantId).stream()
-                .map(a -> {
-                    String dept = profileRepository.findByUserId(a.getApplicant().getId())
-                            .map(Profile::getDepartment)
-                            .orElse("Student");
-                    return new ApplicationDto(
-                            a.getId(),
-                            a.getPosting().getId(),
-                            a.getPosting().getTitle(),
-                            a.getApplicant().getId(),
-                            a.getApplicant().getName(),
-                            a.getApplicant().getEmail(),
-                            dept,
-                            a.getMessage(),
-                            a.getStatus().name(),
-                            a.getCreatedAt());
-                })
+                .map(this::toDto)
                 .toList();
     }
 
@@ -121,22 +96,31 @@ public class ApplicationService {
         }
 
         return applicationRepository.findByPostingId(postingId).stream()
-                .map(a -> {
-                    String dept = profileRepository.findByUserId(a.getApplicant().getId())
-                            .map(Profile::getDepartment)
-                            .orElse("Student");
-                    return new ApplicationDto(
-                            a.getId(),
-                            a.getPosting().getId(),
-                            a.getPosting().getTitle(),
-                            a.getApplicant().getId(),
-                            a.getApplicant().getName(),
-                            a.getApplicant().getEmail(),
-                            dept,
-                            a.getMessage(),
-                            a.getStatus().name(),
-                            a.getCreatedAt());
-                })
+                .map(this::toDto)
                 .toList();
+    }
+
+    private ApplicationDto toDto(Application application) {
+        User applicant = application.getApplicant();
+        Profile profile = profileRepository.findByUserId(applicant.getId()).orElse(null);
+        String department = profile == null || profile.getDepartment() == null
+                ? "Student"
+                : profile.getDepartment();
+        String bio = profile == null ? null : profile.getBio();
+        List<TagDto> interests = tagService.interestsOf(applicant.getId());
+
+        return new ApplicationDto(
+                application.getId(),
+                application.getPosting().getId(),
+                application.getPosting().getTitle(),
+                applicant.getId(),
+                applicant.getName(),
+                applicant.getEmail(),
+                department,
+                bio,
+                interests,
+                application.getMessage(),
+                application.getStatus().name(),
+                application.getCreatedAt());
     }
 }

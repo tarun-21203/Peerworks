@@ -397,6 +397,26 @@ GET /api/v1/postings/{postingId}/applications
 
 Only the posting owner can access this endpoint.
 
+Each application includes the applicant's name, department, bio, interest tags, and short note so
+the poster can review their details. Profile fields are returned as `applicantDepartment`,
+`applicantBio`, and `applicantInterests`; interests are tag objects with `id` and `name`.
+
+```json
+{
+  "data": [
+    {
+      "applicantName": "Jordan Lee",
+      "applicantDepartment": "Computer Science",
+      "applicantBio": "I enjoy building accessible web applications.",
+      "applicantInterests": [
+        { "id": 4, "name": "Web Development" }
+      ],
+      "shortNote": "I have experience with React."
+    }
+  ]
+}
+```
+
 ### Accept Application
 
 ```http

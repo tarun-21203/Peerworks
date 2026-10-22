@@ -4,9 +4,15 @@ import {
   Alert,
   Avatar,
   Box,
+  Button,
   Card,
   CardContent,
+  Chip,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   Link,
   Typography,
 } from '@mui/material';
@@ -28,6 +34,7 @@ export default function ApplicantsPage() {
   const { id } = useParams<{ id: string }>();
   const invalidPostingId = !id || !/^[1-9]\d*$/.test(id);
   const [result, setResult] = useState<ApplicantsResult | null>(null);
+  const [selectedApplicant, setSelectedApplicant] = useState<Application | null>(null);
 
   useEffect(() => {
     if (invalidPostingId || !id) return;
@@ -57,6 +64,9 @@ export default function ApplicantsPage() {
   const applicants = currentResult?.applicants ?? [];
   const error = currentResult?.error ?? '';
   const loading = !invalidPostingId && currentResult === null;
+  const selectedInterests = Array.isArray(selectedApplicant?.applicantInterests)
+    ? selectedApplicant.applicantInterests
+    : null;
 
   return (
     <Layout>
@@ -128,12 +138,78 @@ export default function ApplicantsPage() {
                       {applicant.applicantDepartment || 'Department not provided'}
                     </Typography>
                   </Box>
+                  <Button
+                    onClick={() => setSelectedApplicant(applicant)}
+                    sx={{ ml: 'auto', whiteSpace: 'nowrap' }}
+                  >
+                    View details
+                  </Button>
                 </CardContent>
               </Card>
             ))}
           </Box>
         )}
       </Box>
+
+      <Dialog
+        open={selectedApplicant !== null}
+        onClose={() => setSelectedApplicant(null)}
+        fullWidth
+        maxWidth="sm"
+        aria-labelledby="applicant-details-title"
+      >
+        {selectedApplicant && (
+          <>
+            <DialogTitle id="applicant-details-title" sx={{ fontWeight: 700 }}>
+              {selectedApplicant.applicantName}
+            </DialogTitle>
+            <DialogContent dividers>
+              <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+                Department
+              </Typography>
+              <Typography color="text.secondary" sx={{ mb: 2.5 }}>
+                {selectedApplicant.applicantDepartment || 'Department not provided'}
+              </Typography>
+
+              <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                Interests
+              </Typography>
+              {selectedInterests === null ? (
+                <Alert severity="warning" sx={{ mb: 2.5 }}>
+                  Applicant interests could not be loaded. Refresh the page to try again.
+                </Alert>
+              ) : selectedInterests.length > 0 ? (
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2.5 }}>
+                  {selectedInterests.map((interest) => (
+                    <Chip key={interest.id} label={interest.name} />
+                  ))}
+                </Box>
+              ) : (
+                <Typography color="text.secondary" sx={{ mb: 2.5 }}>
+                  No interests provided.
+                </Typography>
+              )}
+
+              <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+                Bio
+              </Typography>
+              <Typography color="text.secondary" sx={{ whiteSpace: 'pre-wrap', mb: 2.5 }}>
+                {selectedApplicant.applicantBio || 'No bio provided.'}
+              </Typography>
+
+              <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+                Short note
+              </Typography>
+              <Typography color="text.secondary" sx={{ whiteSpace: 'pre-wrap' }}>
+                {selectedApplicant.shortNote || 'No note provided.'}
+              </Typography>
+            </DialogContent>
+            <DialogActions sx={{ px: 3, py: 2 }}>
+              <Button onClick={() => setSelectedApplicant(null)}>Close</Button>
+            </DialogActions>
+          </>
+        )}
+      </Dialog>
     </Layout>
   );
 }
