@@ -14,6 +14,7 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import MyPostingsPage from './pages/MyPostingsPage';
+import MyApplicationsPage from './pages/MyApplicationsPage';
 import PostingDetailsPage from './pages/PostingDetailsPage';
 import ProfileEditPage from './pages/ProfileEditPage';
 import ProfilePage from './pages/ProfilePage';
@@ -113,10 +114,7 @@ export default function App() {
             path="/my-applications"
             element={
               <ProtectedRoute>
-                <PlaceholderPage
-                  title="My applications"
-                  description="Track the status of positions and projects you applied for."
-                />
+                <MyApplicationsPage />
               </ProtectedRoute>
             }
           />

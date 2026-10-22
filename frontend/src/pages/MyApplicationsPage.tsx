@@ -1,0 +1,191 @@
+import { useEffect, useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Typography,
+} from '@mui/material';
+import Layout from '../components/Layout';
+import { apiErrorMessage } from '../lib/api';
+import { applicationService } from '../services/applicationService';
+import type { Application } from '../types';
+import { formatRelativeTime } from '../utils/formatters';
+
+const cardSx = { border: '1px solid #E5E7EB', borderRadius: '12px', backgroundColor: '#FFFFFF' };
+
+const STATUS_STYLES: Record<
+  Application['status'],
+  { label: string; color: 'default' | 'success' | 'error'; description: string }
+> = {
+  PENDING: {
+    label: 'Pending',
+    color: 'default',
+    description: 'Your application is awaiting review.',
+  },
+  ACCEPTED: {
+    label: 'Accepted',
+    color: 'success',
+    description: 'Your application was accepted.',
+  },
+  DECLINED: {
+    label: 'Declined',
+    color: 'error',
+    description: 'Your application was not selected.',
+  },
+};
+
+export default function MyApplicationsPage() {
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    applicationService
+      .getMyApplications()
+      .then((data) => {
+        if (active) setApplications(data);
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError(apiErrorMessage(requestError, 'Could not load your applications. Please try again.'));
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
+
+  const retry = () => {
+    setError('');
+    setLoading(true);
+    setReloadKey((current) => current + 1);
+  };
+
+  return (
+    <Layout>
+      <Box sx={{ maxWidth: 960 }}>
+        <Box sx={{ mb: 3.5 }}>
+          <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', mb: 1 }}>
+            My applications
+          </Typography>
+          <Typography sx={{ color: '#6B7280' }}>
+            Track the status of positions and projects you applied for.
+          </Typography>
+        </Box>
+
+        {loading && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+            <CircularProgress sx={{ color: '#1B4D3E' }} />
+          </Box>
+        )}
+
+        {!loading && error && (
+          <Alert
+            severity="error"
+            action={
+              <Button color="inherit" size="small" onClick={retry}>
+                Retry
+              </Button>
+            }
+          >
+            {error}
+          </Alert>
+        )}
+
+        {!loading && !error && applications.length === 0 && (
+          <Card elevation={0} sx={cardSx}>
+            <CardContent sx={{ p: 4, textAlign: 'center' }}>
+              <Typography sx={{ fontWeight: 700, color: '#111827', mb: 1 }}>
+                You haven’t applied to any postings yet
+              </Typography>
+              <Typography sx={{ color: '#6B7280', mb: 2.5 }}>
+                Applications you submit will appear here with their latest status.
+              </Typography>
+              <Button
+                component={RouterLink}
+                to="/postings"
+                variant="contained"
+                disableElevation
+                sx={{ backgroundColor: '#1B4D3E', '&:hover': { backgroundColor: '#163F33' } }}
+              >
+                Browse postings
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {!loading && !error && applications.length > 0 && (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {applications.map((application) => (
+              <ApplicationCard key={application.id} application={application} />
+            ))}
+          </Box>
+        )}
+      </Box>
+    </Layout>
+  );
+}
+
+function ApplicationCard({ application }: { application: Application }) {
+  const status = STATUS_STYLES[application.status];
+
+  return (
+    <Card elevation={0} sx={cardSx}>
+      <CardContent
+        sx={{
+          display: 'flex',
+          flexDirection: { xs: 'column', sm: 'row' },
+          alignItems: { xs: 'flex-start', sm: 'center' },
+          justifyContent: 'space-between',
+          gap: 2,
+          p: { xs: 2.5, md: 3 },
+          '&:last-child': { pb: { xs: 2.5, md: 3 } },
+        }}
+      >
+        <Box sx={{ minWidth: 0 }}>
+          <Typography sx={{ fontWeight: 700, color: '#111827', mb: 0.5 }}>
+            {application.postingTitle}
+          </Typography>
+          <Typography sx={{ color: '#6B7280', fontSize: '0.875rem', mb: 1 }}>
+            Applied {formatRelativeTime(application.createdAt).toLowerCase()}
+          </Typography>
+          {application.shortNote && (
+            <Typography sx={{ color: '#4B5563', whiteSpace: 'pre-wrap' }}>
+              {application.shortNote}
+            </Typography>
+          )}
+        </Box>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+          <Chip label={status.label} color={status.color} />
+          <Typography
+            aria-live="polite"
+            sx={{
+              position: 'absolute',
+              width: 1,
+              height: 1,
+              p: 0,
+              m: -1,
+              overflow: 'hidden',
+              clip: 'rect(0, 0, 0, 0)',
+              whiteSpace: 'nowrap',
+              border: 0,
+            }}
+          >
+            {status.description}
+          </Typography>
+        </Box>
+      </CardContent>
+    </Card>
+  );
+}
