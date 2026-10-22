@@ -14,6 +14,7 @@ import {
   DialogContent,
   DialogTitle,
   Link,
+  Stack,
   Typography,
 } from '@mui/material';
 import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined';
@@ -35,6 +36,9 @@ export default function ApplicantsPage() {
   const invalidPostingId = !id || !/^[1-9]\d*$/.test(id);
   const [result, setResult] = useState<ApplicantsResult | null>(null);
   const [selectedApplicant, setSelectedApplicant] = useState<Application | null>(null);
+  const [acceptingId, setAcceptingId] = useState<number | null>(null);
+  const [acceptError, setAcceptError] = useState('');
+  const [acceptSuccess, setAcceptSuccess] = useState('');
 
   useEffect(() => {
     if (invalidPostingId || !id) return;
@@ -64,9 +68,40 @@ export default function ApplicantsPage() {
   const applicants = currentResult?.applicants ?? [];
   const error = currentResult?.error ?? '';
   const loading = !invalidPostingId && currentResult === null;
+  const acceptedApplicantExists = applicants.some((applicant) => applicant.status === 'ACCEPTED');
   const selectedInterests = Array.isArray(selectedApplicant?.applicantInterests)
     ? selectedApplicant.applicantInterests
     : null;
+
+  const handleAccept = async (applicationId: number) => {
+    setAcceptingId(applicationId);
+    setAcceptError('');
+    setAcceptSuccess('');
+
+    try {
+      const acceptedApplication = await applicationService.acceptApplication(applicationId);
+      setResult((current) =>
+        !current || current.postingId !== id
+          ? current
+          : {
+              ...current,
+              applicants: current.applicants.map((applicant) =>
+                applicant.id === acceptedApplication.id ? acceptedApplication : applicant,
+              ),
+            },
+      );
+      setSelectedApplicant((current) =>
+        current?.id === acceptedApplication.id ? acceptedApplication : current,
+      );
+      setAcceptSuccess(`${acceptedApplication.applicantName} has been accepted.`);
+    } catch (requestError: unknown) {
+      setAcceptError(
+        apiErrorMessage(requestError, 'Could not accept this applicant. Please try again.'),
+      );
+    } finally {
+      setAcceptingId(null);
+    }
+  };
 
   return (
     <Layout>
@@ -109,6 +144,17 @@ export default function ApplicantsPage() {
 
         {!invalidPostingId && !loading && error && <Alert severity="error">{error}</Alert>}
 
+        {!loading && acceptError && (
+          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setAcceptError('')}>
+            {acceptError}
+          </Alert>
+        )}
+        {!loading && acceptSuccess && (
+          <Alert severity="success" sx={{ mb: 2 }} onClose={() => setAcceptSuccess('')}>
+            {acceptSuccess}
+          </Alert>
+        )}
+
         {!invalidPostingId && !loading && !error && applicants.length === 0 && (
           <Card elevation={0} sx={cardSx}>
             <CardContent sx={{ p: 4, textAlign: 'center' }}>
@@ -138,12 +184,37 @@ export default function ApplicantsPage() {
                       {applicant.applicantDepartment || 'Department not provided'}
                     </Typography>
                   </Box>
-                  <Button
-                    onClick={() => setSelectedApplicant(applicant)}
-                    sx={{ ml: 'auto', whiteSpace: 'nowrap' }}
+                  <Stack
+                    direction={{ xs: 'column', sm: 'row' }}
+                    spacing={1}
+                    sx={{ ml: 'auto', alignItems: { xs: 'stretch', sm: 'center' } }}
                   >
-                    View details
-                  </Button>
+                    <Chip
+                      label={getStatusLabel(applicant.status)}
+                      color={getStatusColor(applicant.status)}
+                      size="small"
+                    />
+                    {applicant.status === 'PENDING' && !acceptedApplicantExists && (
+                      <Button
+                        variant="contained"
+                        disabled={acceptingId !== null}
+                        onClick={() => void handleAccept(applicant.id)}
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
+                        {acceptingId === applicant.id ? (
+                          <CircularProgress size={20} color="inherit" />
+                        ) : (
+                          'Accept'
+                        )}
+                      </Button>
+                    )}
+                    <Button
+                      onClick={() => setSelectedApplicant(applicant)}
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
+                      View details
+                    </Button>
+                  </Stack>
                 </CardContent>
               </Card>
             ))}
@@ -212,6 +283,16 @@ export default function ApplicantsPage() {
       </Dialog>
     </Layout>
   );
+}
+
+function getStatusLabel(status: Application['status']): string {
+  return status.charAt(0) + status.slice(1).toLowerCase();
+}
+
+function getStatusColor(status: Application['status']): 'default' | 'success' | 'error' {
+  if (status === 'ACCEPTED') return 'success';
+  if (status === 'DECLINED') return 'error';
+  return 'default';
 }
 
 function getInitials(name: string): string {
