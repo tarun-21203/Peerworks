@@ -20,6 +20,7 @@ import ProfilePage from './pages/ProfilePage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import SignUpPage from './pages/SignUpPage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
+import ApplicantsPage from './pages/ViewApplicantsPage';
 
 /**
  * The landing page is the public entry with login / sign-up options;
@@ -140,10 +141,7 @@ export default function App() {
             path="/my-postings/:id/applicants"
             element={
               <ProtectedRoute>
-                <PlaceholderPage
-                  title="Applicants"
-                  description="Review the students who applied to this posting and their notes."
-                />
+                <ApplicantsPage />
               </ProtectedRoute>
             }
           />
