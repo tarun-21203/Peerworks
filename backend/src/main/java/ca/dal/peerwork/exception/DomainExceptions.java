@@ -35,6 +35,12 @@ public final class DomainExceptions {
         }
     }
 
+    public static class UserNotFoundException extends RuntimeException {
+        public UserNotFoundException(Long id) {
+            super("User not found with id: " + id);
+        }
+    }
+
     public static class CannotApplyToOwnPostingException extends RuntimeException {
         public CannotApplyToOwnPostingException() {
             super("You cannot apply to your own posting.");

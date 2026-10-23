@@ -1,9 +1,13 @@
 package ca.dal.peerwork.admin;
 
 import ca.dal.peerwork.admin.dto.AdminAccessDto;
+import ca.dal.peerwork.admin.dto.AdminUserDto;
+import ca.dal.peerwork.posting.dto.PostingSummaryDto;
 import ca.dal.peerwork.service.AdminService;
+import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -25,5 +29,17 @@ public class AdminController {
     @GetMapping("/access")
     public AdminAccessDto access(@AuthenticationPrincipal Long userId) {
         return adminService.accessInfo(userId);
+    }
+
+    /** US-26 AC1: list all users. */
+    @GetMapping("/users")
+    public List<AdminUserDto> users() {
+        return adminService.listUsers();
+    }
+
+    /** US-26 AC2: see a user's posts. */
+    @GetMapping("/users/{userId}/postings")
+    public List<PostingSummaryDto> userPostings(@PathVariable Long userId) {
+        return adminService.listUserPostings(userId);
     }
 }
