@@ -10,12 +10,13 @@ import {
 import DashboardIcon from '@mui/icons-material/DashboardRounded';
 import HomeIcon from '@mui/icons-material/HomeRounded';
 import LogoutIcon from '@mui/icons-material/LogoutRounded';
+import PeopleIcon from '@mui/icons-material/PeopleRounded';
 import Logo from '../../components/Logo';
 import { useAuth } from '../../auth/AuthContext';
 
 /**
- * Shell for the admin area (US-25). The Users (US-26) and Posts (US-27)
- * entries join the Dashboard here as their stories land.
+ * Shell for the admin area (US-25). Users (US-26) sits next to the
+ * Dashboard; Posts (US-27) joins as its story lands.
  */
 export default function AdminLayout() {
   const location = useLocation();
@@ -28,6 +29,7 @@ export default function AdminLayout() {
   };
 
   const isDashboard = location.pathname === '/admin';
+  const isUsers = location.pathname.startsWith('/admin/users');
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh', backgroundColor: '#F9FAFB' }}>
@@ -79,6 +81,30 @@ export default function AdminLayout() {
                     sx={{ fontSize: '0.925rem', fontWeight: isDashboard ? 600 : 500, letterSpacing: '-0.01em' }}
                   >
                     Dashboard
+                  </Typography>
+                }
+              />
+            </ListItemButton>
+            <ListItemButton
+              onClick={() => navigate('/admin/users')}
+              sx={{
+                py: 1.1,
+                px: 1.75,
+                borderRadius: 2,
+                backgroundColor: isUsers ? '#E7EFEA' : 'transparent',
+                color: isUsers ? '#1B4D3E' : '#374151',
+                '&:hover': { backgroundColor: isUsers ? '#E7EFEA' : '#F9FAFB' },
+              }}
+            >
+              <ListItemIcon sx={{ minWidth: 36, color: isUsers ? '#1B4D3E' : '#4B5563' }}>
+                <PeopleIcon sx={{ fontSize: 22 }} />
+              </ListItemIcon>
+              <ListItemText
+                primary={
+                  <Typography
+                    sx={{ fontSize: '0.925rem', fontWeight: isUsers ? 600 : 500, letterSpacing: '-0.01em' }}
+                  >
+                    Users
                   </Typography>
                 }
               />

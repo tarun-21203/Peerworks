@@ -8,6 +8,8 @@ import { afterLoginPath } from './auth/redirect';
 import Layout from './components/Layout';
 import AdminHomePage from './pages/admin/AdminHomePage';
 import AdminLayout from './pages/admin/AdminLayout';
+import AdminUserPostingsPage from './pages/admin/AdminUserPostingsPage';
+import AdminUsersPage from './pages/admin/AdminUsersPage';
 import BrowsePostingsPage from './pages/BrowsePostingsPage';
 import CreatePostingPage from './pages/CreatePostingPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
@@ -78,7 +80,7 @@ export default function App() {
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
 
-          {/* Admin area (US-25); Users (US-26), Posts (US-27) and the
+          {/* Admin area (US-25) with Users (US-26); Posts (US-27) and the
               overview dashboard (US-28) plug into this shell. */}
           <Route
             path="/admin"
@@ -89,6 +91,8 @@ export default function App() {
             }
           >
             <Route index element={<AdminHomePage />} />
+            <Route path="users" element={<AdminUsersPage />} />
+            <Route path="users/:userId" element={<AdminUserPostingsPage />} />
           </Route>
 
           {/* Postings feed and details (US-11); the main page after log in */}
