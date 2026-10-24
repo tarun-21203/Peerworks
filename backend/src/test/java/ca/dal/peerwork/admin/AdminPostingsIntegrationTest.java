@@ -154,6 +154,7 @@ class AdminPostingsIntegrationTest {
                         get("/api/v1/postings/" + posting.getId())
                                 .header("Authorization", "Bearer " + tokenFor(admin)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.isOwner").value(false));
+                // Student posting endpoints wrap the payload in the ApiResponse envelope.
+                .andExpect(jsonPath("$.data.isOwner").value(false));
     }
 }
