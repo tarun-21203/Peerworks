@@ -30,4 +30,7 @@ public interface PostingRepository extends JpaRepository<Posting, Long> {
 
     @Query("SELECT p FROM Posting p JOIN FETCH p.poster WHERE p.poster.id = :posterId ORDER BY p.createdAt DESC")
     List<Posting> findByPosterId(@Param("posterId") Long posterId);
+
+    @Query("SELECT p FROM Posting p JOIN FETCH p.poster ORDER BY p.createdAt DESC")
+    List<Posting> findAllWithPoster();
 }

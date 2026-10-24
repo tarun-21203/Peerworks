@@ -42,4 +42,10 @@ public class AdminController {
     public List<PostingSummaryDto> userPostings(@PathVariable Long userId) {
         return adminService.listUserPostings(userId);
     }
+
+    /** US-27 AC1: list all posts, in every status. */
+    @GetMapping("/postings")
+    public List<PostingSummaryDto> postings() {
+        return adminService.listAllPostings();
+    }
 }

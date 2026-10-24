@@ -3,6 +3,7 @@ package ca.dal.peerwork.service;
 import ca.dal.peerwork.admin.dto.AdminAccessDto;
 import ca.dal.peerwork.admin.dto.AdminUserDto;
 import ca.dal.peerwork.exception.DomainExceptions.UserNotFoundException;
+import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingRepository;
 import ca.dal.peerwork.posting.dto.PostingSummaryDto;
 import ca.dal.peerwork.profile.Profile;
@@ -10,6 +11,8 @@ import ca.dal.peerwork.profile.ProfileRepository;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,22 +64,46 @@ public class AdminService {
                         .map(Profile::getDepartment)
                         .orElse("Student");
         return postingRepository.findByPosterId(userId).stream()
-                .map(
-                        p ->
-                                new PostingSummaryDto(
-                                        p.getId(),
-                                        p.getTitle(),
-                                        p.getDescription(),
-                                        p.getSkillNeeded(),
-                                        p.getDomain(),
-                                        p.getTimeCommitment(),
-                                        p.getCommitmentType().name(),
-                                        p.getCompensation(),
-                                        p.getStatus().name(),
-                                        user.getId(),
-                                        user.getName(),
-                                        department,
-                                        p.getCreatedAt()))
+                .map(p -> mapToSummary(p, user, department))
                 .toList();
+    }
+
+    /** US-27 AC1: every posting on the platform, in every status, newest first. */
+    public List<PostingSummaryDto> listAllPostings() {
+        List<Posting> postings = postingRepository.findAllWithPoster();
+        Map<Long, String> departments =
+                postings.isEmpty()
+                        ? Map.of()
+                        : profileRepository
+                                .findByUserIdsWithDepartment(
+                                        postings.stream()
+                                                .map(p -> p.getPoster().getId())
+                                                .distinct()
+                                                .toList())
+                                .stream()
+                                .collect(
+                                        Collectors.toMap(
+                                                profile -> profile.getUser().getId(),
+                                                Profile::getDepartment));
+        return postings.stream()
+                .map(p -> mapToSummary(p, p.getPoster(), departments.getOrDefault(p.getPoster().getId(), "Student")))
+                .toList();
+    }
+
+    private PostingSummaryDto mapToSummary(Posting p, User poster, String department) {
+        return new PostingSummaryDto(
+                p.getId(),
+                p.getTitle(),
+                p.getDescription(),
+                p.getSkillNeeded(),
+                p.getDomain(),
+                p.getTimeCommitment(),
+                p.getCommitmentType().name(),
+                p.getCompensation(),
+                p.getStatus().name(),
+                poster.getId(),
+                poster.getName(),
+                department,
+                p.getCreatedAt());
     }
 }
