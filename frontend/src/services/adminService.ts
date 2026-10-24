@@ -21,4 +21,9 @@ export const adminService = {
     const res = await api.get<PostingSummary[]>(`/admin/users/${userId}/postings`);
     return res.data;
   },
+
+  async getAllPostings(): Promise<PostingSummary[]> {
+    const res = await api.get<PostingSummary[]>('/admin/postings');
+    return res.data;
+  },
 };
