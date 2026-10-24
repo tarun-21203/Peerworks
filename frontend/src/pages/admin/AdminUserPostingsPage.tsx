@@ -60,7 +60,7 @@ export default function AdminUserPostingsPage() {
             <PostingCard
               key={posting.id}
               posting={posting}
-              onClick={() => navigate(`/postings/${posting.id}`)}
+              onClick={() => navigate(`/admin/posts/${posting.id}`)}
             />
           ))}
         </Box>

@@ -51,7 +51,7 @@ export default function AdminPostsPage() {
                 size="small"
                 sx={{ mb: 1, fontWeight: 600 }}
               />
-              <PostingCard posting={posting} onClick={() => navigate(`/postings/${posting.id}`)} />
+              <PostingCard posting={posting} onClick={() => navigate(`/admin/posts/${posting.id}`)} />
             </Box>
           ))}
         </Box>

@@ -31,7 +31,7 @@ export default function AdminLayout() {
 
   const isDashboard = location.pathname === '/admin';
   const isUsers = location.pathname.startsWith('/admin/users');
-  const isPosts = location.pathname === '/admin/posts';
+  const isPosts = location.pathname.startsWith('/admin/posts');
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh', backgroundColor: '#F9FAFB' }}>

@@ -9,6 +9,7 @@ import Layout from './components/Layout';
 import AdminHomePage from './pages/admin/AdminHomePage';
 import AdminLayout from './pages/admin/AdminLayout';
 import AdminPostsPage from './pages/admin/AdminPostsPage';
+import AdminPostingDetailsPage from './pages/admin/AdminPostingDetailsPage';
 import AdminUserPostingsPage from './pages/admin/AdminUserPostingsPage';
 import AdminUsersPage from './pages/admin/AdminUsersPage';
 import BrowsePostingsPage from './pages/BrowsePostingsPage';
@@ -95,6 +96,7 @@ export default function App() {
             <Route path="users" element={<AdminUsersPage />} />
             <Route path="users/:userId" element={<AdminUserPostingsPage />} />
             <Route path="posts" element={<AdminPostsPage />} />
+            <Route path="posts/:postId" element={<AdminPostingDetailsPage />} />
           </Route>
 
           {/* Postings feed and details (US-11); the main page after log in */}
