@@ -302,6 +302,9 @@ Only a student with an active profile (a department and at least one interest, a
 `"Please complete your profile first."`. For `ONE_TIME` postings the compensation is a
 total flat fee; for the other commitment types it is per hour.
 
+Publishing also notifies the students whose interests match the posting's domain
+(see Matching-Posting Notifications).
+
 ### Get Current User's Postings
 
 ```http
@@ -435,9 +438,41 @@ The backend must verify that the authenticated user owns the posting associated 
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `GET` | `/api/v1/notifications` | Get notifications |
+| `GET` | `/api/v1/notifications` | Get notifications, newest first |
+| `GET` | `/api/v1/notifications/unread-count` | Count unread notifications (sidebar badge) |
 | `PUT` | `/api/v1/notifications/{notificationId}/read` | Mark one notification as read |
 | `PUT` | `/api/v1/notifications/read-all` | Mark all notifications as read |
+
+Each notification has a `type`, and `relatedId` points to the item it is about:
+
+| `type` | Sent when | `relatedId` |
+|---|---|---|
+| `NEW_APPLICATION` | A student applies to the recipient's posting | Posting id |
+| `POSTING_MATCH` | A new posting matches the recipient's interests (US-21) | Posting id |
+
+### Matching-Posting Notifications
+
+When a new posting goes live (`POST /api/v1/postings`), every student whose
+interest tags include the posting's `domain` receives a `POSTING_MATCH`
+notification. Matching uses the shared tag list and ignores letter case. The
+poster is never notified about their own posting, students without a matching
+interest are not notified, and editing a posting later does not notify again.
+
+```json
+{
+  "id": 41,
+  "type": "POSTING_MATCH",
+  "message": "New Software posting matches your interests: \"Website Development Help\"",
+  "isRead": false,
+  "relatedId": 12,
+  "createdAt": "2026-10-25T17:40:03Z"
+}
+```
+
+Delivery window: the notification is saved as soon as the posting is published,
+before the create request returns. The frontend re-checks
+`/notifications/unread-count` every 30 seconds and whenever the tab becomes
+visible again, so a matching student sees it within 30 seconds.
 
 ## 11. Admin APIs
 
@@ -503,6 +538,7 @@ Example dashboard response data:
 │
 ├── notifications
 │   ├── GET /
+│   ├── GET /unread-count
 │   ├── PUT /{id}/read
 │   └── PUT /read-all
 │
