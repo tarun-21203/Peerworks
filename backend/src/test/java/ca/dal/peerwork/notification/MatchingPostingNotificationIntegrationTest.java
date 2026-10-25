@@ -4,6 +4,11 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -18,6 +23,8 @@ import ca.dal.peerwork.posting.dto.CreatePostingRequest;
 import ca.dal.peerwork.profile.Profile;
 import ca.dal.peerwork.profile.ProfileRepository;
 import ca.dal.peerwork.security.JwtService;
+import ca.dal.peerwork.service.NotificationService;
+import ca.dal.peerwork.service.PostingMatchNotifier;
 import ca.dal.peerwork.tag.Interest;
 import ca.dal.peerwork.tag.InterestRepository;
 import ca.dal.peerwork.tag.UserInterest;
@@ -38,6 +45,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -66,6 +74,7 @@ class MatchingPostingNotificationIntegrationTest {
     @Autowired JwtService jwtService;
 
     @MockBean JavaMailSender mailSender;
+    @SpyBean NotificationService notificationService;
 
     private User poster;
     private User softwareStudent;
@@ -156,6 +165,19 @@ class MatchingPostingNotificationIntegrationTest {
         publish("software");
 
         assertEquals(1, notificationRepository.findByUserIdOrderByCreatedAtDesc(softwareStudent.getId()).size());
+    }
+
+    // Notifying runs on its own: when it fails, the posting is still published.
+    @Test
+    void failingToNotify_stillPublishesThePosting() throws Exception {
+        doThrow(new IllegalStateException("notifications are down"))
+                .when(notificationService)
+                .createNotification(any(), eq(PostingMatchNotifier.POSTING_MATCH), anyString(), anyLong());
+
+        long postingId = publish("Software");
+
+        assertTrue(postingRepository.existsById(postingId));
+        assertEquals(0, notificationRepository.count());
     }
 
     // Only a new posting notifies: editing it afterwards (US-10) does not notify a second time.
