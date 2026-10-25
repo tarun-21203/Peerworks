@@ -20,6 +20,9 @@ import Logo from './Logo';
 import { useAuth } from '../auth/AuthContext';
 import { notificationService } from '../services/notificationService';
 
+/** US-21 AC2: new notifications (e.g. a matching posting) show up within 30 seconds. */
+const UNREAD_REFRESH_MS = 30_000;
+
 interface NavItem {
   label: string;
   path: string;
@@ -41,17 +44,27 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   useEffect(() => {
     let mounted = true;
-    notificationService
-      .getUnreadCount()
-      .then((count) => {
-        if (mounted) setUnreadCount(count);
-      })
-      .catch(() => {
-        // Keep the badge hidden when the count cannot be loaded.
-      });
+    const refresh = () => {
+      // A hidden tab skips the check and catches up as soon as it is visible again.
+      if (document.visibilityState === 'hidden') return;
+      notificationService
+        .getUnreadCount()
+        .then((count) => {
+          if (mounted) setUnreadCount(count);
+        })
+        .catch(() => {
+          // Keep the last known count (hidden at first) when it cannot be loaded.
+        });
+    };
+
+    refresh();
+    const timer = window.setInterval(refresh, UNREAD_REFRESH_MS);
+    document.addEventListener('visibilitychange', refresh);
 
     return () => {
       mounted = false;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
     };
   }, []);
 
