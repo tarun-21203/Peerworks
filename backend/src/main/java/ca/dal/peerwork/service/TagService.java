@@ -90,6 +90,15 @@ public class TagService {
         return userInterestRepository.existsByUserId(userId);
     }
 
+    /**
+     * US-21: ids of the students whose interest tags include this name, e.g. a
+     * posting's domain. Matching ignores letter case and extra spaces, like tags do.
+     */
+    @Transactional(readOnly = true)
+    public List<Long> usersInterestedIn(String interestName) {
+        return userInterestRepository.findUserIdsByInterestName(normalize(interestName));
+    }
+
     /** Replaces the user's tags; unknown ids are rejected before anything changes. */
     @Transactional
     public void replaceUserTags(Long userId, Set<Long> interestIds, Set<Long> skillIds) {
