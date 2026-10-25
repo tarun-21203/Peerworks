@@ -9,6 +9,7 @@ import ca.dal.peerwork.exception.DomainExceptions.PostingNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.UnauthorizedPostingAccessException;
 import ca.dal.peerwork.posting.CommitmentType;
 import ca.dal.peerwork.posting.Posting;
+import ca.dal.peerwork.posting.PostingPublishedEvent;
 import ca.dal.peerwork.posting.PostingRepository;
 import ca.dal.peerwork.posting.PostingStatus;
 import ca.dal.peerwork.posting.dto.CreatePostingRequest;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,18 +37,21 @@ public class PostingService {
     private final ApplicationRepository applicationRepository;
     private final UserRepository userRepository;
     private final ProfileService profileService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public PostingService(
             PostingRepository postingRepository,
             ProfileRepository profileRepository,
             ApplicationRepository applicationRepository,
             UserRepository userRepository,
-            ProfileService profileService) {
+            ProfileService profileService,
+            ApplicationEventPublisher eventPublisher) {
         this.postingRepository = postingRepository;
         this.profileRepository = profileRepository;
         this.applicationRepository = applicationRepository;
         this.userRepository = userRepository;
         this.profileService = profileService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -140,6 +145,8 @@ public class PostingService {
                 request.compensation());
 
         Posting saved = postingRepository.save(posting);
+        // US-21: the posting is live; students whose interests match get notified.
+        eventPublisher.publishEvent(new PostingPublishedEvent(saved.getId()));
         return getPostingDetails(saved.getId(), posterId);
     }
 

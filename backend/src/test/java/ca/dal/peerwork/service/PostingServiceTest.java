@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.exception.ProfileExceptions.ProfileIncompleteException;
 import ca.dal.peerwork.posting.Posting;
+import ca.dal.peerwork.posting.PostingPublishedEvent;
 import ca.dal.peerwork.posting.PostingRepository;
 import ca.dal.peerwork.posting.PostingStatus;
 import ca.dal.peerwork.posting.dto.CreatePostingRequest;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -36,6 +38,7 @@ class PostingServiceTest {
     @Mock ApplicationRepository applicationRepository;
     @Mock UserRepository userRepository;
     @Mock ProfileService profileService;
+    @Mock ApplicationEventPublisher eventPublisher;
 
     private PostingService postingService;
     private User poster;
@@ -43,7 +46,12 @@ class PostingServiceTest {
     @BeforeEach
     void setUp() {
         postingService = new PostingService(
-                postingRepository, profileRepository, applicationRepository, userRepository, profileService);
+                postingRepository,
+                profileRepository,
+                applicationRepository,
+                userRepository,
+                profileService,
+                eventPublisher);
         poster = new User("Sarah Chen", "sarah@dal.ca", "hash", Role.STUDENT);
         ReflectionTestUtils.setField(poster, "id", 1L);
         when(userRepository.findById(1L)).thenReturn(Optional.of(poster));
@@ -56,16 +64,12 @@ class PostingServiceTest {
         assertThrows(ProfileIncompleteException.class, () -> postingService.createPosting(request(), 1L));
 
         verify(postingRepository, never()).save(any());
+        verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
     @Test
     void createPosting_withActiveProfile_savesOpenPostingWithSkillNeeded() {
-        when(postingRepository.save(any(Posting.class))).thenAnswer(invocation -> {
-            Posting saved = invocation.getArgument(0);
-            ReflectionTestUtils.setField(saved, "id", 10L);
-            when(postingRepository.findById(10L)).thenReturn(Optional.of(saved));
-            return saved;
-        });
+        stubSaveWithId(10L);
 
         postingService.createPosting(request(), 1L);
 
@@ -73,6 +77,25 @@ class PostingServiceTest {
         verify(postingRepository).save(captor.capture());
         assertEquals(PostingStatus.OPEN, captor.getValue().getStatus());
         assertEquals("Java", captor.getValue().getSkillNeeded());
+    }
+
+    // US-21: a published posting announces itself so matching students can be notified.
+    @Test
+    void createPosting_publishesPostingPublishedEventWithTheSavedId() {
+        stubSaveWithId(10L);
+
+        postingService.createPosting(request(), 1L);
+
+        verify(eventPublisher).publishEvent(new PostingPublishedEvent(10L));
+    }
+
+    private void stubSaveWithId(Long id) {
+        when(postingRepository.save(any(Posting.class))).thenAnswer(invocation -> {
+            Posting saved = invocation.getArgument(0);
+            ReflectionTestUtils.setField(saved, "id", id);
+            when(postingRepository.findById(id)).thenReturn(Optional.of(saved));
+            return saved;
+        });
     }
 
     private CreatePostingRequest request() {
