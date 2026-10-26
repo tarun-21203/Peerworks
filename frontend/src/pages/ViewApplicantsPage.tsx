@@ -189,30 +189,36 @@ export default function ApplicantsPage() {
                     spacing={1}
                     sx={{ ml: 'auto', alignItems: { xs: 'stretch', sm: 'center' } }}
                   >
-                    <Chip
-                      label={getStatusLabel(applicant.status)}
-                      color={getStatusColor(applicant.status)}
-                      size="small"
-                      sx={
-                        applicant.status === 'ACCEPTED'
-                          ? { '& .MuiChip-label': { color: '#FFFFFF !important' } }
-                          : undefined
-                      }
-                    />
-                    {applicant.status === 'PENDING' && !acceptedApplicantExists && (
-                      <Button
-                        variant="contained"
-                        disabled={acceptingId !== null}
-                        onClick={() => void handleAccept(applicant.id)}
-                        sx={{ whiteSpace: 'nowrap' }}
-                      >
-                        {acceptingId === applicant.id ? (
-                          <CircularProgress size={20} color="inherit" />
-                        ) : (
-                          'Accept'
-                        )}
-                      </Button>
-                    )}
+                    <Stack
+                      direction={{ xs: 'column', sm: 'row' }}
+                      spacing={{ xs: 1, sm: 4 }}
+                      sx={{ alignItems: { xs: 'stretch', sm: 'center' } }}
+                    >
+                      {applicant.status === 'PENDING' && !acceptedApplicantExists && (
+                        <Button
+                          variant="contained"
+                          disabled={acceptingId !== null}
+                          onClick={() => void handleAccept(applicant.id)}
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
+                          {acceptingId === applicant.id ? (
+                            <CircularProgress size={20} color="inherit" />
+                          ) : (
+                            'Accept'
+                          )}
+                        </Button>
+                      )}
+                      <Chip
+                        label={getStatusLabel(applicant.status)}
+                        color={getStatusColor(applicant.status)}
+                        size="small"
+                        sx={
+                          applicant.status === 'ACCEPTED'
+                            ? { '& .MuiChip-label': { color: '#FFFFFF !important' } }
+                            : undefined
+                        }
+                      />
+                    </Stack>
                     <Button
                       onClick={() => setSelectedApplicant(applicant)}
                       sx={{ whiteSpace: 'nowrap' }}
