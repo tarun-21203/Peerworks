@@ -1,6 +1,8 @@
 package ca.dal.peerwork.application;
 
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -97,6 +99,91 @@ class ApplicationAcceptanceIntegrationTest {
                         .header("Authorization", "Bearer " + tokenFor(applicantOne)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].status", is("ACCEPTED")));
+
+        mockMvc.perform(get("/api/v1/postings/" + applicationOne.getPosting().getId())
+                        .header("Authorization", "Bearer " + tokenFor(applicantOne)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.posterEmail", is("sarah@dal.ca")));
+    }
+
+    @Test
+    void declineApplication_ownerDeclinesAndApplicantSeesNotSelectedWithoutPosterContact() throws Exception {
+        mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/decline")
+                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data.id", is(applicationOne.getId().intValue())))
+                .andExpect(jsonPath("$.data.status", is("DECLINED")));
+
+        assertEquals(
+                ApplicationStatus.DECLINED,
+                applicationRepository.findById(applicationOne.getId()).orElseThrow().getStatus());
+
+        mockMvc.perform(get("/api/v1/applications/my")
+                        .header("Authorization", "Bearer " + tokenFor(applicantOne)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].status", is("DECLINED")))
+                .andExpect(jsonPath("$.data[0].posterEmail").doesNotExist());
+
+        mockMvc.perform(get("/api/v1/postings/" + applicationOne.getPosting().getId())
+                        .header("Authorization", "Bearer " + tokenFor(applicantOne)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.hasApplied", is(true)))
+                .andExpect(jsonPath("$.data.posterEmail", nullValue()));
+    }
+
+    @Test
+    void declineApplication_nonOwnerIsForbidden() throws Exception {
+        mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/decline")
+                        .header("Authorization", "Bearer " + tokenFor(applicantTwo)))
+                .andExpect(status().isForbidden());
+
+        assertEquals(
+                ApplicationStatus.PENDING,
+                applicationRepository.findById(applicationOne.getId()).orElseThrow().getStatus());
+    }
+
+    @Test
+    void declineApplication_withoutLoginIsUnauthorized() throws Exception {
+        mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/decline"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void declineApplication_notFound() throws Exception {
+        mockMvc.perform(post("/api/v1/applications/999999/decline")
+                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void declineApplication_rejectsAnApplicationThatIsNoLongerPending() throws Exception {
+        mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/accept")
+                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/decline")
+                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isConflict());
+
+        assertEquals(
+                ApplicationStatus.ACCEPTED,
+                applicationRepository.findById(applicationOne.getId()).orElseThrow().getStatus());
+    }
+
+    @Test
+    void declineApplication_cannotBeDeclinedTwice() throws Exception {
+        mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/decline")
+                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/decline")
+                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isConflict());
+
+        assertEquals(
+                ApplicationStatus.DECLINED,
+                applicationRepository.findById(applicationOne.getId()).orElseThrow().getStatus());
     }
 
     @Test
