@@ -275,18 +275,20 @@ export default function ApplicantsPage() {
                         color={getStatusColor(applicant.status)}
                         size="small"
                         sx={
-                          applicant.status === 'ACCEPTED'
+                          applicant.status === 'ACCEPTED' || applicant.status === 'DECLINED'
                             ? { '& .MuiChip-label': { color: '#FFFFFF !important' } }
                             : undefined
                         }
                       />
                     </Stack>
-                    <Button
-                      onClick={() => setSelectedApplicant(applicant)}
-                      sx={{ whiteSpace: 'nowrap' }}
-                    >
-                      View details
-                    </Button>
+                    {applicant.status !== 'PENDING' && (
+                      <Button
+                        onClick={() => setSelectedApplicant(applicant)}
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
+                        View details
+                      </Button>
+                    )}
                   </Stack>
                 </CardContent>
               </Card>
