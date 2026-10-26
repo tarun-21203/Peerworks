@@ -35,21 +35,9 @@ public final class DomainExceptions {
         }
     }
 
-    public static class ApplicationNotFoundException extends RuntimeException {
-        public ApplicationNotFoundException(Long id) {
-            super("Application not found with id: " + id);
-        }
-    }
-
-    public static class ApplicationNotPendingException extends RuntimeException {
-        public ApplicationNotPendingException(Long id) {
-            super("Application is not pending and cannot be accepted: " + id);
-        }
-    }
-
-    public static class ApplicationAcceptanceConflictException extends RuntimeException {
-        public ApplicationAcceptanceConflictException(Long postingId) {
-            super("This posting already has an accepted applicant: " + postingId);
+    public static class UserNotFoundException extends RuntimeException {
+        public UserNotFoundException(Long id) {
+            super("User not found with id: " + id);
         }
     }
 
