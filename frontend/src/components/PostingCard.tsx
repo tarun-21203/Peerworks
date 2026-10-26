@@ -33,7 +33,7 @@ export default function PostingCard({ posting, onClick }: PostingCardProps) {
         p: { xs: 2, sm: 2.5 },
         display: 'flex',
         alignItems: 'flex-start',
-        gap: 2.25,
+        gap: { xs: 1.5, sm: 2.25 },
         cursor: 'pointer',
         transition: 'all 0.15s ease-in-out',
         '&:hover': {
@@ -45,8 +45,8 @@ export default function PostingCard({ posting, onClick }: PostingCardProps) {
       {/* Icon block */}
       <Box
         sx={{
-          width: 48,
-          height: 48,
+          width: { xs: 40, sm: 48 },
+          height: { xs: 40, sm: 48 },
           borderRadius: '10px',
           backgroundColor: domainStyle.bg,
           display: 'flex',
@@ -55,7 +55,7 @@ export default function PostingCard({ posting, onClick }: PostingCardProps) {
           flexShrink: 0,
         }}
       >
-        <WorkIcon sx={{ fontSize: 24, color: domainStyle.iconColor }} />
+        <WorkIcon sx={{ fontSize: { xs: 20, sm: 24 }, color: domainStyle.iconColor }} />
       </Box>
 
       {/* Main card info */}
@@ -64,6 +64,7 @@ export default function PostingCard({ posting, onClick }: PostingCardProps) {
         <Box
           sx={{
             display: 'flex',
+            flexWrap: 'wrap',
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: 1.5,
@@ -72,7 +73,7 @@ export default function PostingCard({ posting, onClick }: PostingCardProps) {
           <Typography
             sx={{
               fontWeight: 700,
-              fontSize: '1.05rem',
+              fontSize: { xs: '1rem', sm: '1.05rem' },
               color: '#111827',
               letterSpacing: '-0.01em',
             }}
@@ -108,7 +109,7 @@ export default function PostingCard({ posting, onClick }: PostingCardProps) {
             display: 'flex',
             flexWrap: 'wrap',
             alignItems: 'center',
-            gap: 2.5,
+            gap: { xs: 1.5, sm: 2.5 },
           }}
         >
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
