@@ -1,6 +1,7 @@
 package ca.dal.peerwork.admin;
 
 import ca.dal.peerwork.admin.dto.AdminAccessDto;
+import ca.dal.peerwork.admin.dto.AdminOverviewDto;
 import ca.dal.peerwork.admin.dto.AdminUserDto;
 import ca.dal.peerwork.posting.dto.PostingSummaryDto;
 import ca.dal.peerwork.service.AdminService;
@@ -47,5 +48,11 @@ public class AdminController {
     @GetMapping("/postings")
     public List<PostingSummaryDto> postings() {
         return adminService.listAllPostings();
+    }
+
+    /** US-28: live counts of users, posts and matches. */
+    @GetMapping("/overview")
+    public AdminOverviewDto overview() {
+        return adminService.overview();
     }
 }

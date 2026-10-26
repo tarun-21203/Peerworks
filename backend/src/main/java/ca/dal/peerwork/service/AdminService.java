@@ -1,7 +1,10 @@
 package ca.dal.peerwork.service;
 
 import ca.dal.peerwork.admin.dto.AdminAccessDto;
+import ca.dal.peerwork.admin.dto.AdminOverviewDto;
 import ca.dal.peerwork.admin.dto.AdminUserDto;
+import ca.dal.peerwork.application.ApplicationRepository;
+import ca.dal.peerwork.application.ApplicationStatus;
 import ca.dal.peerwork.exception.DomainExceptions.UserNotFoundException;
 import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingRepository;
@@ -29,14 +32,17 @@ public class AdminService {
     private final UserRepository userRepository;
     private final PostingRepository postingRepository;
     private final ProfileRepository profileRepository;
+    private final ApplicationRepository applicationRepository;
 
     public AdminService(
             UserRepository userRepository,
             PostingRepository postingRepository,
-            ProfileRepository profileRepository) {
+            ProfileRepository profileRepository,
+            ApplicationRepository applicationRepository) {
         this.userRepository = userRepository;
         this.postingRepository = postingRepository;
         this.profileRepository = profileRepository;
+        this.applicationRepository = applicationRepository;
     }
 
     /** US-25 AC1: identity of the signed-in administrator, for the access check. */
@@ -88,6 +94,14 @@ public class AdminService {
         return postings.stream()
                 .map(p -> mapToSummary(p, p.getPoster(), departments.getOrDefault(p.getPoster().getId(), "Student")))
                 .toList();
+    }
+
+    /** US-28: live counts of users, posts and matches (matches = ACCEPTED applications). */
+    public AdminOverviewDto overview() {
+        return new AdminOverviewDto(
+                userRepository.count(),
+                postingRepository.count(),
+                applicationRepository.countByStatus(ApplicationStatus.ACCEPTED));
     }
 
     private PostingSummaryDto mapToSummary(Posting p, User poster, String department) {
