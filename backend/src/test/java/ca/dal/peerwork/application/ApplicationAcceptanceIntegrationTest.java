@@ -8,6 +8,16 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.math.BigDecimal;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.servlet.MockMvc;
+
 import ca.dal.peerwork.notification.NotificationRepository;
 import ca.dal.peerwork.posting.CommitmentType;
 import ca.dal.peerwork.posting.Posting;
@@ -21,30 +31,33 @@ import ca.dal.peerwork.user.Role;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
 import ca.dal.peerwork.user.VerificationTokenRepository;
-import java.math.BigDecimal;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 class ApplicationAcceptanceIntegrationTest {
 
-    @Autowired MockMvc mockMvc;
-    @Autowired UserRepository userRepository;
-    @Autowired ProfileRepository profileRepository;
-    @Autowired InterestRepository interestRepository;
-    @Autowired UserInterestRepository userInterestRepository;
-    @Autowired PostingRepository postingRepository;
-    @Autowired ApplicationRepository applicationRepository;
-    @Autowired NotificationRepository notificationRepository;
-    @Autowired VerificationTokenRepository verificationTokenRepository;
-    @Autowired PasswordResetTokenRepository passwordResetTokenRepository;
-    @Autowired JwtService jwtService;
+    @Autowired
+    MockMvc mockMvc;
+    @Autowired
+    UserRepository userRepository;
+    @Autowired
+    ProfileRepository profileRepository;
+    @Autowired
+    InterestRepository interestRepository;
+    @Autowired
+    UserInterestRepository userInterestRepository;
+    @Autowired
+    PostingRepository postingRepository;
+    @Autowired
+    ApplicationRepository applicationRepository;
+    @Autowired
+    NotificationRepository notificationRepository;
+    @Autowired
+    VerificationTokenRepository verificationTokenRepository;
+    @Autowired
+    PasswordResetTokenRepository passwordResetTokenRepository;
+    @Autowired
+    JwtService jwtService;
 
     private User poster;
     private User applicantOne;
@@ -89,19 +102,19 @@ class ApplicationAcceptanceIntegrationTest {
     @Test
     void acceptApplication_ownerGetsUpdatedApplicationAndApplicantSeesAcceptedStatus() throws Exception {
         mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/accept")
-                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.data.id", is(applicationOne.getId().intValue())))
                 .andExpect(jsonPath("$.data.status", is("ACCEPTED")));
 
         mockMvc.perform(get("/api/v1/applications/my")
-                        .header("Authorization", "Bearer " + tokenFor(applicantOne)))
+                .header("Authorization", "Bearer " + tokenFor(applicantOne)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].status", is("ACCEPTED")));
 
         mockMvc.perform(get("/api/v1/postings/" + applicationOne.getPosting().getId())
-                        .header("Authorization", "Bearer " + tokenFor(applicantOne)))
+                .header("Authorization", "Bearer " + tokenFor(applicantOne)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.posterEmail", is("sarah@dal.ca")));
     }
@@ -109,7 +122,7 @@ class ApplicationAcceptanceIntegrationTest {
     @Test
     void declineApplication_ownerDeclinesAndApplicantSeesNotSelectedWithoutPosterContact() throws Exception {
         mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/decline")
-                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)))
                 .andExpect(jsonPath("$.data.id", is(applicationOne.getId().intValue())))
@@ -120,13 +133,13 @@ class ApplicationAcceptanceIntegrationTest {
                 applicationRepository.findById(applicationOne.getId()).orElseThrow().getStatus());
 
         mockMvc.perform(get("/api/v1/applications/my")
-                        .header("Authorization", "Bearer " + tokenFor(applicantOne)))
+                .header("Authorization", "Bearer " + tokenFor(applicantOne)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].status", is("DECLINED")))
                 .andExpect(jsonPath("$.data[0].posterEmail").doesNotExist());
 
         mockMvc.perform(get("/api/v1/postings/" + applicationOne.getPosting().getId())
-                        .header("Authorization", "Bearer " + tokenFor(applicantOne)))
+                .header("Authorization", "Bearer " + tokenFor(applicantOne)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.hasApplied", is(true)))
                 .andExpect(jsonPath("$.data.posterEmail", nullValue()));
@@ -135,7 +148,7 @@ class ApplicationAcceptanceIntegrationTest {
     @Test
     void declineApplication_nonOwnerIsForbidden() throws Exception {
         mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/decline")
-                        .header("Authorization", "Bearer " + tokenFor(applicantTwo)))
+                .header("Authorization", "Bearer " + tokenFor(applicantTwo)))
                 .andExpect(status().isForbidden());
 
         assertEquals(
@@ -152,18 +165,18 @@ class ApplicationAcceptanceIntegrationTest {
     @Test
     void declineApplication_notFound() throws Exception {
         mockMvc.perform(post("/api/v1/applications/999999/decline")
-                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void declineApplication_rejectsAnApplicationThatIsNoLongerPending() throws Exception {
         mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/accept")
-                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk());
 
         mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/decline")
-                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isConflict());
 
         assertEquals(
@@ -174,11 +187,11 @@ class ApplicationAcceptanceIntegrationTest {
     @Test
     void declineApplication_cannotBeDeclinedTwice() throws Exception {
         mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/decline")
-                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk());
 
         mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/decline")
-                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isConflict());
 
         assertEquals(
@@ -189,18 +202,18 @@ class ApplicationAcceptanceIntegrationTest {
     @Test
     void acceptApplication_nonOwnerIsForbidden() throws Exception {
         mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/accept")
-                        .header("Authorization", "Bearer " + tokenFor(applicantTwo)))
+                .header("Authorization", "Bearer " + tokenFor(applicantTwo)))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void acceptApplication_rejectsSecondAcceptedApplicant() throws Exception {
         mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/accept")
-                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk());
 
         mockMvc.perform(post("/api/v1/applications/" + applicationTwo.getId() + "/accept")
-                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isConflict());
 
         org.junit.jupiter.api.Assertions.assertEquals(
