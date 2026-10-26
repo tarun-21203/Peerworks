@@ -33,7 +33,7 @@ const STATUS_STYLES: Record<
     description: 'Your application was accepted.',
   },
   DECLINED: {
-    label: 'Declined',
+    label: 'Not selected',
     color: 'error',
     description: 'Your application was not selected.',
   },
@@ -171,8 +171,8 @@ function ApplicationCard({ application }: { application: Application }) {
             label={status.label}
             color={status.color}
             sx={
-              application.status === 'ACCEPTED'
-                ? { '& .MuiChip-label': { color: '#FFFFFF' } }
+              application.status === 'ACCEPTED' || application.status === 'DECLINED'
+                ? { '& .MuiChip-label': { color: '#FFFFFF !important' } }
                 : undefined
             }
           />

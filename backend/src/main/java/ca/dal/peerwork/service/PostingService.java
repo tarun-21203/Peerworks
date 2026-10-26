@@ -1,5 +1,6 @@
 package ca.dal.peerwork.service;
 
+import ca.dal.peerwork.application.Application;
 import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.application.ApplicationRepository.PostingApplicantCount;
 import ca.dal.peerwork.application.ApplicationStatus;
@@ -86,10 +87,15 @@ public class PostingService {
 
         boolean hasApplied = false;
         boolean isOwner = false;
+        boolean isDeclinedApplicant = false;
 
         if (currentUserId != null) {
-            hasApplied = applicationRepository.existsByPostingIdAndApplicantId(postingId, currentUserId);
             isOwner = posting.getPoster().getId().equals(currentUserId);
+            Application application = applicationRepository
+                    .findByPostingIdAndApplicantId(postingId, currentUserId)
+                    .orElse(null);
+            hasApplied = application != null;
+            isDeclinedApplicant = application != null && application.getStatus() == ApplicationStatus.DECLINED;
         }
 
         return new PostingDetailDto(
@@ -105,7 +111,7 @@ public class PostingService {
                 posting.getPoster().getId(),
                 posting.getPoster().getName(),
                 department,
-                posting.getPoster().getEmail(),
+                isDeclinedApplicant ? null : posting.getPoster().getEmail(),
                 posting.getCreatedAt(),
                 hasApplied,
                 isOwner);

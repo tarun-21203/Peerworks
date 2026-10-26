@@ -40,7 +40,7 @@ export interface MyPosting {
 }
 
 export interface PostingDetail extends PostingSummary {
-  posterEmail: string;
+  posterEmail: string | null;
   hasApplied: boolean;
   isOwner: boolean;
 }

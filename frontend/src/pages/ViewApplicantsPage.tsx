@@ -37,8 +37,11 @@ export default function ApplicantsPage() {
   const [result, setResult] = useState<ApplicantsResult | null>(null);
   const [selectedApplicant, setSelectedApplicant] = useState<Application | null>(null);
   const [acceptingId, setAcceptingId] = useState<number | null>(null);
+  const [decliningId, setDecliningId] = useState<number | null>(null);
   const [acceptError, setAcceptError] = useState('');
   const [acceptSuccess, setAcceptSuccess] = useState('');
+  const [declineError, setDeclineError] = useState('');
+  const [declineSuccess, setDeclineSuccess] = useState('');
 
   useEffect(() => {
     if (invalidPostingId || !id) return;
@@ -77,6 +80,8 @@ export default function ApplicantsPage() {
     setAcceptingId(applicationId);
     setAcceptError('');
     setAcceptSuccess('');
+    setDeclineError('');
+    setDeclineSuccess('');
 
     try {
       const acceptedApplication = await applicationService.acceptApplication(applicationId);
@@ -100,6 +105,38 @@ export default function ApplicantsPage() {
       );
     } finally {
       setAcceptingId(null);
+    }
+  };
+
+  const handleDecline = async (applicationId: number) => {
+    setDecliningId(applicationId);
+    setAcceptError('');
+    setAcceptSuccess('');
+    setDeclineError('');
+    setDeclineSuccess('');
+
+    try {
+      const declinedApplication = await applicationService.declineApplication(applicationId);
+      setResult((current) =>
+        !current || current.postingId !== id
+          ? current
+          : {
+              ...current,
+              applicants: current.applicants.map((applicant) =>
+                applicant.id === declinedApplication.id ? declinedApplication : applicant,
+              ),
+            },
+      );
+      setSelectedApplicant((current) =>
+        current?.id === declinedApplication.id ? declinedApplication : current,
+      );
+      setDeclineSuccess(`${declinedApplication.applicantName} was declined.`);
+    } catch (requestError: unknown) {
+      setDeclineError(
+        apiErrorMessage(requestError, 'Could not decline this applicant. Please try again.'),
+      );
+    } finally {
+      setDecliningId(null);
     }
   };
 
@@ -154,6 +191,16 @@ export default function ApplicantsPage() {
             {acceptSuccess}
           </Alert>
         )}
+        {!loading && declineError && (
+          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setDeclineError('')}>
+            {declineError}
+          </Alert>
+        )}
+        {!loading && declineSuccess && (
+          <Alert severity="success" sx={{ mb: 2 }} onClose={() => setDeclineSuccess('')}>
+            {declineSuccess}
+          </Alert>
+        )}
 
         {!invalidPostingId && !loading && !error && applicants.length === 0 && (
           <Card elevation={0} sx={cardSx}>
@@ -197,7 +244,7 @@ export default function ApplicantsPage() {
                       {applicant.status === 'PENDING' && !acceptedApplicantExists && (
                         <Button
                           variant="contained"
-                          disabled={acceptingId !== null}
+                          disabled={acceptingId !== null || decliningId !== null}
                           onClick={() => void handleAccept(applicant.id)}
                           sx={{ whiteSpace: 'nowrap' }}
                         >
@@ -205,6 +252,21 @@ export default function ApplicantsPage() {
                             <CircularProgress size={20} color="inherit" />
                           ) : (
                             'Accept'
+                          )}
+                        </Button>
+                      )}
+                      {applicant.status === 'PENDING' && (
+                        <Button
+                          variant="contained"
+                          color="error"
+                          disabled={acceptingId !== null || decliningId !== null}
+                          onClick={() => void handleDecline(applicant.id)}
+                          sx={{ color: '#FFFFFF', whiteSpace: 'nowrap' }}
+                        >
+                          {decliningId === applicant.id ? (
+                            <CircularProgress size={20} />
+                          ) : (
+                            'Decline'
                           )}
                         </Button>
                       )}

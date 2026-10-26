@@ -127,6 +127,26 @@ public class ApplicationService {
         return toDto(applicationRepository.save(application));
     }
 
+    public ApplicationDto declineApplication(Long applicationId, Long posterId) {
+        Long postingId = applicationRepository.findPostingIdById(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Posting posting = postingRepository.findByIdForUpdate(postingId)
+                .orElseThrow(() -> new PostingNotFoundException(postingId));
+
+        if (!posting.getPoster().getId().equals(posterId)) {
+            throw new UnauthorizedPostingAccessException();
+        }
+
+        Application application = applicationRepository.findByIdForUpdate(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        if (application.getStatus() != ApplicationStatus.PENDING) {
+            throw new ApplicationNotPendingException(applicationId);
+        }
+
+        application.setStatus(ApplicationStatus.DECLINED);
+        return toDto(applicationRepository.save(application));
+    }
+
     private ApplicationDto toDto(Application application) {
         User applicant = application.getApplicant();
         Profile profile = profileRepository.findByUserId(applicant.getId()).orElse(null);

@@ -21,4 +21,9 @@ export const applicationService = {
     const res = await api.post<ApiResponse<Application>>(`/applications/${applicationId}/accept`);
     return res.data.data;
   },
+
+  async declineApplication(applicationId: number | string): Promise<Application> {
+    const res = await api.post<ApiResponse<Application>>(`/applications/${applicationId}/decline`);
+    return res.data.data;
+  },
 };
