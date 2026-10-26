@@ -181,7 +181,7 @@ export default function LandingPage() {
       <Container maxWidth="lg" sx={{ py: { xs: 6, md: 9 } }}>
         <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', mb: 4, flexWrap: 'wrap', gap: 2 }}>
           <Typography variant="h3">Recent postings</Typography>
-          <Button component={RouterLink} to="/" variant="outlined" endIcon={<ArrowIcon />}>
+          <Button component={RouterLink} to="/login" variant="outlined" endIcon={<ArrowIcon />}>
             View all postings
           </Button>
         </Box>
