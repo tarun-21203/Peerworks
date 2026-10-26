@@ -11,6 +11,13 @@ export interface AdminUser {
   createdAt: string;
 }
 
+/** Overview counts (US-28). Mirrors the backend AdminOverviewDto. */
+export interface AdminOverview {
+  userCount: number;
+  postingCount: number;
+  matchCount: number;
+}
+
 export const adminService = {
   async getUsers(): Promise<AdminUser[]> {
     const res = await api.get<AdminUser[]>('/admin/users');
@@ -24,6 +31,11 @@ export const adminService = {
 
   async getAllPostings(): Promise<PostingSummary[]> {
     const res = await api.get<PostingSummary[]>('/admin/postings');
+    return res.data;
+  },
+
+  async getOverview(): Promise<AdminOverview> {
+    const res = await api.get<AdminOverview>('/admin/overview');
     return res.data;
   },
 };
