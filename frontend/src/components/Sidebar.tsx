@@ -28,7 +28,12 @@ interface NavItem {
   badge?: number;
 }
 
-export default function Sidebar() {
+/**
+ * The nav itself, shared by the desktop sidebar and the mobile drawer
+ * (Layout renders the drawer on small screens). onNavigate fires after
+ * any navigation so the drawer can close itself.
+ */
+export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
@@ -101,26 +106,24 @@ export default function Sidebar() {
       : []),
   ];
 
+  const go = (path: string) => {
+    navigate(path);
+    onNavigate?.();
+  };
+
   const handleLogout = async () => {
     await logout();
+    onNavigate?.();
     navigate('/login', { replace: true });
   };
 
   return (
     <Box
-      component="nav"
-      aria-label="Sidebar navigation"
       sx={{
-        width: 250,
-        flexShrink: 0,
-        backgroundColor: '#FFFFFF',
-        borderRight: '1px solid #E5E7EB',
-        height: '100vh',
-        position: 'sticky',
-        top: 0,
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
+        height: '100%',
         py: 3.5,
         px: 2,
         boxSizing: 'border-box',
@@ -141,7 +144,7 @@ export default function Sidebar() {
             return (
               <ListItemButton
                 key={item.label}
-                onClick={() => navigate(item.path)}
+                onClick={() => go(item.path)}
                 sx={{
                   py: 1.1,
                   px: 1.75,
@@ -231,6 +234,27 @@ export default function Sidebar() {
           />
         </ListItemButton>
       </Box>
+    </Box>
+  );
+}
+
+/** Desktop shell: fixed 250px sidebar. Mobile uses a drawer (see Layout). */
+export default function Sidebar() {
+  return (
+    <Box
+      component="nav"
+      aria-label="Sidebar navigation"
+      sx={{
+        width: 250,
+        flexShrink: 0,
+        backgroundColor: '#FFFFFF',
+        borderRight: '1px solid #E5E7EB',
+        height: '100vh',
+        position: 'sticky',
+        top: 0,
+      }}
+    >
+      <SidebarContent />
     </Box>
   );
 }
