@@ -68,6 +68,9 @@ export interface Application {
   applicantInterests: Array<{ id: number; name: string }>;
   shortNote: string;
   status: 'PENDING' | 'ACCEPTED' | 'DECLINED';
+  // US-15 AC3: only set on the applicant's own accepted applications.
+  posterName: string | null;
+  posterEmail: string | null;
   createdAt: string;
 }
 
