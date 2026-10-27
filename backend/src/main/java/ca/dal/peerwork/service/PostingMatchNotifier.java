@@ -12,8 +12,8 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
- * US-21: when a posting goes live, notifies every student whose interest tags
- * include the posting's domain (AC1), never the poster (AC3).
+ * US-21: when a posting goes live, notifies every student whose interest or
+ * skill tags match its domain or skill needed (AC1), never the poster (AC3).
  *
  * <p>Runs as soon as the posting is committed, before the poster's request
  * returns, so the notification is there straight away (AC2). It uses its own
@@ -51,9 +51,9 @@ public class PostingMatchNotifier {
 
     private void notifyMatchingStudents(Posting posting) {
         Long posterId = posting.getPoster().getId();
-        String message = "New " + posting.getDomain() + " posting matches your interests: \""
+        String message = "New " + posting.getDomain() + " posting matches your profile: \""
                 + posting.getTitle() + "\"";
-        tagService.usersInterestedIn(posting.getDomain()).stream()
+        tagService.usersTaggedWith(posting.getDomain(), posting.getSkillNeeded()).stream()
                 .filter(userId -> !userId.equals(posterId))
                 .forEach(userId -> notificationService.createNotification(
                         userRepository.getReferenceById(userId), POSTING_MATCH, message, posting.getId()));

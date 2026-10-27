@@ -95,15 +95,6 @@ public class TagService {
     }
 
     /**
-     * US-21: ids of the students whose interest tags include this name, e.g. a
-     * posting's domain. Matching ignores letter case and extra spaces, like tags do.
-     */
-    @Transactional(readOnly = true)
-    public List<Long> usersInterestedIn(String interestName) {
-        return userInterestRepository.findUserIdsByInterestName(normalize(interestName));
-    }
-
-    /**
      * US-21: ids of the students whose interest or skill tags include any of
      * these names, e.g. a posting's domain and skill needed. Letter case and
      * extra spaces are ignored; empty names match nobody.

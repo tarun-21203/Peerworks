@@ -14,8 +14,8 @@ import ca.dal.peerwork.user.Role;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
 import java.math.BigDecimal;
-import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,7 +28,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 class PostingMatchNotifierTest {
 
     private static final String MESSAGE =
-            "New Software posting matches your interests: \"Website Development Help\"";
+            "New Software posting matches your profile: \"Website Development Help\"";
 
     @Mock PostingRepository postingRepository;
     @Mock UserRepository userRepository;
@@ -53,13 +53,13 @@ class PostingMatchNotifierTest {
         ReflectionTestUtils.setField(posting, "id", 10L);
     }
 
-    // AC1: each student whose interests include the posting's domain is notified.
+    // AC1: each student whose interests or skills match the domain or skill needed is notified.
     @Test
-    void notifiesEveryStudentInterestedInThePostingDomain() {
+    void notifiesEveryStudentWhoseTagsMatchThePosting() {
         User priya = user(2L, "Priya Nair");
         User liam = user(3L, "Liam Fraser");
         when(postingRepository.findById(10L)).thenReturn(Optional.of(posting));
-        when(tagService.usersInterestedIn("Software")).thenReturn(List.of(2L, 3L));
+        when(tagService.usersTaggedWith("Software", "React")).thenReturn(Set.of(2L, 3L));
         when(userRepository.getReferenceById(2L)).thenReturn(priya);
         when(userRepository.getReferenceById(3L)).thenReturn(liam);
 
@@ -74,7 +74,7 @@ class PostingMatchNotifierTest {
     void neverNotifiesThePoster() {
         User priya = user(2L, "Priya Nair");
         when(postingRepository.findById(10L)).thenReturn(Optional.of(posting));
-        when(tagService.usersInterestedIn("Software")).thenReturn(List.of(1L, 2L));
+        when(tagService.usersTaggedWith("Software", "React")).thenReturn(Set.of(1L, 2L));
         when(userRepository.getReferenceById(2L)).thenReturn(priya);
 
         notifier.onPostingPublished(new PostingPublishedEvent(10L));
@@ -87,7 +87,7 @@ class PostingMatchNotifierTest {
     @Test
     void notifiesNobodyWhenNoInterestMatches() {
         when(postingRepository.findById(10L)).thenReturn(Optional.of(posting));
-        when(tagService.usersInterestedIn("Software")).thenReturn(List.of());
+        when(tagService.usersTaggedWith("Software", "React")).thenReturn(Set.of());
 
         notifier.onPostingPublished(new PostingPublishedEvent(10L));
 

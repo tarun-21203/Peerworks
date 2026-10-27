@@ -13,10 +13,6 @@ public interface UserInterestRepository extends JpaRepository<UserInterest, Long
 
     boolean existsByUserId(Long userId);
 
-    /** Users who picked the interest with this name, in any letter case (US-21 matching). */
-    @Query("SELECT DISTINCT u.userId FROM UserInterest u WHERE LOWER(u.interest.name) = LOWER(:name)")
-    List<Long> findUserIdsByInterestName(@Param("name") String name);
-
     /** Users with an interest named any of these lower-case names (US-21 matching). */
     @Query("SELECT DISTINCT u.userId FROM UserInterest u WHERE LOWER(u.interest.name) IN :names")
     List<Long> findUserIdsByInterestNames(@Param("names") Collection<String> names);
