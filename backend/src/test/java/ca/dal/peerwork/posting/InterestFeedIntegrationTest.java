@@ -158,6 +158,12 @@ class InterestFeedIntegrationTest {
                 .andExpect(jsonPath("$.data[0].title", is("Logo refresh")));
     }
 
+    @Test
+    void invalidMatchInterestsValue_isBadRequest() throws Exception {
+        mockMvc.perform(get("/api/v1/postings").param("matchInterests", "maybe"))
+                .andExpect(status().isBadRequest());
+    }
+
     private User saveStudent(String name, String email) {
         User user = new User(name, email, "hash", Role.STUDENT);
         user.setEmailVerified(true);
