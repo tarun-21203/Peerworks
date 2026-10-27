@@ -39,8 +39,11 @@ public class PostingController {
     public ResponseEntity<ApiResponse<List<PostingSummaryDto>>> getOpenPostings(
             @RequestParam(required = false) String domain,
             @RequestParam(required = false) String commitmentType,
-            @RequestParam(required = false, name = "q") String query) {
-        List<PostingSummaryDto> postings = postingService.getOpenPostings(domain, commitmentType, query);
+            @RequestParam(required = false, name = "q") String query,
+            @RequestParam(defaultValue = "false") boolean matchInterests,
+            @AuthenticationPrincipal Long currentUserId) {
+        List<PostingSummaryDto> postings =
+                postingService.getOpenPostings(domain, commitmentType, query, matchInterests, currentUserId);
         return ResponseEntity.ok(ApiResponse.success(postings));
     }
 

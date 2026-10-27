@@ -57,11 +57,6 @@ public class PostingService {
         this.eventPublisher = eventPublisher;
     }
 
-    @Transactional(readOnly = true)
-    public List<PostingSummaryDto> getOpenPostings(String domain, String commitmentType, String query) {
-        return getOpenPostings(domain, commitmentType, query, false, null);
-    }
-
     /**
      * US-13: with {@code matchInterests}, the feed is limited to the domains named by the user's
      * profile interests. A chosen domain wins over the interests, and a user with no interests
