@@ -132,8 +132,8 @@ class ApplicationUpdateNotificationIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(1)))
                 .andExpect(jsonPath("$.data[0].type", is("APPLICATION_NOT_SELECTED")));
-        assertEquals(1, notificationRepository.findByUserIdOrderByCreatedAtDesc(john.getId()).size());
-        assertEquals(0, notificationRepository.findByUserIdOrderByCreatedAtDesc(poster.getId()).size());
+        assertEquals(1, notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(john.getId()).size());
+        assertEquals(0, notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(poster.getId()).size());
     }
 
     // A student who was already declined is not told a second time when someone else is accepted.
@@ -142,7 +142,7 @@ class ApplicationUpdateNotificationIntegrationTest {
         decide(priyasApplication, "decline");
         decide(johnsApplication, "accept");
 
-        assertEquals(1, notificationRepository.findByUserIdOrderByCreatedAtDesc(priya.getId()).size());
+        assertEquals(1, notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(priya.getId()).size());
     }
 
     // No status change, no notification: only the posting owner can accept.

@@ -142,7 +142,7 @@ class MatchingPostingNotificationIntegrationTest {
 
         long postingId = publish("Research", "dbms");
 
-        List<Notification> received = notificationRepository.findByUserIdOrderByCreatedAtDesc(dbmsStudent.getId());
+        List<Notification> received = notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(dbmsStudent.getId());
         assertEquals(1, received.size());
         assertEquals(postingId, received.get(0).getRelatedId());
     }
@@ -155,7 +155,7 @@ class MatchingPostingNotificationIntegrationTest {
 
         publish("Software", "React");
 
-        assertEquals(1, notificationRepository.findByUserIdOrderByCreatedAtDesc(reactStudent.getId()).size());
+        assertEquals(1, notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(reactStudent.getId()).size());
     }
 
     // AC2: the notification already exists when the publish request returns, inside the window.
@@ -165,7 +165,7 @@ class MatchingPostingNotificationIntegrationTest {
 
         Posting posting = postingRepository.findById(postingId).orElseThrow();
         List<Notification> received =
-                notificationRepository.findByUserIdOrderByCreatedAtDesc(softwareStudent.getId());
+                notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(softwareStudent.getId());
         assertEquals(1, received.size());
         Duration delay = Duration.between(posting.getCreatedAt(), received.get(0).getCreatedAt()).abs();
         assertTrue(delay.compareTo(DELIVERY_WINDOW) <= 0, "notified " + delay + " after going live");
@@ -197,7 +197,7 @@ class MatchingPostingNotificationIntegrationTest {
     void interestMatch_ignoresLetterCase() throws Exception {
         publish("software");
 
-        assertEquals(1, notificationRepository.findByUserIdOrderByCreatedAtDesc(softwareStudent.getId()).size());
+        assertEquals(1, notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(softwareStudent.getId()).size());
     }
 
     // Notifying runs on its own: when it fails, the posting is still published.

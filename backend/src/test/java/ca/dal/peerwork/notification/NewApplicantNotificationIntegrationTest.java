@@ -110,7 +110,7 @@ class NewApplicantNotificationIntegrationTest {
     void applying_doesNotNotifyTheApplicant() throws Exception {
         apply(john).andExpect(status().isCreated());
 
-        assertEquals(0, notificationRepository.findByUserIdOrderByCreatedAtDesc(john.getId()).size());
+        assertEquals(0, notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(john.getId()).size());
     }
 
     // A closed posting takes no applications, so there is nothing to notify.
@@ -130,7 +130,7 @@ class NewApplicantNotificationIntegrationTest {
         apply(john).andExpect(status().isCreated());
         apply(john).andExpect(status().isConflict());
 
-        assertEquals(1, notificationRepository.findByUserIdOrderByCreatedAtDesc(poster.getId()).size());
+        assertEquals(1, notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(poster.getId()).size());
     }
 
     private ResultActions apply(User applicant) throws Exception {
