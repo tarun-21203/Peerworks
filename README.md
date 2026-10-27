@@ -171,6 +171,20 @@ first, then the implementation commit, then this record.
   implementation). Implementation commits `9b7279b` (backend:
   `GET /admin/overview`) and `52725e9` (frontend: overview cards on the
   admin home page).
+- US-29 (Message about an application): test-first commit `8b49eae`
+  (`ApplicationMessagingIntegrationTest`, 10 tests: the first message on a
+  pending application starts the conversation and the poster can read it,
+  both reply on an accepted one oldest first, another student or applicant
+  gets 403, anonymous 401, unknown application 404, read-only after a decline
+  and after someone else is accepted, empty and over-2000-character messages
+  rejected; its branch pipeline #462275 failed on backend-test as expected
+  before implementation). Further test-first commits `9612810` (posting
+  details carry the applicant's application), `d367dfc` (conversation screen)
+  and `0dffde1` (Message button in Applicant Review). Implementation commits
+  `fa2ac32` (V8 conversations and messages tables), `4aaf425` (messages API),
+  `64d1330` (`myApplicationId` on posting details), `0156fad` (conversation
+  screen) and `90c6fbc` (Message buttons on the posting and in Applicant
+  Review).
 
 ## Project layout
 
