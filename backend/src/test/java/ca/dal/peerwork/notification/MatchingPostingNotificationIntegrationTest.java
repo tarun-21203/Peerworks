@@ -27,8 +27,12 @@ import ca.dal.peerwork.service.NotificationService;
 import ca.dal.peerwork.service.PostingMatchNotifier;
 import ca.dal.peerwork.tag.Interest;
 import ca.dal.peerwork.tag.InterestRepository;
+import ca.dal.peerwork.tag.Skill;
+import ca.dal.peerwork.tag.SkillRepository;
 import ca.dal.peerwork.tag.UserInterest;
 import ca.dal.peerwork.tag.UserInterestRepository;
+import ca.dal.peerwork.tag.UserSkill;
+import ca.dal.peerwork.tag.UserSkillRepository;
 import ca.dal.peerwork.user.PasswordResetTokenRepository;
 import ca.dal.peerwork.user.Role;
 import ca.dal.peerwork.user.User;
@@ -66,6 +70,8 @@ class MatchingPostingNotificationIntegrationTest {
     @Autowired ProfileRepository profileRepository;
     @Autowired InterestRepository interestRepository;
     @Autowired UserInterestRepository userInterestRepository;
+    @Autowired SkillRepository skillRepository;
+    @Autowired UserSkillRepository userSkillRepository;
     @Autowired PostingRepository postingRepository;
     @Autowired ApplicationRepository applicationRepository;
     @Autowired NotificationRepository notificationRepository;
@@ -79,12 +85,14 @@ class MatchingPostingNotificationIntegrationTest {
     private User poster;
     private User softwareStudent;
     private User designStudent;
+    private Interest tutoring;
 
     @BeforeEach
     void setup() {
         clean();
         Interest software = interestRepository.save(new Interest("Software"));
         Interest design = interestRepository.save(new Interest("Design"));
+        tutoring = interestRepository.save(new Interest("Tutoring"));
 
         // The poster likes Software too, so AC3 shows they are skipped for their own posting.
         poster = student("Sarah Chen", "sarah@dal.ca", software);
@@ -100,6 +108,8 @@ class MatchingPostingNotificationIntegrationTest {
         postingRepository.deleteAll();
         userInterestRepository.deleteAll();
         interestRepository.deleteAll();
+        userSkillRepository.deleteAll();
+        skillRepository.deleteAll();
         profileRepository.deleteAll();
         verificationTokenRepository.deleteAll();
         passwordResetTokenRepository.deleteAll();
@@ -116,13 +126,36 @@ class MatchingPostingNotificationIntegrationTest {
                 .andExpect(jsonPath("$.data", hasSize(1)))
                 .andExpect(jsonPath("$.data[0].type", is("POSTING_MATCH")))
                 .andExpect(jsonPath("$.data[0].message",
-                        is("New Software posting matches your interests: \"" + TITLE + "\"")))
+                        is("New Software posting matches your profile: \"" + TITLE + "\"")))
                 .andExpect(jsonPath("$.data[0].relatedId").value(postingId))
                 .andExpect(jsonPath("$.data[0].isRead", is(false)));
 
         mockMvc.perform(get("/api/v1/notifications/unread-count").header("Authorization", bearer(softwareStudent)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.unreadCount", is(1)));
+    }
+
+    // AC1: the skill needed is one of my interests (e.g. a custom tag like DBMS) -> I am notified.
+    @Test
+    void newPostingWhoseSkillIsOneOfMyInterests_notifiesMe() throws Exception {
+        User dbmsStudent = student("Meera Joshi", "meera@dal.ca", interestRepository.save(new Interest("DBMS")));
+
+        long postingId = publish("Research", "dbms");
+
+        List<Notification> received = notificationRepository.findByUserIdOrderByCreatedAtDesc(dbmsStudent.getId());
+        assertEquals(1, received.size());
+        assertEquals(postingId, received.get(0).getRelatedId());
+    }
+
+    // AC1: the posting matches one of my skills -> I am notified.
+    @Test
+    void newPostingMatchingMySkills_notifiesMe() throws Exception {
+        User reactStudent = student("Liam Fraser", "liam@dal.ca", tutoring);
+        userSkillRepository.save(new UserSkill(reactStudent.getId(), skillRepository.save(new Skill("React"))));
+
+        publish("Software", "React");
+
+        assertEquals(1, notificationRepository.findByUserIdOrderByCreatedAtDesc(reactStudent.getId()).size());
     }
 
     // AC2: the notification already exists when the publish request returns, inside the window.
@@ -138,7 +171,7 @@ class MatchingPostingNotificationIntegrationTest {
         assertTrue(delay.compareTo(DELIVERY_WINDOW) <= 0, "notified " + delay + " after going live");
     }
 
-    // AC3: a posting outside my interests does not notify me.
+    // AC3: a posting matching neither my interests nor my skills does not notify me.
     @Test
     void newPostingOutsideMyInterests_doesNotNotifyMe() throws Exception {
         publish("Software");
@@ -188,18 +221,22 @@ class MatchingPostingNotificationIntegrationTest {
         mockMvc.perform(put("/api/v1/postings/" + postingId)
                         .header("Authorization", bearer(poster))
                         .contentType(APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request("Software", TITLE + " (2 spots)"))))
+                        .content(objectMapper.writeValueAsString(request("Software", "React", TITLE + " (2 spots)"))))
                 .andExpect(status().isOk());
 
         assertEquals(1, notificationRepository.count());
     }
 
-    /** The poster publishes a posting in this domain; returns the new posting's id. */
+    /** The poster publishes a React posting in this domain; returns the new posting's id. */
     private long publish(String domain) throws Exception {
+        return publish(domain, "React");
+    }
+
+    private long publish(String domain, String skillNeeded) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/postings")
                         .header("Authorization", bearer(poster))
                         .contentType(APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(request(domain, TITLE))))
+                        .content(objectMapper.writeValueAsString(request(domain, skillNeeded, TITLE))))
                 .andExpect(status().isCreated())
                 .andReturn();
         return objectMapper.readTree(result.getResponse().getContentAsString()).at("/data/id").asLong();
@@ -219,11 +256,11 @@ class MatchingPostingNotificationIntegrationTest {
         return "Bearer " + jwtService.generateToken(user).token();
     }
 
-    private CreatePostingRequest request(String domain, String title) {
+    private CreatePostingRequest request(String domain, String skillNeeded, String title) {
         return new CreatePostingRequest(
                 title,
                 "Turn the club's Figma designs into React components.",
-                "React",
+                skillNeeded,
                 domain,
                 "10 hrs/week",
                 "PART_TIME",
