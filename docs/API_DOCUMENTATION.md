@@ -384,6 +384,10 @@ postingId   = URL parameter
 status      = PENDING
 ```
 
+Applying notifies the poster with a `NEW_APPLICATION` notification whose `relatedId` is
+the posting, so it opens that posting's applicants. A refused application (closed
+posting, own posting, or applying twice) notifies nobody.
+
 ### Get Current User's Applications
 
 ```http
@@ -451,7 +455,7 @@ Each notification has a `type`, and `relatedId` points to the item it is about:
 
 | `type` | Sent when | `relatedId` |
 |---|---|---|
-| `NEW_APPLICATION` | A student applies to the recipient's posting | Posting id |
+| `NEW_APPLICATION` | A student applies to the recipient's posting (US-23) | Posting id |
 | `POSTING_MATCH` | A new posting matches the recipient's interests or skills (US-21) | Posting id |
 | `APPLICATION_ACCEPTED` | The poster accepts the recipient's application (US-22) | Posting id |
 | `APPLICATION_NOT_SELECTED` | The poster declines the recipient's application, or accepts another applicant while it is still pending (US-22) | Posting id |
