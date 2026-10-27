@@ -217,11 +217,12 @@ function ApplicationCard({ application }: { application: Application }) {
           <Typography
             aria-live="polite"
             sx={{
+              // Visually hidden. In sx a bare 1 means 100%, so the sizes must be strings.
               position: 'absolute',
-              width: 1,
-              height: 1,
+              width: '1px',
+              height: '1px',
               p: 0,
-              m: -1,
+              m: '-1px',
               overflow: 'hidden',
               clip: 'rect(0, 0, 0, 0)',
               whiteSpace: 'nowrap',
