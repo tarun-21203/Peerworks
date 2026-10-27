@@ -13,6 +13,7 @@ import AdminPostingDetailsPage from './pages/admin/AdminPostingDetailsPage';
 import AdminUserPostingsPage from './pages/admin/AdminUserPostingsPage';
 import AdminUsersPage from './pages/admin/AdminUsersPage';
 import BrowsePostingsPage from './pages/BrowsePostingsPage';
+import ConversationPage from './pages/ConversationPage';
 import CreatePostingPage from './pages/CreatePostingPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import LandingPage from './pages/LandingPage';
@@ -144,6 +145,15 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <NotificationsPage />
+              </ProtectedRoute>
+            }
+          />
+          {/* US-29: the poster and the applicant message each other about one application */}
+          <Route
+            path="/applications/:applicationId/messages"
+            element={
+              <ProtectedRoute>
+                <ConversationPage />
               </ProtectedRoute>
             }
           />
