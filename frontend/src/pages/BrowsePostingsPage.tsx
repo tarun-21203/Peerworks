@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import {
   Alert,
   Box,
+  Button,
   CircularProgress,
   InputAdornment,
   MenuItem,
@@ -14,6 +15,7 @@ import SearchIcon from '@mui/icons-material/SearchRounded';
 import Layout from '../components/Layout';
 import PostingCard from '../components/PostingCard';
 import { apiErrorMessage } from '../lib/api';
+import { fetchMyProfile } from '../lib/profileApi';
 import { postingService } from '../services/postingService';
 import type { PostingSummary } from '../types';
 
@@ -33,8 +35,47 @@ export default function BrowsePostingsPage() {
   const [selectedDomain, setSelectedDomain] = useState<string>('All');
   const [selectedCommitment, setSelectedCommitment] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  // US-13: the feed starts filtered by the student's profile interests (null while loading).
+  const [interestNames, setInterestNames] = useState<string[] | null>(null);
+  const [matchInterests, setMatchInterests] = useState<boolean>(true);
 
   useEffect(() => {
+    let active = true;
+    fetchMyProfile()
+      .then((profile) => {
+        if (active) setInterestNames(profile ? profile.interests.map((tag) => tag.name) : []);
+      })
+      .catch(() => {
+        // Without the profile the feed simply shows everything.
+        if (active) setInterestNames([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const hasInterests = interestNames !== null && interestNames.length > 0;
+  const interestFilterOn = matchInterests && hasInterests;
+
+  const showAllPostings = () => {
+    setMatchInterests(false);
+    setSelectedDomain('All');
+  };
+
+  const selectDomain = (domain: string) => {
+    setMatchInterests(false);
+    setSelectedDomain(domain);
+  };
+
+  const selectMyInterests = () => {
+    setMatchInterests(true);
+    setSelectedDomain('All');
+  };
+
+  useEffect(() => {
+    // Wait for the profile so the first request already uses the interests.
+    if (interestNames === null) return;
+
     let active = true;
     setLoading(true);
     setError(null);
@@ -45,6 +86,7 @@ export default function BrowsePostingsPage() {
           domain: selectedDomain,
           commitmentType: selectedCommitment,
           search: searchQuery,
+          matchInterests: interestFilterOn,
         })
         .then((data) => {
           if (active) {
@@ -65,7 +107,7 @@ export default function BrowsePostingsPage() {
       active = false;
       clearTimeout(timer);
     };
-  }, [selectedDomain, selectedCommitment, searchQuery]);
+  }, [selectedDomain, selectedCommitment, searchQuery, interestNames, interestFilterOn]);
 
   return (
     <Layout>
@@ -198,37 +240,60 @@ export default function BrowsePostingsPage() {
           mb: 3.5,
         }}
       >
+        {hasInterests && (
+          <Box
+            component="button"
+            type="button"
+            aria-pressed={interestFilterOn}
+            onClick={selectMyInterests}
+            sx={pillSx(interestFilterOn)}
+          >
+            My interests
+          </Box>
+        )}
         {DOMAIN_OPTIONS.map((domain) => {
-          const isSelected = selectedDomain === domain;
+          const isSelected = !interestFilterOn && selectedDomain === domain;
           return (
             <Box
               key={domain}
               component="button"
               type="button"
-              onClick={() => setSelectedDomain(domain)}
-              sx={{
-                px: 2.25,
-                py: 0.85,
-                borderRadius: '9999px',
-                border: isSelected ? '1px solid #1B4D3E' : '1px solid #E5E7EB',
-                backgroundColor: isSelected ? '#1B4D3E' : '#FFFFFF',
-                color: isSelected ? '#FFFFFF' : '#374151',
-                fontSize: '0.875rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                transition: 'all 0.15s ease',
-                outline: 'none',
-                '&:hover': {
-                  backgroundColor: isSelected ? '#13382D' : '#F9FAFB',
-                  borderColor: isSelected ? '#13382D' : '#D1D5DB',
-                },
-              }}
+              aria-pressed={isSelected}
+              onClick={() => selectDomain(domain)}
+              sx={pillSx(isSelected)}
             >
               {domain}
             </Box>
           );
         })}
       </Box>
+
+      {/* US-13: say what the feed is filtered by, and how to widen it */}
+      {interestFilterOn ? (
+        <Alert
+          severity="info"
+          sx={{ mb: 2.5, borderRadius: '12px', alignItems: 'center' }}
+          action={
+            <Button color="inherit" size="small" onClick={showAllPostings}>
+              Show all postings
+            </Button>
+          }
+        >
+          Showing postings for your interests: {interestNames?.join(', ')}
+        </Alert>
+      ) : interestNames !== null && !hasInterests ? (
+        <Alert
+          severity="info"
+          sx={{ mb: 2.5, borderRadius: '12px', alignItems: 'center' }}
+          action={
+            <Button color="inherit" size="small" onClick={() => navigate('/profile/edit')}>
+              Add interests
+            </Button>
+          }
+        >
+          Add interests to your profile to see the most relevant postings first.
+        </Alert>
+      ) : null}
 
       {/* Postings List */}
       {loading ? (
@@ -248,8 +313,19 @@ export default function BrowsePostingsPage() {
           }}
         >
           <Typography sx={{ color: '#6B7280', fontSize: '1rem' }}>
-            No postings found matching your filters.
+            {interestFilterOn
+              ? 'No open postings match your interests right now.'
+              : 'No postings found matching your filters.'}
           </Typography>
+          {interestFilterOn && (
+            <Button
+              variant="outlined"
+              onClick={showAllPostings}
+              sx={{ mt: 2, borderRadius: '9999px', color: '#1B4D3E', borderColor: '#1B4D3E' }}
+            >
+              See all postings
+            </Button>
+          )}
         </Box>
       ) : (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -264,4 +340,24 @@ export default function BrowsePostingsPage() {
       )}
     </Layout>
   );
+}
+
+function pillSx(isSelected: boolean) {
+  return {
+    px: 2.25,
+    py: 0.85,
+    borderRadius: '9999px',
+    border: isSelected ? '1px solid #1B4D3E' : '1px solid #E5E7EB',
+    backgroundColor: isSelected ? '#1B4D3E' : '#FFFFFF',
+    color: isSelected ? '#FFFFFF' : '#374151',
+    fontSize: '0.875rem',
+    fontWeight: 600,
+    cursor: 'pointer',
+    transition: 'all 0.15s ease',
+    outline: 'none',
+    '&:hover': {
+      backgroundColor: isSelected ? '#13382D' : '#F9FAFB',
+      borderColor: isSelected ? '#13382D' : '#D1D5DB',
+    },
+  };
 }
