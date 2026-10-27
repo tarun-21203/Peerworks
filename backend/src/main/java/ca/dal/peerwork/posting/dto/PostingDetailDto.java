@@ -19,4 +19,6 @@ public record PostingDetailDto(
         String posterEmail,
         Instant createdAt,
         boolean hasApplied,
-        boolean isOwner) {}
+        boolean isOwner,
+        // US-29: the viewer's own application, so an applicant can open its conversation; null otherwise.
+        Long myApplicationId) {}

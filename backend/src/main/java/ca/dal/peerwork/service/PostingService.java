@@ -93,6 +93,7 @@ public class PostingService {
         boolean hasApplied = false;
         boolean isOwner = false;
         boolean isDeclinedApplicant = false;
+        Long myApplicationId = null;
 
         if (currentUserId != null) {
             isOwner = posting.getPoster().getId().equals(currentUserId);
@@ -101,6 +102,7 @@ public class PostingService {
                     .orElse(null);
             hasApplied = application != null;
             isDeclinedApplicant = application != null && application.getStatus() == ApplicationStatus.DECLINED;
+            myApplicationId = application != null ? application.getId() : null;
         }
 
         return new PostingDetailDto(
@@ -119,7 +121,8 @@ public class PostingService {
                 isDeclinedApplicant ? null : posting.getPoster().getEmail(),
                 posting.getCreatedAt(),
                 hasApplied,
-                isOwner);
+                isOwner,
+                myApplicationId);
     }
 
     public PostingDetailDto createPosting(CreatePostingRequest request, Long posterId) {
