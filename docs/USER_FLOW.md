@@ -171,10 +171,15 @@ The Notifications page retrieves notifications for the authenticated user.
 
 Users can:
 
-- View all notifications.
-- Filter unread/read notifications.
-- Mark an individual notification as read.
+- View all notifications, newest first.
+- Tell unread notifications apart: they are tinted, bold and carry a dot.
+- Select a notification to open what it is about and mark it as read: a matching
+  posting opens that posting, a new applicant opens Applicant Review for the
+  posting, and an accepted or not-selected result opens My Applications.
 - Mark all notifications as read.
+
+The sidebar badge shows the unread count. It re-checks every 30 seconds, when the
+tab becomes visible again, and as soon as notifications are read.
 
 ## 10. Navigation Structure
 

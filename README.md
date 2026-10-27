@@ -126,10 +126,11 @@ npm install
 npm run dev            # http://localhost:5173
 ```
 
-Typecheck and production build:
+Typecheck, component tests (Vitest + Testing Library) and production build:
 
 ```bash
 npx tsc --noEmit
+npm test
 npm run build
 ```
 
