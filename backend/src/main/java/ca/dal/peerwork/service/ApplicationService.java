@@ -191,6 +191,8 @@ public class ApplicationService {
                 interests,
                 application.getMessage(),
                 application.getStatus().name(),
+                null,
+                null,
                 application.getCreatedAt());
     }
 }

@@ -16,4 +16,7 @@ public record ApplicationDto(
         List<TagDto> applicantInterests,
         String shortNote,
         String status,
+        // US-15 AC3: the poster's contact, shown to the applicant only once accepted; null otherwise.
+        String posterName,
+        String posterEmail,
         Instant createdAt) {}
