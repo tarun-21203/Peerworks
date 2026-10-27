@@ -18,7 +18,7 @@ import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettingsRounde
 import LogoutIcon from '@mui/icons-material/LogoutRounded';
 import Logo from './Logo';
 import { useAuth } from '../auth/AuthContext';
-import { notificationService } from '../services/notificationService';
+import { NOTIFICATIONS_READ_EVENT, notificationService } from '../services/notificationService';
 
 /** US-21 AC2: new notifications (e.g. a matching posting) show up within 30 seconds. */
 const UNREAD_REFRESH_MS = 30_000;
@@ -60,11 +60,13 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     refresh();
     const timer = window.setInterval(refresh, UNREAD_REFRESH_MS);
     document.addEventListener('visibilitychange', refresh);
+    window.addEventListener(NOTIFICATIONS_READ_EVENT, refresh);
 
     return () => {
       mounted = false;
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener(NOTIFICATIONS_READ_EVENT, refresh);
     };
   }, []);
 
