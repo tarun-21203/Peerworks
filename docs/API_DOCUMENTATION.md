@@ -442,6 +442,59 @@ Accepting notifies the applicant that they were accepted, and every other applic
 pending on that posting that they were not selected. Declining notifies the applicant that
 they were not selected (see Notification APIs).
 
+### Messages About an Application (US-29)
+
+```http
+GET  /api/v1/applications/{applicationId}/messages
+POST /api/v1/applications/{applicationId}/messages
+```
+
+The poster and the applicant can message each other about one application. The conversation
+is created by the first message; before that, `GET` returns it with no messages. Anyone else
+gets `403 Forbidden`, and an unknown application gets `404 Not Found`.
+
+Request body for `POST` (`201 Created` returns the new message):
+
+```json
+{
+  "body": "Hi Sarah, are evenings okay for you?"
+}
+```
+
+`body` is required and at most 2000 characters (`fieldErrors.body`).
+
+Response data for `GET`, messages oldest first; `mine` is true for the reader's own messages:
+
+```json
+{
+  "applicationId": 7,
+  "postingId": 3,
+  "postingTitle": "Tutor for CSCI 2110",
+  "otherPersonName": "Sarah Chen",
+  "canSend": true,
+  "readOnlyReason": null,
+  "messages": [
+    {
+      "id": 1,
+      "senderId": 2,
+      "senderName": "Priya Nair",
+      "body": "Hi Sarah, are evenings okay for you?",
+      "mine": true,
+      "sentAt": "2026-10-27T18:02:11Z"
+    }
+  ]
+}
+```
+
+Once the application is declined, or another applicant is accepted (or the posting is filled),
+the conversation becomes read-only: `canSend` is false, `readOnlyReason` says why, earlier
+messages are still returned, and `POST` gets `400` with "This conversation is read-only."
+The accepted applicant and the poster can keep messaging.
+
+Posting details (`GET /api/v1/postings/{id}`) include `myApplicationId`, the viewer's own
+application on that posting (null if they have not applied), so the applicant can open the
+conversation.
+
 ## 10. Notification APIs
 
 | Method | Endpoint | Purpose |
@@ -546,7 +599,10 @@ Example dashboard response data:
 ├── applications
 │   ├── GET /my
 │   ├── POST /{id}/accept
-│   └── POST /{id}/decline
+│   ├── POST /{id}/decline
+│   └── /{id}/messages
+│       ├── GET /
+│       └── POST /
 │
 ├── notifications
 │   ├── GET /

@@ -150,6 +150,21 @@ Poster reviews profile + short note
 
 Only the posting owner is authorized to accept or decline applications for that posting.
 
+### Messaging About an Application
+
+The poster and the applicant can message each other about an application before
+sharing contact details:
+
+- The applicant selects **Message <poster>** on the posting after applying.
+- The poster selects **Message** next to the applicant in Applicant Review.
+- Both open the same conversation: messages oldest first, with a box to send a new one.
+  The first message starts the conversation.
+- Only the poster and that applicant can open it; anyone else is refused.
+- Once the application is declined, or another applicant is accepted, the conversation
+  becomes read-only: earlier messages stay readable, the send box is replaced by the
+  reason, and no new messages can be sent. The accepted applicant and the poster can
+  keep messaging.
+
 ## 8. Profile
 
 The Profile page opens from **Profile** in the sidebar and allows a student to:
