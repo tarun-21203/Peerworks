@@ -434,6 +434,10 @@ PUT /api/v1/applications/{applicationId}/decline
 
 The backend must verify that the authenticated user owns the posting associated with the application.
 
+Accepting notifies the applicant that they were accepted, and every other applicant still
+pending on that posting that they were not selected. Declining notifies the applicant that
+they were not selected (see Notification APIs).
+
 ## 10. Notification APIs
 
 | Method | Endpoint | Purpose |
@@ -448,7 +452,9 @@ Each notification has a `type`, and `relatedId` points to the item it is about:
 | `type` | Sent when | `relatedId` |
 |---|---|---|
 | `NEW_APPLICATION` | A student applies to the recipient's posting | Posting id |
-| `POSTING_MATCH` | A new posting matches the recipient's interests (US-21) | Posting id |
+| `POSTING_MATCH` | A new posting matches the recipient's interests or skills (US-21) | Posting id |
+| `APPLICATION_ACCEPTED` | The poster accepts the recipient's application (US-22) | Posting id |
+| `APPLICATION_NOT_SELECTED` | The poster declines the recipient's application, or accepts another applicant while it is still pending (US-22) | Posting id |
 
 ### Matching-Posting Notifications
 
