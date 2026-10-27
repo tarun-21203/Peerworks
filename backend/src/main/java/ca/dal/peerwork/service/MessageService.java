@@ -1,0 +1,129 @@
+package ca.dal.peerwork.service;
+
+import ca.dal.peerwork.application.Application;
+import ca.dal.peerwork.application.ApplicationRepository;
+import ca.dal.peerwork.application.ApplicationStatus;
+import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.ConversationAccessDeniedException;
+import ca.dal.peerwork.exception.DomainExceptions.ConversationReadOnlyException;
+import ca.dal.peerwork.exception.DomainExceptions.UserNotFoundException;
+import ca.dal.peerwork.message.Conversation;
+import ca.dal.peerwork.message.ConversationRepository;
+import ca.dal.peerwork.message.Message;
+import ca.dal.peerwork.message.MessageRepository;
+import ca.dal.peerwork.message.dto.ConversationDto;
+import ca.dal.peerwork.message.dto.MessageDto;
+import ca.dal.peerwork.message.dto.SendMessageRequest;
+import ca.dal.peerwork.posting.Posting;
+import ca.dal.peerwork.posting.PostingStatus;
+import ca.dal.peerwork.user.User;
+import ca.dal.peerwork.user.UserRepository;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * US-29 "Message About an Application": the poster and the applicant talk about one application.
+ * Nobody else can read or write (AC 2), and once the application is declined or the posting went
+ * to someone else, the conversation can still be read but takes no new messages (AC 3).
+ */
+@Service
+@Transactional
+public class MessageService {
+
+    static final String DECLINED_REASON = "This application was declined.";
+    static final String FILLED_BY_SOMEONE_ELSE_REASON = "This posting was filled by someone else.";
+
+    private final ApplicationRepository applicationRepository;
+    private final ConversationRepository conversationRepository;
+    private final MessageRepository messageRepository;
+    private final UserRepository userRepository;
+
+    public MessageService(
+            ApplicationRepository applicationRepository,
+            ConversationRepository conversationRepository,
+            MessageRepository messageRepository,
+            UserRepository userRepository) {
+        this.applicationRepository = applicationRepository;
+        this.conversationRepository = conversationRepository;
+        this.messageRepository = messageRepository;
+        this.userRepository = userRepository;
+    }
+
+    /** AC 1 and AC 3: the full conversation, oldest message first, even before anyone has written. */
+    @Transactional(readOnly = true)
+    public ConversationDto getConversation(Long applicationId, Long userId) {
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        requireParticipant(application, userId);
+
+        String readOnlyReason = readOnlyReason(application);
+        List<MessageDto> messages = messageRepository.findByApplicationId(applicationId).stream()
+                .map(message -> toDto(message, userId))
+                .toList();
+        Posting posting = application.getPosting();
+        return new ConversationDto(
+                application.getId(),
+                posting.getId(),
+                posting.getTitle(),
+                otherPerson(application, userId).getName(),
+                readOnlyReason == null,
+                readOnlyReason,
+                messages);
+    }
+
+    /** AC 1: the first message creates the conversation; AC 3: a read-only one refuses new messages. */
+    public MessageDto sendMessage(Long applicationId, SendMessageRequest request, Long senderId) {
+        // Locking the application keeps two first messages from creating two conversations.
+        Application application = applicationRepository.findByIdForUpdate(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        requireParticipant(application, senderId);
+        if (readOnlyReason(application) != null) {
+            throw new ConversationReadOnlyException();
+        }
+
+        User sender = userRepository.findById(senderId).orElseThrow(() -> new UserNotFoundException(senderId));
+        Conversation conversation = conversationRepository.findByApplicationId(applicationId)
+                .orElseGet(() -> conversationRepository.save(new Conversation(application)));
+        Message saved = messageRepository.save(new Message(conversation, sender, request.body().trim()));
+        return toDto(saved, senderId);
+    }
+
+    private void requireParticipant(Application application, Long userId) {
+        Long posterId = application.getPosting().getPoster().getId();
+        Long applicantId = application.getApplicant().getId();
+        if (userId == null || !(userId.equals(posterId) || userId.equals(applicantId))) {
+            throw new ConversationAccessDeniedException();
+        }
+    }
+
+    /** Null while both people can still write; otherwise the reason the conversation is read-only. */
+    private String readOnlyReason(Application application) {
+        if (application.getStatus() == ApplicationStatus.DECLINED) {
+            return DECLINED_REASON;
+        }
+        if (application.getStatus() == ApplicationStatus.ACCEPTED) {
+            return null;
+        }
+        Posting posting = application.getPosting();
+        boolean filled = posting.getStatus() == PostingStatus.FILLED
+                || applicationRepository.existsByPostingIdAndStatus(posting.getId(), ApplicationStatus.ACCEPTED);
+        return filled ? FILLED_BY_SOMEONE_ELSE_REASON : null;
+    }
+
+    private User otherPerson(Application application, Long userId) {
+        User poster = application.getPosting().getPoster();
+        return poster.getId().equals(userId) ? application.getApplicant() : poster;
+    }
+
+    private MessageDto toDto(Message message, Long readerId) {
+        User sender = message.getSender();
+        return new MessageDto(
+                message.getId(),
+                sender.getId(),
+                sender.getName(),
+                message.getBody(),
+                sender.getId().equals(readerId),
+                message.getCreatedAt());
+    }
+}

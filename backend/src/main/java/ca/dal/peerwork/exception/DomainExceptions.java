@@ -83,6 +83,18 @@ public final class DomainExceptions {
         }
     }
 
+    public static class ConversationAccessDeniedException extends RuntimeException {
+        public ConversationAccessDeniedException() {
+            super("Only the poster and the applicant can see this conversation.");
+        }
+    }
+
+    public static class ConversationReadOnlyException extends RuntimeException {
+        public ConversationReadOnlyException() {
+            super("This conversation is read-only.");
+        }
+    }
+
     public static class UnauthorizedPostingAccessException extends RuntimeException {
         public UnauthorizedPostingAccessException() {
             super("You are not authorized to perform this action on the posting.");
