@@ -8,6 +8,7 @@ import {
   CardContent,
   Chip,
   CircularProgress,
+  Link,
   Typography,
 } from '@mui/material';
 import Layout from '../components/Layout';
@@ -154,7 +155,18 @@ function ApplicationCard({ application }: { application: Application }) {
         }}
       >
         <Box sx={{ minWidth: 0 }}>
-          <Typography sx={{ fontWeight: 700, color: '#111827', mb: 0.5 }}>
+          <Typography
+            component={RouterLink}
+            to={`/postings/${application.postingId}`}
+            sx={{
+              display: 'inline-block',
+              fontWeight: 700,
+              color: '#111827',
+              mb: 0.5,
+              textDecoration: 'none',
+              '&:hover': { color: '#1B4D3E', textDecoration: 'underline' },
+            }}
+          >
             {application.postingTitle}
           </Typography>
           <Typography sx={{ color: '#6B7280', fontSize: '0.875rem', mb: 1 }}>
@@ -164,6 +176,32 @@ function ApplicationCard({ application }: { application: Application }) {
             <Typography sx={{ color: '#4B5563', whiteSpace: 'pre-wrap' }}>
               {application.shortNote}
             </Typography>
+          )}
+          {/* US-15 AC3: the poster's contact appears once the application is accepted */}
+          {application.status === 'ACCEPTED' && application.posterEmail && (
+            <Box
+              sx={{
+                mt: 1.5,
+                px: 1.5,
+                py: 1,
+                borderRadius: '8px',
+                backgroundColor: '#ECFDF5',
+                border: '1px solid #A7F3D0',
+              }}
+            >
+              <Typography sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#047857', mb: 0.25 }}>
+                Contact the poster
+              </Typography>
+              <Typography sx={{ fontWeight: 600, color: '#111827', fontSize: '0.9rem' }}>
+                {application.posterName}
+              </Typography>
+              <Link
+                href={`mailto:${application.posterEmail}`}
+                sx={{ color: '#1B4D3E', fontSize: '0.9rem', wordBreak: 'break-all' }}
+              >
+                {application.posterEmail}
+              </Link>
+            </Box>
           )}
         </Box>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
