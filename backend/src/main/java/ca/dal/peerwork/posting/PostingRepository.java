@@ -21,9 +21,15 @@ public interface PostingRepository extends JpaRepository<Posting, Long> {
     @Query("SELECT p FROM Posting p JOIN FETCH p.poster WHERE p.status = :status ORDER BY p.createdAt DESC")
     List<Posting> findAllByStatusWithPoster(@Param("status") PostingStatus status);
 
+    /**
+     * Open-feed query. US-13: unless {@code anyDomain} is set, only postings whose domain is in
+     * {@code domains} (lower-case) are returned. JPQL needs a non-empty IN list, so callers pass
+     * a placeholder list when {@code anyDomain} is true.
+     */
     @Query(
             "SELECT p FROM Posting p JOIN FETCH p.poster WHERE p.status = :status "
             + "AND (:domain IS NULL OR LOWER(p.domain) = LOWER(:domain)) "
+            + "AND (:anyDomain = true OR LOWER(p.domain) IN :domains) "
             + "AND (:commitmentType IS NULL OR p.commitmentType = :commitmentType) "
             + "AND (:query IS NULL OR ("
             + "   LOWER(p.title) LIKE LOWER(CONCAT('%', :query, '%')) OR "
@@ -34,6 +40,8 @@ public interface PostingRepository extends JpaRepository<Posting, Long> {
     List<Posting> findOpenPostingsWithFilters(
             @Param("status") PostingStatus status,
             @Param("domain") String domain,
+            @Param("anyDomain") boolean anyDomain,
+            @Param("domains") List<String> domains,
             @Param("commitmentType") CommitmentType commitmentType,
             @Param("query") String query);
 

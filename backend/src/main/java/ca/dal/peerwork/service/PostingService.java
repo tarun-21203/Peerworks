@@ -61,7 +61,7 @@ public class PostingService {
         String cleanedQuery = (query != null && !query.isBlank()) ? query.trim() : null;
 
         List<Posting> postings = postingRepository.findOpenPostingsWithFilters(
-                PostingStatus.OPEN, cleanedDomain, commitment, cleanedQuery);
+                PostingStatus.OPEN, cleanedDomain, true, List.of(""), commitment, cleanedQuery);
 
         Map<Long, String> departments =
                 postings.isEmpty()
