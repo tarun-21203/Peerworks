@@ -20,6 +20,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -122,6 +123,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleBadResetToken(
             RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    /** A query or path value of the wrong type, e.g. matchInterests=maybe, is the caller's mistake. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> handleTypeMismatch(
+            MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+        return error(HttpStatus.BAD_REQUEST, "Invalid value for '" + ex.getName() + "'.", request);
     }
 
     @ExceptionHandler(Exception.class)
