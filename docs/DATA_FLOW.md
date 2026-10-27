@@ -191,7 +191,7 @@ application table
 For acceptance:
 
 ```text
-PUT /api/v1/applications/{applicationId}/accept
+POST /api/v1/applications/{applicationId}/accept
        ↓
 Verify poster ownership
        ↓
@@ -207,7 +207,7 @@ Send email
 For rejection:
 
 ```text
-PUT /api/v1/applications/{applicationId}/decline
+POST /api/v1/applications/{applicationId}/decline
        ↓
 Verify poster ownership
        ↓

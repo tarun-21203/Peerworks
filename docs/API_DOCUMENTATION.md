@@ -423,13 +423,13 @@ the poster can review their details. Profile fields are returned as `applicantDe
 ### Accept Application
 
 ```http
-PUT /api/v1/applications/{applicationId}/accept
+POST /api/v1/applications/{applicationId}/accept
 ```
 
 ### Decline Application
 
 ```http
-PUT /api/v1/applications/{applicationId}/decline
+POST /api/v1/applications/{applicationId}/decline
 ```
 
 The backend must verify that the authenticated user owns the posting associated with the application.
@@ -541,8 +541,8 @@ Example dashboard response data:
 │
 ├── applications
 │   ├── GET /my
-│   ├── PUT /{id}/accept
-│   └── PUT /{id}/decline
+│   ├── POST /{id}/accept
+│   └── POST /{id}/decline
 │
 ├── notifications
 │   ├── GET /
