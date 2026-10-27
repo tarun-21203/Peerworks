@@ -270,7 +270,7 @@ PostingPublishedEvent
       ↓  after the posting is committed, in its own transaction
 PostingMatchNotifier
       ↓
-TagService: students whose interest tags include the posting's domain
+TagService: students whose interests or skills match the domain or skill needed
       ↓  minus the poster
 notification table (type POSTING_MATCH, related_id = posting id)
       ↓

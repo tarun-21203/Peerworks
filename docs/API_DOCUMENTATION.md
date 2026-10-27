@@ -302,7 +302,7 @@ Only a student with an active profile (a department and at least one interest, a
 `"Please complete your profile first."`. For `ONE_TIME` postings the compensation is a
 total flat fee; for the other commitment types it is per hour.
 
-Publishing also notifies the students whose interests match the posting's domain
+Publishing also notifies the students whose interests or skills match the posting
 (see Matching-Posting Notifications).
 
 ### Get Current User's Postings
@@ -452,17 +452,19 @@ Each notification has a `type`, and `relatedId` points to the item it is about:
 
 ### Matching-Posting Notifications
 
-When a new posting goes live (`POST /api/v1/postings`), every student whose
-interest tags include the posting's `domain` receives a `POSTING_MATCH`
-notification. Matching uses the shared tag list and ignores letter case. The
-poster is never notified about their own posting, students without a matching
-interest are not notified, and editing a posting later does not notify again.
+When a new posting goes live (`POST /api/v1/postings`), every student with an
+interest or skill tag equal to the posting's `domain` or `skillNeeded` receives a
+`POSTING_MATCH` notification. For example, a posting with skill needed `DBMS`
+notifies students who picked the `DBMS` interest or the `DBMS` skill. Matching
+uses the shared tag lists and ignores letter case. The poster is never notified
+about their own posting, students with no matching tag are not notified, and
+editing a posting later does not notify again.
 
 ```json
 {
   "id": 41,
   "type": "POSTING_MATCH",
-  "message": "New Software posting matches your interests: \"Website Development Help\"",
+  "message": "New Software posting matches your profile: \"Website Development Help\"",
   "isRead": false,
   "relatedId": 12,
   "createdAt": "2026-10-25T17:40:03Z"
