@@ -6,8 +6,13 @@ export const postingService = {
     domain?: string;
     commitmentType?: string;
     search?: string;
+    matchInterests?: boolean;
   }): Promise<PostingSummary[]> {
     const params: Record<string, string> = {};
+    // US-13: the backend reads the student's profile interests and filters by them.
+    if (filters?.matchInterests) {
+      params.matchInterests = 'true';
+    }
     if (filters?.domain && filters.domain !== 'All') {
       params.domain = filters.domain;
     }
