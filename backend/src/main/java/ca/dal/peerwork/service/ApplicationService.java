@@ -29,6 +29,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class ApplicationService {
 
+    static final String APPLICATION_ACCEPTED = "APPLICATION_ACCEPTED";
+
     private final ApplicationRepository applicationRepository;
     private final PostingRepository postingRepository;
     private final UserRepository userRepository;
@@ -124,7 +126,10 @@ public class ApplicationService {
         }
 
         application.setStatus(ApplicationStatus.ACCEPTED);
-        return toDto(applicationRepository.save(application));
+        Application saved = applicationRepository.save(application);
+        // US-22 AC1: the applicant hears they were accepted.
+        notifyOutcome(saved, posting, APPLICATION_ACCEPTED, "accepted");
+        return toDto(saved);
     }
 
     public ApplicationDto declineApplication(Long applicationId, Long posterId) {
@@ -145,6 +150,15 @@ public class ApplicationService {
 
         application.setStatus(ApplicationStatus.DECLINED);
         return toDto(applicationRepository.save(application));
+    }
+
+    /** US-22: tells the applicant how the poster decided, linking to the posting. */
+    private void notifyOutcome(Application application, Posting posting, String type, String outcome) {
+        notificationService.createNotification(
+                application.getApplicant(),
+                type,
+                "You were " + outcome + " for \"" + posting.getTitle() + "\"",
+                posting.getId());
     }
 
     private ApplicationDto toDto(Application application) {
