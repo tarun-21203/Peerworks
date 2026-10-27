@@ -162,13 +162,13 @@ Stories US-25–US-27 were written test-after and are not claimed as TDD.
 From US-28 onward, each story follows TDD: the failing test commit comes
 first, then the implementation commit, then this record.
 
-- US-28 (Overview): test-first commit `21d5719`
+- US-28 (Overview): test-first commit `770286b`
   (`AdminOverviewIntegrationTest`, 5 tests: overview counts with matches =
   ACCEPTED applications only, empty-database zero counts, counts moving live
   after a posting and an acceptance, student 403, anonymous 401; its branch
   pipeline #461877 failed on backend-test as expected before
-  implementation). Implementation commits `e720adc` (backend:
-  `GET /admin/overview`) and `744df44` (frontend: overview cards on the
+  implementation). Implementation commits `9b7279b` (backend:
+  `GET /admin/overview`) and `52725e9` (frontend: overview cards on the
   admin home page).
 
 ## Project layout
