@@ -33,6 +33,8 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
 
     boolean existsByPostingIdAndStatus(Long postingId, ApplicationStatus status);
 
+    List<Application> findByPostingIdAndStatus(Long postingId, ApplicationStatus status);
+
     /**
      * Per posting: all applications and those still to review (status {@code pending}), for the given
      * postings only. Postings without applications are absent.

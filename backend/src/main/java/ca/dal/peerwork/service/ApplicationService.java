@@ -130,6 +130,10 @@ public class ApplicationService {
         Application saved = applicationRepository.save(application);
         // US-22 AC1: the applicant hears they were accepted.
         notifyOutcome(saved, posting, APPLICATION_ACCEPTED, "accepted");
+        // US-22 AC2: the posting went to someone else, so the others still waiting were not selected.
+        applicationRepository.findByPostingIdAndStatus(postingId, ApplicationStatus.PENDING).stream()
+                .filter(other -> !other.getId().equals(saved.getId()))
+                .forEach(other -> notifyOutcome(other, posting, APPLICATION_NOT_SELECTED, "not selected"));
         return toDto(saved);
     }
 
