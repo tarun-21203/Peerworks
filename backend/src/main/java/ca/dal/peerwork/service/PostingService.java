@@ -37,6 +37,7 @@ public class PostingService {
     private final ApplicationRepository applicationRepository;
     private final UserRepository userRepository;
     private final ProfileService profileService;
+    private final TagService tagService;
     private final ApplicationEventPublisher eventPublisher;
 
     public PostingService(
@@ -45,23 +46,49 @@ public class PostingService {
             ApplicationRepository applicationRepository,
             UserRepository userRepository,
             ProfileService profileService,
+            TagService tagService,
             ApplicationEventPublisher eventPublisher) {
         this.postingRepository = postingRepository;
         this.profileRepository = profileRepository;
         this.applicationRepository = applicationRepository;
         this.userRepository = userRepository;
         this.profileService = profileService;
+        this.tagService = tagService;
         this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
     public List<PostingSummaryDto> getOpenPostings(String domain, String commitmentType, String query) {
+        return getOpenPostings(domain, commitmentType, query, false, null);
+    }
+
+    /**
+     * US-13: with {@code matchInterests}, the feed is limited to the domains named by the user's
+     * profile interests. A chosen domain wins over the interests, and a user with no interests
+     * (or no login) sees every open posting.
+     */
+    @Transactional(readOnly = true)
+    public List<PostingSummaryDto> getOpenPostings(
+            String domain, String commitmentType, String query, boolean matchInterests, Long userId) {
         CommitmentType commitment = parseCommitmentType(commitmentType);
         String cleanedDomain = (domain != null && !domain.isBlank() && !domain.equalsIgnoreCase("All")) ? domain.trim() : null;
         String cleanedQuery = (query != null && !query.isBlank()) ? query.trim() : null;
 
+        List<String> interestDomains =
+                matchInterests && cleanedDomain == null && userId != null
+                        ? tagService.interestsOf(userId).stream()
+                                .map(interest -> interest.name().toLowerCase(Locale.ROOT))
+                                .toList()
+                        : List.of();
+        boolean anyDomain = interestDomains.isEmpty();
+
         List<Posting> postings = postingRepository.findOpenPostingsWithFilters(
-                PostingStatus.OPEN, cleanedDomain, true, List.of(""), commitment, cleanedQuery);
+                PostingStatus.OPEN,
+                cleanedDomain,
+                anyDomain,
+                anyDomain ? List.of("") : interestDomains,
+                commitment,
+                cleanedQuery);
 
         Map<Long, String> departments =
                 postings.isEmpty()

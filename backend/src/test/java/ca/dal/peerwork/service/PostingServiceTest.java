@@ -38,6 +38,7 @@ class PostingServiceTest {
     @Mock ApplicationRepository applicationRepository;
     @Mock UserRepository userRepository;
     @Mock ProfileService profileService;
+    @Mock TagService tagService;
     @Mock ApplicationEventPublisher eventPublisher;
 
     private PostingService postingService;
@@ -51,6 +52,7 @@ class PostingServiceTest {
                 applicationRepository,
                 userRepository,
                 profileService,
+                tagService,
                 eventPublisher);
         poster = new User("Sarah Chen", "sarah@dal.ca", "hash", Role.STUDENT);
         ReflectionTestUtils.setField(poster, "id", 1L);
