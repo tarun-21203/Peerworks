@@ -171,6 +171,16 @@ first, then the implementation commit, then this record.
   implementation). Implementation commits `9b7279b` (backend:
   `GET /admin/overview`) and `52725e9` (frontend: overview cards on the
   admin home page).
+- US-13 (Feed defaults to my interests): test-first commit `f87d637`
+  (`InterestFeedIntegrationTest`, 7 tests: matchInterests returns only open
+  postings in the student's interest domains, case-insensitive; without the
+  flag, with false, with no interests and anonymously the full feed comes
+  back; an explicit domain overrides the interests; search combines with the
+  interest filter. The AC1 test failed before implementation). Implementation
+  commits `0232629` (repository domain-list filter), `3d7b0dc` (service, with
+  `PostingFeedServiceTest`), `7309e07` (`matchInterests` param), `7486c03`
+  and `d3ec381` (frontend: feed opens on "My interests", with "Show all
+  postings").
 - US-15 (Track my applications): test-first commit `7068fce`
   (`MyApplicationsIntegrationTest`, 4 tests: only my applications, newest
   first, with status; poster name and email once accepted; null contact

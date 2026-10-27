@@ -258,6 +258,22 @@ GET /api/v1/postings?commitmentType=PART_TIME
 GET /api/v1/postings?domain=Software&commitmentType=PART_TIME
 ```
 
+### Filter by My Interests (US-13)
+
+```http
+GET /api/v1/postings?matchInterests=true
+Authorization: Bearer <token>
+```
+
+Returns only open postings whose `domain` matches one of the signed-in
+student's profile interests (case-insensitive). It combines with
+`commitmentType` and `q`. `matchInterests` defaults to `false`.
+
+```text
+domain given            -> the domain wins; interests are ignored
+no interests / no login -> every open posting is returned
+```
+
 ### Get Posting Details
 
 ```http
