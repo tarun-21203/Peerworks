@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import AdminRoute from './auth/AdminRoute';
 import ProtectedRoute from './auth/ProtectedRoute';
@@ -19,6 +19,7 @@ import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import MyPostingsPage from './pages/MyPostingsPage';
 import MyApplicationsPage from './pages/MyApplicationsPage';
+import NotificationsPage from './pages/NotificationsPage';
 import PostingDetailsPage from './pages/PostingDetailsPage';
 import ProfileEditPage from './pages/ProfileEditPage';
 import ProfilePage from './pages/ProfilePage';
@@ -55,19 +56,6 @@ function ProfileScreen({ children }: { children: ReactNode }) {
         <Box sx={{ maxWidth: 900 }}>{children}</Box>
       </Layout>
     </ProtectedRoute>
-  );
-}
-
-function PlaceholderPage({ title, description }: { title: string; description: string }) {
-  return (
-    <Layout>
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', mb: 1 }}>
-          {title}
-        </Typography>
-        <Typography sx={{ color: '#6B7280' }}>{description}</Typography>
-      </Box>
-    </Layout>
   );
 }
 
@@ -155,10 +143,7 @@ export default function App() {
             path="/notifications"
             element={
               <ProtectedRoute>
-                <PlaceholderPage
-                  title="Notifications"
-                  description="Recent updates regarding applications and project postings."
-                />
+                <NotificationsPage />
               </ProtectedRoute>
             }
           />
