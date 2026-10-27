@@ -281,6 +281,16 @@ export default function ApplicantsPage() {
                         }
                       />
                     </Stack>
+                    {/* US-29: the poster can message any applicant; a decided one opens read-only */}
+                    <Button
+                      component={RouterLink}
+                      to={`/applications/${applicant.id}/messages`}
+                      variant="outlined"
+                      aria-label={`Message ${applicant.applicantName}`}
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
+                      Message
+                    </Button>
                     {applicant.status !== 'PENDING' && (
                       <Button
                         onClick={() => setSelectedApplicant(applicant)}

@@ -15,7 +15,7 @@ import CheckCircleIcon from '@mui/icons-material/CheckCircleRounded';
 import Layout from '../components/Layout';
 import ApplyModal from '../components/ApplyModal';
 import { postingService } from '../services/postingService';
-import type { PostingDetail } from '../types';
+import type { Application, PostingDetail } from '../types';
 import { formatCommitmentType, formatRelativeTime, getDomainColor } from '../utils/formatters';
 
 export default function PostingDetailsPage() {
@@ -44,10 +44,10 @@ export default function PostingDetailsPage() {
       });
   }, [id]);
 
-  const handleApplySuccess = () => {
+  const handleApplySuccess = (application: Application) => {
     setApplyModalOpen(false);
     if (posting) {
-      setPosting({ ...posting, hasApplied: true });
+      setPosting({ ...posting, hasApplied: true, myApplicationId: application.id });
       setToastMessage(`Application submitted successfully to ${posting.posterName}!`);
     }
   };
@@ -362,6 +362,7 @@ export default function PostingDetailsPage() {
               Your posting
             </Button>
           ) : posting.hasApplied ? (
+            <>
             <Button
               fullWidth
               disabled
@@ -379,6 +380,27 @@ export default function PostingDetailsPage() {
             >
               Applied
             </Button>
+            {/* US-29: the applicant messages the poster about their application */}
+            {posting.myApplicationId !== null && (
+              <Button
+                fullWidth
+                variant="outlined"
+                onClick={() => navigate(`/applications/${posting.myApplicationId}/messages`)}
+                sx={{
+                  mt: 1.5,
+                  py: 1.3,
+                  borderRadius: '8px',
+                  textTransform: 'none',
+                  fontWeight: 600,
+                  fontSize: '0.95rem',
+                  color: '#1B4D3E',
+                  borderColor: '#1B4D3E',
+                }}
+              >
+                Message {posting.posterName}
+              </Button>
+            )}
+            </>
           ) : posting.status !== 'OPEN' ? (
             /* US-10 AC3: closed or filled postings take no applications */
             <Button

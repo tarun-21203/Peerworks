@@ -8,7 +8,7 @@ import {
   DialogContent,
   Typography,
 } from '@mui/material';
-import type { PostingDetail } from '../types';
+import type { Application, PostingDetail } from '../types';
 import { applicationService } from '../services/applicationService';
 import { apiErrorMessage } from '../lib/api';
 
@@ -16,7 +16,7 @@ interface ApplyModalProps {
   open: boolean;
   posting: PostingDetail;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (application: Application) => void;
 }
 
 export default function ApplyModal({ open, posting, onClose, onSuccess }: ApplyModalProps) {
@@ -39,8 +39,8 @@ export default function ApplyModal({ open, posting, onClose, onSuccess }: ApplyM
     try {
       setSubmitting(true);
       setError(null);
-      await applicationService.applyToPosting(posting.id, { shortNote: note.trim() });
-      onSuccess();
+      const application = await applicationService.applyToPosting(posting.id, { shortNote: note.trim() });
+      onSuccess(application);
     } catch (err: unknown) {
       setError(apiErrorMessage(err, 'Failed to submit application. Please try again.'));
     } finally {

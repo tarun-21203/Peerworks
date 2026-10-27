@@ -34,8 +34,6 @@ function posting(overrides: Partial<PostingDetail>): PostingDetail {
     posterId: 1,
     posterName: 'Sarah Chen',
     posterDepartment: 'Computer Science',
-    applicantCount: 1,
-    toReviewCount: 1,
     posterEmail: 'sarah@dal.ca',
     hasApplied: false,
     isOwner: false,
