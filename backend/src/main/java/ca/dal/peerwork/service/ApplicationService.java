@@ -89,8 +89,9 @@ public class ApplicationService {
 
     @Transactional(readOnly = true)
     public List<ApplicationDto> getUserApplications(Long applicantId) {
+        // US-15 AC3: the poster's contact is shared only once the application is accepted.
         return applicationRepository.findByApplicantId(applicantId).stream()
-                .map(this::toDto)
+                .map(application -> toDto(application, application.getStatus() == ApplicationStatus.ACCEPTED))
                 .toList();
     }
 
@@ -171,7 +172,12 @@ public class ApplicationService {
     }
 
     private ApplicationDto toDto(Application application) {
+        return toDto(application, false);
+    }
+
+    private ApplicationDto toDto(Application application, boolean showPosterContact) {
         User applicant = application.getApplicant();
+        User poster = application.getPosting().getPoster();
         Profile profile = profileRepository.findByUserId(applicant.getId()).orElse(null);
         String department = profile == null || profile.getDepartment() == null
                 ? "Student"
@@ -191,8 +197,8 @@ public class ApplicationService {
                 interests,
                 application.getMessage(),
                 application.getStatus().name(),
-                null,
-                null,
+                showPosterContact ? poster.getName() : null,
+                showPosterContact ? poster.getEmail() : null,
                 application.getCreatedAt());
     }
 }
