@@ -29,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class ApplicationService {
 
+    static final String NEW_APPLICATION = "NEW_APPLICATION";
     static final String APPLICATION_ACCEPTED = "APPLICATION_ACCEPTED";
     static final String APPLICATION_NOT_SELECTED = "APPLICATION_NOT_SELECTED";
 
@@ -76,10 +77,10 @@ public class ApplicationService {
         Application application = new Application(posting, applicant, request.shortNote());
         Application saved = applicationRepository.save(application);
 
-        // Notify posting owner
+        // US-23: the poster hears about the new applicant; the posting leads to its applicants.
         notificationService.createNotification(
                 posting.getPoster(),
-                "NEW_APPLICATION",
+                NEW_APPLICATION,
                 applicant.getName() + " applied to your posting: \"" + posting.getTitle() + "\"",
                 posting.getId());
 
