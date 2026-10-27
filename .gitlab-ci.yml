@@ -87,7 +87,7 @@ frontend-test:
     - cd frontend
     - npm ci --no-audit --no-fund
     - npx tsc --noEmit
-  # TODO: add vitest unit tests with the next frontend story.
+    - npm test
 
 frontend-build:
   stage: build
