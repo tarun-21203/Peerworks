@@ -30,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ApplicationService {
 
     static final String APPLICATION_ACCEPTED = "APPLICATION_ACCEPTED";
+    static final String APPLICATION_NOT_SELECTED = "APPLICATION_NOT_SELECTED";
 
     private final ApplicationRepository applicationRepository;
     private final PostingRepository postingRepository;
@@ -149,7 +150,10 @@ public class ApplicationService {
         }
 
         application.setStatus(ApplicationStatus.DECLINED);
-        return toDto(applicationRepository.save(application));
+        Application saved = applicationRepository.save(application);
+        // US-22 AC2: the applicant hears they were not selected.
+        notifyOutcome(saved, posting, APPLICATION_NOT_SELECTED, "not selected");
+        return toDto(saved);
     }
 
     /** US-22: tells the applicant how the poster decided, linking to the posting. */
