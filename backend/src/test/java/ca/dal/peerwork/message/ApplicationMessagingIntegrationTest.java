@@ -2,6 +2,7 @@ package ca.dal.peerwork.message;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -214,6 +215,19 @@ class ApplicationMessagingIntegrationTest {
         send(applicant, application, "Still interested!").andExpect(status().isBadRequest());
 
         send(otherApplicant, otherApplication, "Thanks for picking me!").andExpect(status().isCreated());
+    }
+
+    // AC1: the applicant reaches the conversation from the posting, so its details carry their application.
+    @Test
+    void postingDetails_giveTheApplicantTheirApplicationOnly() throws Exception {
+        Long postingId = application.getPosting().getId();
+        mockMvc.perform(get("/api/v1/postings/" + postingId).header("Authorization", "Bearer " + tokenFor(applicant)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.myApplicationId", is(application.getId().intValue())));
+
+        mockMvc.perform(get("/api/v1/postings/" + postingId).header("Authorization", "Bearer " + tokenFor(outsider)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.myApplicationId").value(nullValue()));
     }
 
     @Test
