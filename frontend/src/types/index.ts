@@ -17,7 +17,7 @@ export interface PostingSummary {
   timeCommitment: string;
   commitmentType: CommitmentType;
   compensation: number;
-  status: 'OPEN' | 'FILLED';
+  status: 'OPEN' | 'FILLED' | 'CLOSED';
   posterId: number;
   posterName: string;
   posterDepartment: string;
@@ -40,7 +40,7 @@ export interface MyPosting {
 }
 
 export interface PostingDetail extends PostingSummary {
-  posterEmail: string;
+  posterEmail: string | null;
   hasApplied: boolean;
   isOwner: boolean;
 }
@@ -64,8 +64,13 @@ export interface Application {
   applicantName: string;
   applicantEmail: string;
   applicantDepartment?: string;
+  applicantBio: string | null;
+  applicantInterests: Array<{ id: number; name: string }>;
   shortNote: string;
   status: 'PENDING' | 'ACCEPTED' | 'DECLINED';
+  // US-15 AC3: only set on the applicant's own accepted applications.
+  posterName: string | null;
+  posterEmail: string | null;
   createdAt: string;
 }
 

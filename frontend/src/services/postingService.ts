@@ -36,6 +36,16 @@ export const postingService = {
     return res.data.data;
   },
 
+  async updatePosting(id: number | string, data: CreatePostingInput): Promise<PostingDetail> {
+    const res = await api.put<ApiResponse<PostingDetail>>(`/postings/${id}`, data);
+    return res.data.data;
+  },
+
+  async closePosting(id: number | string): Promise<PostingDetail> {
+    const res = await api.post<ApiResponse<PostingDetail>>(`/postings/${id}/close`);
+    return res.data.data;
+  },
+
   async getMyPostings(): Promise<MyPosting[]> {
     const res = await api.get<ApiResponse<MyPosting[]>>('/postings/my');
     return res.data.data;

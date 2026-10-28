@@ -1,6 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
-import { Alert, Box, Button, Card, CardContent, CircularProgress, Typography } from '@mui/material';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogContentText,
+  DialogTitle,
+  Typography,
+} from '@mui/material';
 import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined';
 import Layout from '../components/Layout';
 import { postingService } from '../services/postingService';
@@ -11,6 +24,7 @@ import { formatRelativeTime } from '../utils/formatters';
  * US-09 View My Postings, per the Figma "08 My postings" frame: each of the poster's postings with
  * its status, applicant count and how many applications are still to review. "View applicants"
  * opens the applicants route for that posting; the applicants page itself comes with US-16.
+ * Open postings can be edited or closed (US-10); closing asks for confirmation first.
  */
 const STATUS_STYLES: Record<MyPosting['status'], { label: string; bg: string; color: string }> = {
   OPEN: { label: 'Open', bg: '#D1FAE5', color: '#065F46' },
@@ -24,6 +38,24 @@ export default function MyPostingsPage() {
   const [postings, setPostings] = useState<MyPosting[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [toClose, setToClose] = useState<MyPosting | null>(null);
+  const [closing, setClosing] = useState(false);
+  const [closeError, setCloseError] = useState('');
+
+  async function confirmClose() {
+    if (!toClose) return;
+    setClosing(true);
+    setCloseError('');
+    try {
+      await postingService.closePosting(toClose.id);
+      setPostings((prev) => prev.map((p) => (p.id === toClose.id ? { ...p, status: 'CLOSED' } : p)));
+      setToClose(null);
+    } catch {
+      setCloseError('Could not close the posting. Please try again.');
+    } finally {
+      setClosing(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -108,16 +140,45 @@ export default function MyPostingsPage() {
         {!loading && !error && postings.length > 0 && (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             {postings.map((posting) => (
-              <MyPostingCard key={posting.id} posting={posting} />
+              <MyPostingCard key={posting.id} posting={posting} onClose={() => setToClose(posting)} />
             ))}
           </Box>
         )}
       </Box>
+
+      <Dialog open={toClose !== null} onClose={() => !closing && setToClose(null)}>
+        <DialogTitle sx={{ fontWeight: 700 }}>Close this posting?</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            "{toClose?.title}" will no longer appear in the postings feed, and students won't be able
+            to apply to it.
+          </DialogContentText>
+          {closeError && (
+            <Alert severity="error" sx={{ mt: 2 }}>
+              {closeError}
+            </Alert>
+          )}
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setToClose(null)} disabled={closing} sx={textButtonSx}>
+            Keep it open
+          </Button>
+          <Button
+            onClick={confirmClose}
+            disabled={closing}
+            variant="contained"
+            disableElevation
+            sx={primaryButtonSx}
+          >
+            {closing ? 'Closing…' : 'Close posting'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Layout>
   );
 }
 
-function MyPostingCard({ posting }: { posting: MyPosting }) {
+function MyPostingCard({ posting, onClose }: { posting: MyPosting; onClose: () => void }) {
   const status = STATUS_STYLES[posting.status];
   return (
     <Card elevation={0} sx={cardSx}>
@@ -182,6 +243,21 @@ function MyPostingCard({ posting }: { posting: MyPosting }) {
           <Button component={RouterLink} to={`/postings/${posting.id}`} size="small" sx={textButtonSx}>
             Open posting
           </Button>
+          {posting.status === 'OPEN' && (
+            <>
+              <Button
+                component={RouterLink}
+                to={`/my-postings/${posting.id}/edit`}
+                size="small"
+                sx={textButtonSx}
+              >
+                Edit
+              </Button>
+              <Button size="small" onClick={onClose} sx={textButtonSx}>
+                Close posting
+              </Button>
+            </>
+          )}
         </Box>
       </CardContent>
     </Card>

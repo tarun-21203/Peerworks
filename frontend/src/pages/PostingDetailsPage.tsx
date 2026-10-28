@@ -180,13 +180,13 @@ export default function PostingDetailsPage() {
                 px: 1.75,
                 py: 0.45,
                 borderRadius: '9999px',
-                backgroundColor: '#D1FAE5',
-                color: '#065F46',
+                backgroundColor: posting.status === 'CLOSED' ? '#F3F4F6' : '#D1FAE5',
+                color: posting.status === 'CLOSED' ? '#4B5563' : '#065F46',
                 fontSize: '0.825rem',
                 fontWeight: 600,
               }}
             >
-              {posting.status === 'OPEN' ? 'Open' : 'Filled'}
+              {posting.status === 'OPEN' ? 'Open' : posting.status === 'CLOSED' ? 'Closed' : 'Filled'}
             </Box>
           </Box>
 
@@ -383,6 +383,24 @@ export default function PostingDetailsPage() {
               }}
             >
               Applied
+            </Button>
+          ) : posting.status !== 'OPEN' ? (
+            /* US-10 AC3: closed or filled postings take no applications */
+            <Button
+              fullWidth
+              disabled
+              variant="contained"
+              sx={{
+                py: 1.3,
+                borderRadius: '8px',
+                textTransform: 'none',
+                fontWeight: 600,
+                fontSize: '0.95rem',
+                backgroundColor: '#F3F4F6',
+                color: '#6B7280',
+              }}
+            >
+              No longer accepting applications
             </Button>
           ) : (
             <Button

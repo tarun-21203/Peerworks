@@ -1,0 +1,58 @@
+package ca.dal.peerwork.admin;
+
+import ca.dal.peerwork.admin.dto.AdminAccessDto;
+import ca.dal.peerwork.admin.dto.AdminOverviewDto;
+import ca.dal.peerwork.admin.dto.AdminUserDto;
+import ca.dal.peerwork.posting.dto.PostingSummaryDto;
+import ca.dal.peerwork.service.AdminService;
+import java.util.List;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Admin area API (US-25 to US-28). SecurityConfig restricts this whole path
+ * to administrators: students get 403 and anonymous requests get 401.
+ */
+@RestController
+@RequestMapping("/api/v1/admin")
+public class AdminController {
+
+    private final AdminService adminService;
+
+    public AdminController(AdminService adminService) {
+        this.adminService = adminService;
+    }
+
+    /** US-25 AC1: an administrator can enter the admin area. */
+    @GetMapping("/access")
+    public AdminAccessDto access(@AuthenticationPrincipal Long userId) {
+        return adminService.accessInfo(userId);
+    }
+
+    /** US-26 AC1: list all users. */
+    @GetMapping("/users")
+    public List<AdminUserDto> users() {
+        return adminService.listUsers();
+    }
+
+    /** US-26 AC2: see a user's posts. */
+    @GetMapping("/users/{userId}/postings")
+    public List<PostingSummaryDto> userPostings(@PathVariable Long userId) {
+        return adminService.listUserPostings(userId);
+    }
+
+    /** US-27 AC1: list all posts, in every status. */
+    @GetMapping("/postings")
+    public List<PostingSummaryDto> postings() {
+        return adminService.listAllPostings();
+    }
+
+    /** US-28: live counts of users, posts and matches. */
+    @GetMapping("/overview")
+    public AdminOverviewDto overview() {
+        return adminService.overview();
+    }
+}

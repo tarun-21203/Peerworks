@@ -191,7 +191,7 @@ application table
 For acceptance:
 
 ```text
-PUT /api/v1/applications/{applicationId}/accept
+POST /api/v1/applications/{applicationId}/accept
        ↓
 Verify poster ownership
        ↓
@@ -207,7 +207,7 @@ Send email
 For rejection:
 
 ```text
-PUT /api/v1/applications/{applicationId}/decline
+POST /api/v1/applications/{applicationId}/decline
        ↓
 Verify poster ownership
        ↓
@@ -258,6 +258,26 @@ Service Layer
 ```
 
 The in-app notification is persisted so that users can view notification history and read/unread state.
+
+Matching postings (US-21) follow this path when a new posting goes live:
+
+```text
+POST /api/v1/postings
+      ↓
+PostingService saves the OPEN posting
+      ↓
+PostingPublishedEvent
+      ↓  after the posting is committed, in its own transaction
+PostingMatchNotifier
+      ↓
+TagService: students whose interests or skills match the domain or skill needed
+      ↓  minus the poster
+notification table (type POSTING_MATCH, related_id = posting id)
+      ↓
+Sidebar badge: GET /api/v1/notifications/unread-count every 30 seconds
+```
+
+A failure while notifying is logged and never undoes the published posting.
 
 ## 10. Data Ownership Rules
 

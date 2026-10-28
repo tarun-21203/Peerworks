@@ -1,0 +1,123 @@
+package ca.dal.peerwork.service;
+
+import ca.dal.peerwork.admin.dto.AdminAccessDto;
+import ca.dal.peerwork.admin.dto.AdminOverviewDto;
+import ca.dal.peerwork.admin.dto.AdminUserDto;
+import ca.dal.peerwork.application.ApplicationRepository;
+import ca.dal.peerwork.application.ApplicationStatus;
+import ca.dal.peerwork.exception.DomainExceptions.UserNotFoundException;
+import ca.dal.peerwork.posting.Posting;
+import ca.dal.peerwork.posting.PostingRepository;
+import ca.dal.peerwork.posting.dto.PostingSummaryDto;
+import ca.dal.peerwork.profile.Profile;
+import ca.dal.peerwork.profile.ProfileRepository;
+import ca.dal.peerwork.user.User;
+import ca.dal.peerwork.user.UserRepository;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.springframework.data.domain.Sort;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Backs the admin area (US-25 to US-28). Every endpoint here is reached only
+ * through {@code /api/v1/admin/**}, which SecurityConfig restricts to
+ * administrators.
+ */
+@Service
+@Transactional(readOnly = true)
+public class AdminService {
+
+    private final UserRepository userRepository;
+    private final PostingRepository postingRepository;
+    private final ProfileRepository profileRepository;
+    private final ApplicationRepository applicationRepository;
+
+    public AdminService(
+            UserRepository userRepository,
+            PostingRepository postingRepository,
+            ProfileRepository profileRepository,
+            ApplicationRepository applicationRepository) {
+        this.userRepository = userRepository;
+        this.postingRepository = postingRepository;
+        this.profileRepository = profileRepository;
+        this.applicationRepository = applicationRepository;
+    }
+
+    /** US-25 AC1: identity of the signed-in administrator, for the access check. */
+    public AdminAccessDto accessInfo(Long userId) {
+        return userRepository
+                .findById(userId)
+                .map(AdminAccessDto::from)
+                .orElseThrow(() -> new IllegalStateException("Authenticated user not found: " + userId));
+    }
+
+    /** US-26 AC1: every registered user, in registration order. */
+    public List<AdminUserDto> listUsers() {
+        return userRepository.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
+                .map(AdminUserDto::from)
+                .toList();
+    }
+
+    /** US-26 AC2: all postings created by one user, in every status, newest first. */
+    public List<PostingSummaryDto> listUserPostings(Long userId) {
+        User user =
+                userRepository.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        String department =
+                profileRepository
+                        .findByUserId(userId)
+                        .map(Profile::getDepartment)
+                        .orElse("Student");
+        return postingRepository.findByPosterId(userId).stream()
+                .map(p -> mapToSummary(p, user, department))
+                .toList();
+    }
+
+    /** US-27 AC1: every posting on the platform, in every status, newest first. */
+    public List<PostingSummaryDto> listAllPostings() {
+        List<Posting> postings = postingRepository.findAllWithPoster();
+        Map<Long, String> departments =
+                postings.isEmpty()
+                        ? Map.of()
+                        : profileRepository
+                                .findByUserIdsWithDepartment(
+                                        postings.stream()
+                                                .map(p -> p.getPoster().getId())
+                                                .distinct()
+                                                .toList())
+                                .stream()
+                                .collect(
+                                        Collectors.toMap(
+                                                profile -> profile.getUser().getId(),
+                                                Profile::getDepartment));
+        return postings.stream()
+                .map(p -> mapToSummary(p, p.getPoster(), departments.getOrDefault(p.getPoster().getId(), "Student")))
+                .toList();
+    }
+
+    /** US-28: live counts of users, posts and matches (matches = ACCEPTED applications). */
+    public AdminOverviewDto overview() {
+        return new AdminOverviewDto(
+                userRepository.count(),
+                postingRepository.count(),
+                applicationRepository.countByStatus(ApplicationStatus.ACCEPTED));
+    }
+
+    private PostingSummaryDto mapToSummary(Posting p, User poster, String department) {
+        return new PostingSummaryDto(
+                p.getId(),
+                p.getTitle(),
+                p.getDescription(),
+                p.getSkillNeeded(),
+                p.getDomain(),
+                p.getTimeCommitment(),
+                p.getCommitmentType().name(),
+                p.getCompensation(),
+                p.getStatus().name(),
+                poster.getId(),
+                poster.getName(),
+                department,
+                p.getCreatedAt());
+    }
+}

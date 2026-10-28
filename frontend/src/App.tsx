@@ -1,22 +1,32 @@
 import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import { AuthProvider, useAuth } from './auth/AuthContext';
+import AdminRoute from './auth/AdminRoute';
 import ProtectedRoute from './auth/ProtectedRoute';
 import { afterLoginPath } from './auth/redirect';
 import Layout from './components/Layout';
+import AdminHomePage from './pages/admin/AdminHomePage';
+import AdminLayout from './pages/admin/AdminLayout';
+import AdminPostsPage from './pages/admin/AdminPostsPage';
+import AdminPostingDetailsPage from './pages/admin/AdminPostingDetailsPage';
+import AdminUserPostingsPage from './pages/admin/AdminUserPostingsPage';
+import AdminUsersPage from './pages/admin/AdminUsersPage';
 import BrowsePostingsPage from './pages/BrowsePostingsPage';
 import CreatePostingPage from './pages/CreatePostingPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import MyPostingsPage from './pages/MyPostingsPage';
+import MyApplicationsPage from './pages/MyApplicationsPage';
+import NotificationsPage from './pages/NotificationsPage';
 import PostingDetailsPage from './pages/PostingDetailsPage';
 import ProfileEditPage from './pages/ProfileEditPage';
 import ProfilePage from './pages/ProfilePage';
 import ResetPasswordPage from './pages/ResetPasswordPage';
 import SignUpPage from './pages/SignUpPage';
 import VerifyEmailPage from './pages/VerifyEmailPage';
+import ApplicantsPage from './pages/ViewApplicantsPage';
 
 /**
  * The landing page is the public entry with login / sign-up options;
@@ -25,7 +35,7 @@ import VerifyEmailPage from './pages/VerifyEmailPage';
 function RootRoute() {
   const { user, loading } = useAuth();
   if (loading) return null;
-  if (user) return <Navigate to="/postings" replace />;
+  if (user) return <Navigate to={user.role === 'ADMIN' ? '/admin' : '/postings'} replace />;
   return <LandingPage />;
 }
 
@@ -34,7 +44,7 @@ function GuestRoute({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
   const { state } = useLocation();
   if (loading) return null;
-  if (user) return <Navigate to={afterLoginPath(state)} replace />;
+  if (user) return <Navigate to={afterLoginPath(state, user.role)} replace />;
   return <>{children}</>;
 }
 
@@ -46,19 +56,6 @@ function ProfileScreen({ children }: { children: ReactNode }) {
         <Box sx={{ maxWidth: 900 }}>{children}</Box>
       </Layout>
     </ProtectedRoute>
-  );
-}
-
-function PlaceholderPage({ title, description }: { title: string; description: string }) {
-  return (
-    <Layout>
-      <Box sx={{ mb: 3 }}>
-        <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', mb: 1 }}>
-          {title}
-        </Typography>
-        <Typography sx={{ color: '#6B7280' }}>{description}</Typography>
-      </Box>
-    </Layout>
   );
 }
 
@@ -74,6 +71,23 @@ export default function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
+
+          {/* Admin area (US-25) with Users (US-26) and Posts (US-27); the
+              overview dashboard (US-28) plugs into this shell. */}
+          <Route
+            path="/admin"
+            element={
+              <AdminRoute>
+                <AdminLayout />
+              </AdminRoute>
+            }
+          >
+            <Route index element={<AdminHomePage />} />
+            <Route path="users" element={<AdminUsersPage />} />
+            <Route path="users/:userId" element={<AdminUserPostingsPage />} />
+            <Route path="posts" element={<AdminPostsPage />} />
+            <Route path="posts/:postId" element={<AdminPostingDetailsPage />} />
+          </Route>
 
           {/* Postings feed and details (US-11); the main page after log in */}
           <Route path="/postings" element={<ProtectedRoute><BrowsePostingsPage /></ProtectedRoute>} />
@@ -96,10 +110,7 @@ export default function App() {
             path="/my-applications"
             element={
               <ProtectedRoute>
-                <PlaceholderPage
-                  title="My applications"
-                  description="Track the status of positions and projects you applied for."
-                />
+                <MyApplicationsPage />
               </ProtectedRoute>
             }
           />
@@ -111,15 +122,20 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/my-postings/:id/edit"
+            element={
+              <ProtectedRoute>
+                <CreatePostingPage />
+              </ProtectedRoute>
+            }
+          />
           {/* US-09 "View applicants" lands here; the applicants page itself comes with US-16 */}
           <Route
             path="/my-postings/:id/applicants"
             element={
               <ProtectedRoute>
-                <PlaceholderPage
-                  title="Applicants"
-                  description="Review the students who applied to this posting and their notes."
-                />
+                <ApplicantsPage />
               </ProtectedRoute>
             }
           />
@@ -127,10 +143,7 @@ export default function App() {
             path="/notifications"
             element={
               <ProtectedRoute>
-                <PlaceholderPage
-                  title="Notifications"
-                  description="Recent updates regarding applications and project postings."
-                />
+                <NotificationsPage />
               </ProtectedRoute>
             }
           />

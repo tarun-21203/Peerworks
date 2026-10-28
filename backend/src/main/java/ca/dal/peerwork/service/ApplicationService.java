@@ -5,15 +5,20 @@ import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.application.dto.ApplicationDto;
 import ca.dal.peerwork.application.dto.ApplyPostingRequest;
 import ca.dal.peerwork.exception.DomainExceptions.AlreadyAppliedException;
+import ca.dal.peerwork.exception.DomainExceptions.ApplicationAcceptanceConflictException;
+import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotPendingException;
 import ca.dal.peerwork.exception.DomainExceptions.CannotApplyToOwnPostingException;
 import ca.dal.peerwork.exception.DomainExceptions.PostingNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.PostingNotOpenException;
 import ca.dal.peerwork.exception.DomainExceptions.UnauthorizedPostingAccessException;
+import ca.dal.peerwork.application.ApplicationStatus;
 import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingRepository;
 import ca.dal.peerwork.posting.PostingStatus;
 import ca.dal.peerwork.profile.Profile;
 import ca.dal.peerwork.profile.ProfileRepository;
+import ca.dal.peerwork.tag.dto.TagDto;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
 import java.util.List;
@@ -24,10 +29,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class ApplicationService {
 
+    static final String NEW_APPLICATION = "NEW_APPLICATION";
+    static final String APPLICATION_ACCEPTED = "APPLICATION_ACCEPTED";
+    static final String APPLICATION_NOT_SELECTED = "APPLICATION_NOT_SELECTED";
+
     private final ApplicationRepository applicationRepository;
     private final PostingRepository postingRepository;
     private final UserRepository userRepository;
     private final ProfileRepository profileRepository;
+    private final TagService tagService;
     private final NotificationService notificationService;
 
     public ApplicationService(
@@ -35,11 +45,13 @@ public class ApplicationService {
             PostingRepository postingRepository,
             UserRepository userRepository,
             ProfileRepository profileRepository,
+            TagService tagService,
             NotificationService notificationService) {
         this.applicationRepository = applicationRepository;
         this.postingRepository = postingRepository;
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
+        this.tagService = tagService;
         this.notificationService = notificationService;
     }
 
@@ -65,49 +77,21 @@ public class ApplicationService {
         Application application = new Application(posting, applicant, request.shortNote());
         Application saved = applicationRepository.save(application);
 
-        // Notify posting owner
+        // US-23: the poster hears about the new applicant; the posting leads to its applicants.
         notificationService.createNotification(
                 posting.getPoster(),
-                "NEW_APPLICATION",
+                NEW_APPLICATION,
                 applicant.getName() + " applied to your posting: \"" + posting.getTitle() + "\"",
                 posting.getId());
 
-        String department = profileRepository.findByUserId(applicantId)
-                .map(Profile::getDepartment)
-                .orElse("Student");
-
-        return new ApplicationDto(
-                saved.getId(),
-                posting.getId(),
-                posting.getTitle(),
-                applicant.getId(),
-                applicant.getName(),
-                applicant.getEmail(),
-                department,
-                saved.getMessage(),
-                saved.getStatus().name(),
-                saved.getCreatedAt());
+        return toDto(saved);
     }
 
     @Transactional(readOnly = true)
     public List<ApplicationDto> getUserApplications(Long applicantId) {
+        // US-15 AC3: the poster's contact is shared only once the application is accepted.
         return applicationRepository.findByApplicantId(applicantId).stream()
-                .map(a -> {
-                    String dept = profileRepository.findByUserId(a.getApplicant().getId())
-                            .map(Profile::getDepartment)
-                            .orElse("Student");
-                    return new ApplicationDto(
-                            a.getId(),
-                            a.getPosting().getId(),
-                            a.getPosting().getTitle(),
-                            a.getApplicant().getId(),
-                            a.getApplicant().getName(),
-                            a.getApplicant().getEmail(),
-                            dept,
-                            a.getMessage(),
-                            a.getStatus().name(),
-                            a.getCreatedAt());
-                })
+                .map(application -> toDto(application, application.getStatus() == ApplicationStatus.ACCEPTED))
                 .toList();
     }
 
@@ -121,22 +105,100 @@ public class ApplicationService {
         }
 
         return applicationRepository.findByPostingId(postingId).stream()
-                .map(a -> {
-                    String dept = profileRepository.findByUserId(a.getApplicant().getId())
-                            .map(Profile::getDepartment)
-                            .orElse("Student");
-                    return new ApplicationDto(
-                            a.getId(),
-                            a.getPosting().getId(),
-                            a.getPosting().getTitle(),
-                            a.getApplicant().getId(),
-                            a.getApplicant().getName(),
-                            a.getApplicant().getEmail(),
-                            dept,
-                            a.getMessage(),
-                            a.getStatus().name(),
-                            a.getCreatedAt());
-                })
+                .map(this::toDto)
                 .toList();
+    }
+
+    public ApplicationDto acceptApplication(Long applicationId, Long posterId) {
+        Long postingId = applicationRepository.findPostingIdById(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Posting posting = postingRepository.findByIdForUpdate(postingId)
+                .orElseThrow(() -> new PostingNotFoundException(postingId));
+
+        if (!posting.getPoster().getId().equals(posterId)) {
+            throw new UnauthorizedPostingAccessException();
+        }
+
+        Application application = applicationRepository.findByIdForUpdate(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        if (application.getStatus() != ApplicationStatus.PENDING) {
+            throw new ApplicationNotPendingException(applicationId);
+        }
+        if (applicationRepository.existsByPostingIdAndStatus(postingId, ApplicationStatus.ACCEPTED)) {
+            throw new ApplicationAcceptanceConflictException(postingId);
+        }
+
+        application.setStatus(ApplicationStatus.ACCEPTED);
+        Application saved = applicationRepository.save(application);
+        // US-22 AC1: the applicant hears they were accepted.
+        notifyOutcome(saved, posting, APPLICATION_ACCEPTED, "accepted");
+        // US-22 AC2: the posting went to someone else, so the others still waiting were not selected.
+        applicationRepository.findByPostingIdAndStatus(postingId, ApplicationStatus.PENDING).stream()
+                .filter(other -> !other.getId().equals(saved.getId()))
+                .forEach(other -> notifyOutcome(other, posting, APPLICATION_NOT_SELECTED, "not selected"));
+        return toDto(saved);
+    }
+
+    public ApplicationDto declineApplication(Long applicationId, Long posterId) {
+        Long postingId = applicationRepository.findPostingIdById(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Posting posting = postingRepository.findByIdForUpdate(postingId)
+                .orElseThrow(() -> new PostingNotFoundException(postingId));
+
+        if (!posting.getPoster().getId().equals(posterId)) {
+            throw new UnauthorizedPostingAccessException();
+        }
+
+        Application application = applicationRepository.findByIdForUpdate(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        if (application.getStatus() != ApplicationStatus.PENDING) {
+            throw new ApplicationNotPendingException(applicationId);
+        }
+
+        application.setStatus(ApplicationStatus.DECLINED);
+        Application saved = applicationRepository.save(application);
+        // US-22 AC2: the applicant hears they were not selected.
+        notifyOutcome(saved, posting, APPLICATION_NOT_SELECTED, "not selected");
+        return toDto(saved);
+    }
+
+    /** US-22: tells the applicant how the poster decided, linking to the posting. */
+    private void notifyOutcome(Application application, Posting posting, String type, String outcome) {
+        notificationService.createNotification(
+                application.getApplicant(),
+                type,
+                "You were " + outcome + " for \"" + posting.getTitle() + "\"",
+                posting.getId());
+    }
+
+    private ApplicationDto toDto(Application application) {
+        return toDto(application, false);
+    }
+
+    private ApplicationDto toDto(Application application, boolean showPosterContact) {
+        User applicant = application.getApplicant();
+        User poster = application.getPosting().getPoster();
+        Profile profile = profileRepository.findByUserId(applicant.getId()).orElse(null);
+        String department = profile == null || profile.getDepartment() == null
+                ? "Student"
+                : profile.getDepartment();
+        String bio = profile == null ? null : profile.getBio();
+        List<TagDto> interests = tagService.interestsOf(applicant.getId());
+
+        return new ApplicationDto(
+                application.getId(),
+                application.getPosting().getId(),
+                application.getPosting().getTitle(),
+                applicant.getId(),
+                applicant.getName(),
+                applicant.getEmail(),
+                department,
+                bio,
+                interests,
+                application.getMessage(),
+                application.getStatus().name(),
+                showPosterContact ? poster.getName() : null,
+                showPosterContact ? poster.getEmail() : null,
+                application.getCreatedAt());
     }
 }

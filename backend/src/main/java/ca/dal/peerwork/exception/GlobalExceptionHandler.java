@@ -1,6 +1,9 @@
 package ca.dal.peerwork.exception;
 
 import ca.dal.peerwork.exception.DomainExceptions.EmailAlreadyRegisteredException;
+import ca.dal.peerwork.exception.DomainExceptions.ApplicationAcceptanceConflictException;
+import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotPendingException;
 import ca.dal.peerwork.exception.DomainExceptions.EmailNotVerifiedException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidCredentialsException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidPasswordResetTokenException;
@@ -67,8 +70,17 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
     }
 
-    @ExceptionHandler(DomainExceptions.PostingNotFoundException.class)
+    @ExceptionHandler({
+        DomainExceptions.PostingNotFoundException.class,
+        DomainExceptions.UserNotFoundException.class
+    })
     public ResponseEntity<ApiError> handleNotFound(RuntimeException ex, HttpServletRequest request) {
+        return error(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ApplicationNotFoundException.class)
+    public ResponseEntity<ApiError> handleApplicationNotFound(
+            RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
@@ -77,7 +89,17 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
-    @ExceptionHandler({DomainExceptions.CannotApplyToOwnPostingException.class, DomainExceptions.PostingNotOpenException.class})
+    @ExceptionHandler({ApplicationAcceptanceConflictException.class, ApplicationNotPendingException.class})
+    public ResponseEntity<ApiError> handleApplicationAcceptanceConflict(
+            RuntimeException ex, HttpServletRequest request) {
+        return error(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler({
+        DomainExceptions.CannotApplyToOwnPostingException.class,
+        DomainExceptions.PostingNotOpenException.class,
+        DomainExceptions.PostingNotEditableException.class
+    })
     public ResponseEntity<ApiError> handleDomainBadRequest(RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }

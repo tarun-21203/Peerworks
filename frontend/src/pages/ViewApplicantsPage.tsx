@@ -1,0 +1,381 @@
+import { useEffect, useState } from 'react';
+import { Link as RouterLink, useParams } from 'react-router-dom';
+import {
+  Alert,
+  Avatar,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Link,
+  Stack,
+  Typography,
+} from '@mui/material';
+import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined';
+import Layout from '../components/Layout';
+import { applicationService } from '../services/applicationService';
+import { apiErrorMessage } from '../lib/api';
+import type { Application } from '../types';
+
+const cardSx = { border: '1px solid #E5E7EB', borderRadius: '12px', backgroundColor: '#FFFFFF' };
+
+type ApplicantsResult = {
+  postingId: string;
+  applicants: Application[];
+  error: string;
+};
+
+export default function ApplicantsPage() {
+  const { id } = useParams<{ id: string }>();
+  const invalidPostingId = !id || !/^[1-9]\d*$/.test(id);
+  const [result, setResult] = useState<ApplicantsResult | null>(null);
+  const [selectedApplicant, setSelectedApplicant] = useState<Application | null>(null);
+  const [acceptingId, setAcceptingId] = useState<number | null>(null);
+  const [decliningId, setDecliningId] = useState<number | null>(null);
+  const [acceptError, setAcceptError] = useState('');
+  const [acceptSuccess, setAcceptSuccess] = useState('');
+  const [declineError, setDeclineError] = useState('');
+  const [declineSuccess, setDeclineSuccess] = useState('');
+
+  useEffect(() => {
+    if (invalidPostingId || !id) return;
+
+    let active = true;
+    applicationService
+      .getPostingApplications(id)
+      .then((data) => {
+        if (active) setResult({ postingId: id, applicants: data, error: '' });
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setResult({
+            postingId: id,
+            applicants: [],
+            error: apiErrorMessage(requestError, 'Could not load applicants. Please try again.'),
+          });
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [id, invalidPostingId]);
+
+  const currentResult = result?.postingId === id ? result : null;
+  const applicants = currentResult?.applicants ?? [];
+  const error = currentResult?.error ?? '';
+  const loading = !invalidPostingId && currentResult === null;
+  const acceptedApplicantExists = applicants.some((applicant) => applicant.status === 'ACCEPTED');
+  const selectedInterests = Array.isArray(selectedApplicant?.applicantInterests)
+    ? selectedApplicant.applicantInterests
+    : null;
+
+  const handleAccept = async (applicationId: number) => {
+    setAcceptingId(applicationId);
+    setAcceptError('');
+    setAcceptSuccess('');
+    setDeclineError('');
+    setDeclineSuccess('');
+
+    try {
+      const acceptedApplication = await applicationService.acceptApplication(applicationId);
+      setResult((current) =>
+        !current || current.postingId !== id
+          ? current
+          : {
+              ...current,
+              applicants: current.applicants.map((applicant) =>
+                applicant.id === acceptedApplication.id ? acceptedApplication : applicant,
+              ),
+            },
+      );
+      setSelectedApplicant((current) =>
+        current?.id === acceptedApplication.id ? acceptedApplication : current,
+      );
+      setAcceptSuccess(`${acceptedApplication.applicantName} has been accepted.`);
+    } catch (requestError: unknown) {
+      setAcceptError(
+        apiErrorMessage(requestError, 'Could not accept this applicant. Please try again.'),
+      );
+    } finally {
+      setAcceptingId(null);
+    }
+  };
+
+  const handleDecline = async (applicationId: number) => {
+    setDecliningId(applicationId);
+    setAcceptError('');
+    setAcceptSuccess('');
+    setDeclineError('');
+    setDeclineSuccess('');
+
+    try {
+      const declinedApplication = await applicationService.declineApplication(applicationId);
+      setResult((current) =>
+        !current || current.postingId !== id
+          ? current
+          : {
+              ...current,
+              applicants: current.applicants.map((applicant) =>
+                applicant.id === declinedApplication.id ? declinedApplication : applicant,
+              ),
+            },
+      );
+      setSelectedApplicant((current) =>
+        current?.id === declinedApplication.id ? declinedApplication : current,
+      );
+      setDeclineSuccess(`${declinedApplication.applicantName} was declined.`);
+    } catch (requestError: unknown) {
+      setDeclineError(
+        apiErrorMessage(requestError, 'Could not decline this applicant. Please try again.'),
+      );
+    } finally {
+      setDecliningId(null);
+    }
+  };
+
+  return (
+    <Layout>
+      <Box sx={{ maxWidth: 960 }}>
+        <Link
+          component={RouterLink}
+          to="/my-postings"
+          underline="none"
+          sx={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 0.75,
+            color: '#1B4D3E',
+            fontWeight: 600,
+            mb: 2,
+          }}
+        >
+          <ArrowBackOutlinedIcon fontSize="small" />
+          My postings
+        </Link>
+
+        <Box sx={{ mb: 3.5 }}>
+          <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', mb: 1 }}>
+            Applicant review
+          </Typography>
+          {!loading && !error && (
+            <Typography sx={{ color: '#374151' }}>
+              {applicants.length} {applicants.length === 1 ? 'applicant' : 'applicants'}
+            </Typography>
+          )}
+        </Box>
+
+        {invalidPostingId && <Alert severity="error">Invalid posting.</Alert>}
+
+        {!invalidPostingId && loading && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+            <CircularProgress sx={{ color: '#1B4D3E' }} />
+          </Box>
+        )}
+
+        {!invalidPostingId && !loading && error && <Alert severity="error">{error}</Alert>}
+
+        {!loading && acceptError && (
+          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setAcceptError('')}>
+            {acceptError}
+          </Alert>
+        )}
+        {!loading && acceptSuccess && (
+          <Alert severity="success" sx={{ mb: 2 }} onClose={() => setAcceptSuccess('')}>
+            {acceptSuccess}
+          </Alert>
+        )}
+        {!loading && declineError && (
+          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setDeclineError('')}>
+            {declineError}
+          </Alert>
+        )}
+        {!loading && declineSuccess && (
+          <Alert severity="success" sx={{ mb: 2 }} onClose={() => setDeclineSuccess('')}>
+            {declineSuccess}
+          </Alert>
+        )}
+
+        {!invalidPostingId && !loading && !error && applicants.length === 0 && (
+          <Card elevation={0} sx={cardSx}>
+            <CardContent sx={{ p: 4, textAlign: 'center' }}>
+              <Typography sx={{ fontWeight: 700, color: '#111827', mb: 1 }}>
+                No applicants yet
+              </Typography>
+              <Typography sx={{ color: '#6B7280' }}>
+                Applicants will appear here when students apply to this posting.
+              </Typography>
+            </CardContent>
+          </Card>
+        )}
+
+        {!invalidPostingId && !loading && !error && applicants.length > 0 && (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {applicants.map((applicant) => (
+              <Card key={applicant.id} elevation={0} sx={cardSx}>
+                <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2.5 }}>
+                  <Avatar sx={{ bgcolor: '#E7F0EC', color: '#1B4D3E', fontWeight: 700 }}>
+                    {getInitials(applicant.applicantName)}
+                  </Avatar>
+                  <Box>
+                    <Typography sx={{ fontWeight: 700, color: '#111827' }}>
+                      {applicant.applicantName}
+                    </Typography>
+                    <Typography sx={{ color: '#6B7280', fontSize: '0.875rem' }}>
+                      {applicant.applicantDepartment || 'Department not provided'}
+                    </Typography>
+                  </Box>
+                  <Stack
+                    direction={{ xs: 'column', sm: 'row' }}
+                    spacing={1}
+                    sx={{ ml: 'auto', alignItems: { xs: 'stretch', sm: 'center' } }}
+                  >
+                    <Stack
+                      direction={{ xs: 'column', sm: 'row' }}
+                      spacing={{ xs: 1, sm: 4 }}
+                      sx={{ alignItems: { xs: 'stretch', sm: 'center' } }}
+                    >
+                      {applicant.status === 'PENDING' && !acceptedApplicantExists && (
+                        <Button
+                          variant="contained"
+                          disabled={acceptingId !== null || decliningId !== null}
+                          onClick={() => void handleAccept(applicant.id)}
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
+                          {acceptingId === applicant.id ? (
+                            <CircularProgress size={20} color="inherit" />
+                          ) : (
+                            'Accept'
+                          )}
+                        </Button>
+                      )}
+                      {applicant.status === 'PENDING' && (
+                        <Button
+                          variant="contained"
+                          color="error"
+                          disabled={acceptingId !== null || decliningId !== null}
+                          onClick={() => void handleDecline(applicant.id)}
+                          sx={{ color: '#FFFFFF', whiteSpace: 'nowrap' }}
+                        >
+                          {decliningId === applicant.id ? (
+                            <CircularProgress size={20} />
+                          ) : (
+                            'Decline'
+                          )}
+                        </Button>
+                      )}
+                      <Chip
+                        label={getStatusLabel(applicant.status)}
+                        color={getStatusColor(applicant.status)}
+                        size="small"
+                        sx={
+                          applicant.status === 'ACCEPTED' || applicant.status === 'DECLINED'
+                            ? { '& .MuiChip-label': { color: '#FFFFFF !important' } }
+                            : undefined
+                        }
+                      />
+                    </Stack>
+                    {applicant.status !== 'PENDING' && (
+                      <Button
+                        onClick={() => setSelectedApplicant(applicant)}
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
+                        View details
+                      </Button>
+                    )}
+                  </Stack>
+                </CardContent>
+              </Card>
+            ))}
+          </Box>
+        )}
+      </Box>
+
+      <Dialog
+        open={selectedApplicant !== null}
+        onClose={() => setSelectedApplicant(null)}
+        fullWidth
+        maxWidth="sm"
+        aria-labelledby="applicant-details-title"
+      >
+        {selectedApplicant && (
+          <>
+            <DialogTitle id="applicant-details-title" sx={{ fontWeight: 700 }}>
+              {selectedApplicant.applicantName}
+            </DialogTitle>
+            <DialogContent dividers>
+              <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+                Department
+              </Typography>
+              <Typography color="text.secondary" sx={{ mb: 2.5 }}>
+                {selectedApplicant.applicantDepartment || 'Department not provided'}
+              </Typography>
+
+              <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                Interests
+              </Typography>
+              {selectedInterests === null ? (
+                <Alert severity="warning" sx={{ mb: 2.5 }}>
+                  Applicant interests could not be loaded. Refresh the page to try again.
+                </Alert>
+              ) : selectedInterests.length > 0 ? (
+                <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mb: 2.5 }}>
+                  {selectedInterests.map((interest) => (
+                    <Chip key={interest.id} label={interest.name} />
+                  ))}
+                </Box>
+              ) : (
+                <Typography color="text.secondary" sx={{ mb: 2.5 }}>
+                  No interests provided.
+                </Typography>
+              )}
+
+              <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+                Bio
+              </Typography>
+              <Typography color="text.secondary" sx={{ whiteSpace: 'pre-wrap', mb: 2.5 }}>
+                {selectedApplicant.applicantBio || 'No bio provided.'}
+              </Typography>
+
+              <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
+                Short note
+              </Typography>
+              <Typography color="text.secondary" sx={{ whiteSpace: 'pre-wrap' }}>
+                {selectedApplicant.shortNote || 'No note provided.'}
+              </Typography>
+            </DialogContent>
+            <DialogActions sx={{ px: 3, py: 2 }}>
+              <Button onClick={() => setSelectedApplicant(null)}>Close</Button>
+            </DialogActions>
+          </>
+        )}
+      </Dialog>
+    </Layout>
+  );
+}
+
+function getStatusLabel(status: Application['status']): string {
+  return status.charAt(0) + status.slice(1).toLowerCase();
+}
+
+function getStatusColor(status: Application['status']): 'default' | 'success' | 'error' {
+  if (status === 'ACCEPTED') return 'success';
+  if (status === 'DECLINED') return 'error';
+  return 'default';
+}
+
+function getInitials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
+}

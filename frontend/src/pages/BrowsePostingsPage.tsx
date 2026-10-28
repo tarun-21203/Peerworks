@@ -243,7 +243,7 @@ export default function BrowsePostingsPage() {
             backgroundColor: '#FFFFFF',
             borderRadius: '12px',
             border: '1px solid #E5E7EB',
-            p: 6,
+            p: { xs: 3, sm: 6 },
             textAlign: 'center',
           }}
         >

@@ -25,7 +25,7 @@ public class NotificationService {
 
     @Transactional(readOnly = true)
     public List<NotificationDto> getUserNotifications(Long userId) {
-        return notificationRepository.findByUserIdOrderByCreatedAtDesc(userId).stream()
+        return notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(userId).stream()
                 .map(n -> new NotificationDto(
                         n.getId(),
                         n.getType(),
@@ -50,7 +50,7 @@ public class NotificationService {
     }
 
     public void markAllAsRead(Long userId) {
-        List<Notification> list = notificationRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        List<Notification> list = notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(userId);
         for (Notification n : list) {
             n.setRead(true);
         }

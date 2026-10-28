@@ -1,11 +1,15 @@
 package ca.dal.peerwork.service;
 
+import ca.dal.peerwork.application.Application;
 import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.application.ApplicationRepository.PostingApplicantCount;
 import ca.dal.peerwork.application.ApplicationStatus;
+import ca.dal.peerwork.exception.DomainExceptions.PostingNotEditableException;
 import ca.dal.peerwork.exception.DomainExceptions.PostingNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.UnauthorizedPostingAccessException;
 import ca.dal.peerwork.posting.CommitmentType;
 import ca.dal.peerwork.posting.Posting;
+import ca.dal.peerwork.posting.PostingPublishedEvent;
 import ca.dal.peerwork.posting.PostingRepository;
 import ca.dal.peerwork.posting.PostingStatus;
 import ca.dal.peerwork.posting.dto.CreatePostingRequest;
@@ -20,6 +24,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,18 +37,21 @@ public class PostingService {
     private final ApplicationRepository applicationRepository;
     private final UserRepository userRepository;
     private final ProfileService profileService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public PostingService(
             PostingRepository postingRepository,
             ProfileRepository profileRepository,
             ApplicationRepository applicationRepository,
             UserRepository userRepository,
-            ProfileService profileService) {
+            ProfileService profileService,
+            ApplicationEventPublisher eventPublisher) {
         this.postingRepository = postingRepository;
         this.profileRepository = profileRepository;
         this.applicationRepository = applicationRepository;
         this.userRepository = userRepository;
         this.profileService = profileService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -84,10 +92,15 @@ public class PostingService {
 
         boolean hasApplied = false;
         boolean isOwner = false;
+        boolean isDeclinedApplicant = false;
 
         if (currentUserId != null) {
-            hasApplied = applicationRepository.existsByPostingIdAndApplicantId(postingId, currentUserId);
             isOwner = posting.getPoster().getId().equals(currentUserId);
+            Application application = applicationRepository
+                    .findByPostingIdAndApplicantId(postingId, currentUserId)
+                    .orElse(null);
+            hasApplied = application != null;
+            isDeclinedApplicant = application != null && application.getStatus() == ApplicationStatus.DECLINED;
         }
 
         return new PostingDetailDto(
@@ -103,7 +116,7 @@ public class PostingService {
                 posting.getPoster().getId(),
                 posting.getPoster().getName(),
                 department,
-                posting.getPoster().getEmail(),
+                isDeclinedApplicant ? null : posting.getPoster().getEmail(),
                 posting.getCreatedAt(),
                 hasApplied,
                 isOwner);
@@ -132,7 +145,43 @@ public class PostingService {
                 request.compensation());
 
         Posting saved = postingRepository.save(posting);
+        // US-21: the posting is live; students whose interests match get notified.
+        eventPublisher.publishEvent(new PostingPublishedEvent(saved.getId()));
         return getPostingDetails(saved.getId(), posterId);
+    }
+
+    /** US-10 AC1: the poster updates an open posting; the create-posting field rules still apply. */
+    public PostingDetailDto updatePosting(Long postingId, CreatePostingRequest request, Long posterId) {
+        Posting posting = findOwnPosting(postingId, posterId);
+        if (posting.getStatus() != PostingStatus.OPEN) {
+            throw new PostingNotEditableException();
+        }
+
+        CommitmentType commitment = parseCommitmentType(request.commitmentType());
+        posting.setTitle(request.title());
+        posting.setDescription(request.description());
+        posting.setSkillNeeded(request.skillNeeded());
+        posting.setDomain(request.domain());
+        posting.setTimeCommitment(request.timeCommitment());
+        posting.setCommitmentType(commitment != null ? commitment : posting.getCommitmentType());
+        posting.setCompensation(request.compensation());
+        return getPostingDetails(posting.getId(), posterId);
+    }
+
+    /** US-10 AC2: the poster closes their posting, which removes it from the feed and stops applications. */
+    public PostingDetailDto closePosting(Long postingId, Long posterId) {
+        Posting posting = findOwnPosting(postingId, posterId);
+        posting.setStatus(PostingStatus.CLOSED);
+        return getPostingDetails(posting.getId(), posterId);
+    }
+
+    private Posting findOwnPosting(Long postingId, Long posterId) {
+        Posting posting = postingRepository.findById(postingId)
+                .orElseThrow(() -> new PostingNotFoundException(postingId));
+        if (!posting.getPoster().getId().equals(posterId)) {
+            throw new UnauthorizedPostingAccessException();
+        }
+        return posting;
     }
 
     /** US-09: the poster's own postings, newest first, with status, applicants and how many to review. */

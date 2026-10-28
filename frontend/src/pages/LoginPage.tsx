@@ -22,8 +22,8 @@ export default function LoginPage() {
     setError(null);
     setBusy(true);
     try {
-      await login(email.trim(), password);
-      navigate(afterLoginPath(state), { replace: true });
+      const user = await login(email.trim(), password);
+      navigate(afterLoginPath(state, user.role), { replace: true });
     } catch (err) {
       setError(apiErrorMessage(err, 'Log in failed. Please try again.'));
     } finally {

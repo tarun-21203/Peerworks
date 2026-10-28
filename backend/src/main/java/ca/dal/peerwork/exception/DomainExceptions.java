@@ -35,6 +35,30 @@ public final class DomainExceptions {
         }
     }
 
+    public static class ApplicationNotFoundException extends RuntimeException {
+        public ApplicationNotFoundException(Long id) {
+            super("Application not found with id: " + id);
+        }
+    }
+
+    public static class ApplicationNotPendingException extends RuntimeException {
+        public ApplicationNotPendingException(Long id) {
+            super("Application is not pending with id: " + id);
+        }
+    }
+
+    public static class ApplicationAcceptanceConflictException extends RuntimeException {
+        public ApplicationAcceptanceConflictException(Long postingId) {
+            super("An application has already been accepted for posting with id: " + postingId);
+        }
+    }
+
+    public static class UserNotFoundException extends RuntimeException {
+        public UserNotFoundException(Long id) {
+            super("User not found with id: " + id);
+        }
+    }
+
     public static class CannotApplyToOwnPostingException extends RuntimeException {
         public CannotApplyToOwnPostingException() {
             super("You cannot apply to your own posting.");
@@ -50,6 +74,12 @@ public final class DomainExceptions {
     public static class PostingNotOpenException extends RuntimeException {
         public PostingNotOpenException() {
             super("This posting is no longer open for applications.");
+        }
+    }
+
+    public static class PostingNotEditableException extends RuntimeException {
+        public PostingNotEditableException() {
+            super("Only open postings can be edited.");
         }
     }
 

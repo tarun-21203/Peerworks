@@ -294,11 +294,49 @@ createdAt = current server timestamp
 
 The frontend must not be trusted to provide the poster identity.
 
+Rules: `title`, `description`, `skillNeeded`, `domain`, `timeCommitment` and
+`commitmentType` are required, and `compensation` must be greater than 0. A missing
+field is rejected with `400` and named in `fieldErrors` (see Standard Response Format).
+Only a student with an active profile (a department and at least one interest, as for
+`profileComplete`) can publish; otherwise the response is `403` with
+`"Please complete your profile first."`. For `ONE_TIME` postings the compensation is a
+total flat fee; for the other commitment types it is per hour.
+
+Publishing also notifies the students whose interests or skills match the posting
+(see Matching-Posting Notifications).
+
 ### Get Current User's Postings
 
 ```http
 GET /api/v1/postings/my
 ```
+
+Returns the current user's postings, newest first, each with its status and
+how many students applied:
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": 12,
+      "title": "Help preparing for a Java interview",
+      "skillNeeded": "Java",
+      "domain": "Software",
+      "timeCommitment": "2 hrs/week",
+      "commitmentType": "PART_TIME",
+      "compensation": 20.00,
+      "status": "OPEN",
+      "createdAt": "2026-10-21T15:02:11Z",
+      "applicantCount": 2,
+      "toReviewCount": 1
+    }
+  ]
+}
+```
+
+`status` is `OPEN`, `FILLED` or `CLOSED`. `toReviewCount` counts applications that are
+still `PENDING`. A user with no postings gets an empty list.
 
 ### Update Posting
 
@@ -306,7 +344,21 @@ GET /api/v1/postings/my
 PUT /api/v1/postings/{postingId}
 ```
 
-Only the owner of the posting can update it.
+Only the owner of the posting can update it; anyone else gets `403`. The body
+and the field rules are the same as Create Posting, with field errors in the same
+`400` format. Only `OPEN` postings can be edited; editing a closed or filled posting
+returns `400` with `"Only open postings can be edited."`. Returns the updated posting.
+
+### Close Posting
+
+```http
+POST /api/v1/postings/{postingId}/close
+```
+
+Sets the posting to `CLOSED`. Only the owner can close it; anyone else gets
+`403`. A closed posting no longer appears in `GET /api/v1/postings`, and applying to it
+returns `400` with `"This posting is no longer open for applications."`. Returns the
+closed posting.
 
 ## 9. Application APIs
 
@@ -332,13 +384,34 @@ postingId   = URL parameter
 status      = PENDING
 ```
 
+Applying notifies the poster with a `NEW_APPLICATION` notification whose `relatedId` is
+the posting, so it opens that posting's applicants. A refused application (closed
+posting, own posting, or applying twice) notifies nobody.
+
 ### Get Current User's Applications
 
 ```http
 GET /api/v1/applications/my
 ```
 
-This endpoint powers the My Applications page.
+This endpoint powers the My Applications page. Applications come back newest
+first with `status` = `PENDING`, `ACCEPTED` or `DECLINED` (shown to the
+student as "Not selected").
+
+US-15: `posterName` and `posterEmail` are filled only when the application is
+`ACCEPTED`; they are `null` while pending or declined.
+
+```json
+{
+  "id": 7,
+  "postingId": 12,
+  "postingTitle": "Website Development Help",
+  "status": "ACCEPTED",
+  "posterName": "Sarah Chen",
+  "posterEmail": "sarah@dal.ca",
+  "createdAt": "2026-10-03T10:00:00Z"
+}
+```
 
 ### Get Applicants for a Posting
 
@@ -348,27 +421,87 @@ GET /api/v1/postings/{postingId}/applications
 
 Only the posting owner can access this endpoint.
 
+Each application includes the applicant's name, department, bio, interest tags, and short note so
+the poster can review their details. Profile fields are returned as `applicantDepartment`,
+`applicantBio`, and `applicantInterests`; interests are tag objects with `id` and `name`.
+
+```json
+{
+  "data": [
+    {
+      "applicantName": "Jordan Lee",
+      "applicantDepartment": "Computer Science",
+      "applicantBio": "I enjoy building accessible web applications.",
+      "applicantInterests": [
+        { "id": 4, "name": "Web Development" }
+      ],
+      "shortNote": "I have experience with React."
+    }
+  ]
+}
+```
+
 ### Accept Application
 
 ```http
-PUT /api/v1/applications/{applicationId}/accept
+POST /api/v1/applications/{applicationId}/accept
 ```
 
 ### Decline Application
 
 ```http
-PUT /api/v1/applications/{applicationId}/decline
+POST /api/v1/applications/{applicationId}/decline
 ```
 
 The backend must verify that the authenticated user owns the posting associated with the application.
+
+Accepting notifies the applicant that they were accepted, and every other applicant still
+pending on that posting that they were not selected. Declining notifies the applicant that
+they were not selected (see Notification APIs).
 
 ## 10. Notification APIs
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| `GET` | `/api/v1/notifications` | Get notifications |
+| `GET` | `/api/v1/notifications` | Get notifications, newest first |
+| `GET` | `/api/v1/notifications/unread-count` | Count unread notifications (sidebar badge) |
 | `PUT` | `/api/v1/notifications/{notificationId}/read` | Mark one notification as read |
 | `PUT` | `/api/v1/notifications/read-all` | Mark all notifications as read |
+
+Each notification has a `type`, and `relatedId` points to the item it is about:
+
+| `type` | Sent when | `relatedId` |
+|---|---|---|
+| `NEW_APPLICATION` | A student applies to the recipient's posting (US-23) | Posting id |
+| `POSTING_MATCH` | A new posting matches the recipient's interests or skills (US-21) | Posting id |
+| `APPLICATION_ACCEPTED` | The poster accepts the recipient's application (US-22) | Posting id |
+| `APPLICATION_NOT_SELECTED` | The poster declines the recipient's application, or accepts another applicant while it is still pending (US-22) | Posting id |
+
+### Matching-Posting Notifications
+
+When a new posting goes live (`POST /api/v1/postings`), every student with an
+interest or skill tag equal to the posting's `domain` or `skillNeeded` receives a
+`POSTING_MATCH` notification. For example, a posting with skill needed `DBMS`
+notifies students who picked the `DBMS` interest or the `DBMS` skill. Matching
+uses the shared tag lists and ignores letter case. The poster is never notified
+about their own posting, students with no matching tag are not notified, and
+editing a posting later does not notify again.
+
+```json
+{
+  "id": 41,
+  "type": "POSTING_MATCH",
+  "message": "New Software posting matches your profile: \"Website Development Help\"",
+  "isRead": false,
+  "relatedId": 12,
+  "createdAt": "2026-10-25T17:40:03Z"
+}
+```
+
+Delivery window: the notification is saved as soon as the posting is published,
+before the create request returns. The frontend re-checks
+`/notifications/unread-count` every 30 seconds and whenever the tab becomes
+visible again, so a matching student sees it within 30 seconds.
 
 ## 11. Admin APIs
 
@@ -422,17 +555,19 @@ Example dashboard response data:
 │   ├── GET /my
 │   ├── GET /{id}
 │   ├── PUT /{id}
+│   ├── POST /{id}/close
 │   └── /{id}/applications
 │       ├── POST /
 │       └── GET /
 │
 ├── applications
 │   ├── GET /my
-│   ├── PUT /{id}/accept
-│   └── PUT /{id}/decline
+│   ├── POST /{id}/accept
+│   └── POST /{id}/decline
 │
 ├── notifications
 │   ├── GET /
+│   ├── GET /unread-count
 │   ├── PUT /{id}/read
 │   └── PUT /read-all
 │
@@ -460,6 +595,8 @@ Authorization: Bearer eyJhbGciOi...
 ## 14. Authorization Rules
 
 ### Posting Ownership
+
+Applies to updating (`PUT /postings/{id}`) and closing (`POST /postings/{id}/close`).
 
 ```text
 User
@@ -514,21 +651,29 @@ ROLE_ADMIN?
 
 ```json
 {
-  "success": false,
-  "message": "Posting not found",
-  "errorCode": "POSTING_NOT_FOUND"
+  "timestamp": "2026-10-21T15:02:11Z",
+  "status": 404,
+  "error": "Not Found",
+  "message": "Posting not found with id: 101",
+  "path": "/api/v1/postings/101"
 }
 ```
 
 ### Validation Error
 
+A `400` for invalid request fields also includes `fieldErrors`, one message per field,
+so a form can show each message under its field:
+
 ```json
 {
-  "success": false,
-  "message": "Validation failed",
-  "errors": {
-    "title": "Title is required",
-    "compensation": "Compensation must be greater than 0"
+  "timestamp": "2026-10-21T15:02:11Z",
+  "status": 400,
+  "error": "Bad Request",
+  "message": "skillNeeded: Skill needed is required; compensation: Compensation is required",
+  "path": "/api/v1/postings",
+  "fieldErrors": {
+    "skillNeeded": "Skill needed is required",
+    "compensation": "Compensation is required"
   }
 }
 ```

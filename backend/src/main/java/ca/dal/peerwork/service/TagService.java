@@ -11,8 +11,12 @@ import ca.dal.peerwork.tag.UserSkill;
 import ca.dal.peerwork.tag.UserSkillRepository;
 import ca.dal.peerwork.tag.dto.TagDto;
 import ca.dal.peerwork.tag.dto.TagOptionsResponse;
+import java.util.Arrays;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -88,6 +92,27 @@ public class TagService {
     @Transactional(readOnly = true)
     public boolean hasInterests(Long userId) {
         return userInterestRepository.existsByUserId(userId);
+    }
+
+    /**
+     * US-21: ids of the students whose interest or skill tags include any of
+     * these names, e.g. a posting's domain and skill needed. Letter case and
+     * extra spaces are ignored; empty names match nobody.
+     */
+    @Transactional(readOnly = true)
+    public Set<Long> usersTaggedWith(String... names) {
+        List<String> keys = Arrays.stream(names)
+                .filter(Objects::nonNull)
+                .map(name -> normalize(name).toLowerCase(Locale.ROOT))
+                .filter(name -> !name.isEmpty())
+                .distinct()
+                .toList();
+        if (keys.isEmpty()) {
+            return Set.of();
+        }
+        Set<Long> userIds = new LinkedHashSet<>(userInterestRepository.findUserIdsByInterestNames(keys));
+        userIds.addAll(userSkillRepository.findUserIdsBySkillNames(keys));
+        return userIds;
     }
 
     /** Replaces the user's tags; unknown ids are rejected before anything changes. */

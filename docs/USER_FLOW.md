@@ -97,16 +97,36 @@ The user can review application details and status changes.
 
 ## 6. My Postings
 
-The My Postings page retrieves postings created by the authenticated user.
+The My Postings page retrieves postings created by the authenticated user, newest
+first.
 
 The poster can:
 
-1. View created postings.
-2. View open/filled status.
-3. View applicant count.
-4. Open the applicant list.
-5. Review applicant profiles and notes.
-6. Accept or decline an application.
+1. View created postings, each with its open, filled or closed status.
+2. View the applicant count and how many applications are still to review.
+3. Open the applicant list for a posting.
+4. Open the posting itself.
+5. Edit or close an open posting.
+6. Review applicant profiles and notes, and accept or decline an application.
+
+A student with no postings sees a message and a link to **Create posting**.
+
+### Creating, Editing and Closing a Posting
+
+```text
+Create posting
+   ↓
+Fill in title, skill needed, description, time commitment, compensation
+   ↓
+Publish → missing fields are marked; an incomplete profile cannot publish
+   ↓
+Posting is OPEN and shows in other students' feed
+   ↓
+My Postings → Edit (same form, prefilled, open postings only)
+           → Close posting (asks to confirm)
+                 ↓
+           CLOSED: leaves the feed and takes no applications
+```
 
 ## 7. Application Review
 
@@ -151,10 +171,15 @@ The Notifications page retrieves notifications for the authenticated user.
 
 Users can:
 
-- View all notifications.
-- Filter unread/read notifications.
-- Mark an individual notification as read.
+- View all notifications, newest first.
+- Tell unread notifications apart: they are tinted, bold and carry a dot.
+- Select a notification to open what it is about and mark it as read: a matching
+  posting opens that posting, a new applicant opens Applicant Review for the
+  posting, and an accepted or not-selected result opens My Applications.
 - Mark all notifications as read.
+
+The sidebar badge shows the unread count. It re-checks every 30 seconds, when the
+tab becomes visible again, and as soon as notifications are read.
 
 ## 10. Navigation Structure
 
@@ -178,7 +203,8 @@ My Applications
 
 My Postings
 ├── Open
-└── Filled
+├── Filled
+└── Closed
 
 Profile
 ├── View / Edit

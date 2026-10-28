@@ -126,10 +126,11 @@ npm install
 npm run dev            # http://localhost:5173
 ```
 
-Typecheck and production build:
+Typecheck, component tests (Vitest + Testing Library) and production build:
 
 ```bash
 npx tsc --noEmit
+npm test
 npm run build
 ```
 
@@ -155,6 +156,31 @@ npm run build
   `feat(auth): email verification (US-01)`.
 - One feature branch and MR per story; follow-up hardening gets its own
   branch/MR.
+
+## Test-Driven Development (TDD)
+
+Stories US-25–US-27 were written test-after and are not claimed as TDD.
+From US-28 onward, each story follows TDD: the failing test commit comes
+first, then the implementation commit, then this record.
+
+- US-28 (Overview): test-first commit `770286b`
+  (`AdminOverviewIntegrationTest`, 5 tests: overview counts with matches =
+  ACCEPTED applications only, empty-database zero counts, counts moving live
+  after a posting and an acceptance, student 403, anonymous 401; its branch
+  pipeline #461877 failed on backend-test as expected before
+  implementation). Implementation commits `9b7279b` (backend:
+  `GET /admin/overview`) and `52725e9` (frontend: overview cards on the
+  admin home page).
+- US-15 (Track my applications): test-first commit `7068fce`
+  (`MyApplicationsIntegrationTest`, 4 tests: only my applications, newest
+  first, with status; poster name and email once accepted; null contact
+  while pending or declined; anonymous 401. `MyApplicationsPage.test.tsx`,
+  6 tests: status labels, "Not selected" for declined, mailto contact on
+  accepted cards only, title opens the posting, empty state. The contact
+  and navigation tests failed before implementation). Implementation
+  commits `b5be7ec` and `807cc72` (backend: poster contact on
+  `GET /applications/my`, accepted only), `c0f075b` and `fbc0bf1`
+  (frontend: contact box and link to the posting).
 
 ## Project layout
 

@@ -7,7 +7,8 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
-    List<Notification> findByUserIdOrderByCreatedAtDesc(Long userId);
+    /** Newest first; the id breaks ties between notifications saved in the same second. */
+    List<Notification> findByUserIdOrderByCreatedAtDescIdDesc(Long userId);
 
     long countByUserIdAndIsReadFalse(Long userId);
 }

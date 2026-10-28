@@ -17,6 +17,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -58,6 +59,23 @@ public class PostingController {
         PostingDetailDto created = postingService.createPosting(request, currentUserId);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Posting created successfully", created));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<PostingDetailDto>> updatePosting(
+            @PathVariable Long id,
+            @Valid @RequestBody CreatePostingRequest request,
+            @AuthenticationPrincipal Long currentUserId) {
+        PostingDetailDto updated = postingService.updatePosting(id, request, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("Posting updated successfully", updated));
+    }
+
+    @PostMapping("/{id}/close")
+    public ResponseEntity<ApiResponse<PostingDetailDto>> closePosting(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Long currentUserId) {
+        PostingDetailDto closed = postingService.closePosting(id, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("Posting closed", closed));
     }
 
     @PostMapping("/{id}/applications")
