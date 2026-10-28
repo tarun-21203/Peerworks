@@ -512,6 +512,37 @@ Posting details (`GET /api/v1/postings/{id}`) include `myApplicationId`, the vie
 application on that posting (null if they have not applied), so the applicant can open the
 conversation.
 
+### My Conversations (US-30)
+
+```http
+GET /api/v1/conversations
+```
+
+Lists the signed-in student's conversations, as poster or applicant, the one with the newest
+message first. An application nobody has written about yet is not listed. `unread` is true
+when the other person sent a message the reader has not read; the reader's own messages never
+make a conversation unread.
+
+Opening a conversation (`GET /api/v1/applications/{applicationId}/messages`) marks it as read
+for the reader, and sending a message marks it as read for the sender. Reading is tracked by
+message id per person, so one person reading does not change the other's unread state.
+
+Response data:
+
+```json
+[
+  {
+    "applicationId": 7,
+    "postingId": 3,
+    "postingTitle": "Tutor for CSCI 2110",
+    "otherPersonName": "Sarah Chen",
+    "lastMessage": "Evenings are perfect.",
+    "lastMessageAt": "2026-10-28T17:45:35Z",
+    "unread": true
+  }
+]
+```
+
 ## 10. Notification APIs
 
 | Method | Endpoint | Purpose |
@@ -620,6 +651,9 @@ Example dashboard response data:
 │   └── /{id}/messages
 │       ├── GET /
 │       └── POST /
+│
+├── conversations
+│   └── GET /
 │
 ├── notifications
 │   ├── GET /

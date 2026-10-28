@@ -165,6 +165,18 @@ sharing contact details:
   reason, and no new messages can be sent. The accepted applicant and the poster can
   keep messaging.
 
+### My Conversations
+
+**Messages** in the sidebar lists every conversation the student is part of, as poster or
+applicant:
+
+- Each one shows the posting title, the other person's name and the latest message, the one
+  with the newest message first.
+- Conversations with a message the student has not read yet are tinted, bold and carry a dot.
+- Selecting a conversation opens it in full and marks it as read; it shows as unread again
+  when the other person writes.
+- A student with no conversations yet is told how to start one.
+
 ## 8. Profile
 
 The Profile page opens from **Profile** in the sidebar and allows a student to:
@@ -226,6 +238,9 @@ Profile
 ├── Interests
 ├── Skills
 └── Activity
+
+Messages
+└── My conversations
 
 Notifications
 ├── All
