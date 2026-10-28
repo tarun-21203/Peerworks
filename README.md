@@ -195,6 +195,17 @@ first, then the implementation commit, then this record.
   `64d1330` (`myApplicationId` on posting details), `0156fad` (conversation
   screen) and `90c6fbc` (Message buttons on the posting and in Applicant
   Review).
+- US-30 (View my conversations): test-first commit `7f5bc2e`
+  (`ConversationListIntegrationTest`, 7 tests: my conversations newest first
+  with posting title, other person and latest message, applications without
+  messages not listed, only the poster and the applicant see it, unread for
+  the other person's message but not my own, opening marks it read until the
+  next message, reading is per person, anonymous 401; its branch pipeline
+  #462342 failed on backend-test as expected before implementation). Further
+  test-first commit `08a9070` (Messages page and sidebar link).
+  Implementation commits `b9cf6d9` (V9 last read message per person),
+  `8d01813` (`GET /conversations` with unread flag, marked read on opening)
+  and `b010106` (Messages page in the sidebar).
 
 ## Project layout
 
