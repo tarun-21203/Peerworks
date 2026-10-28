@@ -560,6 +560,28 @@ Each notification has a `type`, and `relatedId` points to the item it is about:
 | `POSTING_MATCH` | A new posting matches the recipient's interests or skills (US-21) | Posting id |
 | `APPLICATION_ACCEPTED` | The poster accepts the recipient's application (US-22) | Posting id |
 | `APPLICATION_NOT_SELECTED` | The poster declines the recipient's application, or accepts another applicant while it is still pending (US-22) | Posting id |
+| `NEW_MESSAGE` | The other person in a conversation sends the recipient a message (US-31) | Application id |
+
+### New-Message Notifications (US-31)
+
+Sending a message (`POST /api/v1/applications/{applicationId}/messages`) gives the other
+person a `NEW_MESSAGE` notification; the sender gets none. Its `relatedId` is the application
+id, so it opens `/applications/{applicationId}/messages`. A conversation has at most one unread
+`NEW_MESSAGE` notification per person: further messages before it is read do not add more.
+Opening the conversation (`GET /api/v1/applications/{applicationId}/messages`) marks it read,
+and the next message after that notifies again. Message notifications are listed with the
+other notifications and count toward `/notifications/unread-count`.
+
+```json
+{
+  "id": 52,
+  "type": "NEW_MESSAGE",
+  "message": "Sarah Chen sent you a message about \"Tutor for CSCI 2110\"",
+  "isRead": false,
+  "relatedId": 7,
+  "createdAt": "2026-10-28T17:45:35Z"
+}
+```
 
 ### Matching-Posting Notifications
 

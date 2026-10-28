@@ -202,8 +202,12 @@ Users can:
 - Tell unread notifications apart: they are tinted, bold and carry a dot.
 - Select a notification to open what it is about and mark it as read: a matching
   posting opens that posting, a new applicant opens Applicant Review for the
-  posting, and an accepted or not-selected result opens My Applications.
+  posting, an accepted or not-selected result opens My Applications, and a new
+  message opens that conversation.
 - Mark all notifications as read.
+
+A new message notifies the other person in the conversation once until they read it;
+opening the conversation also reads its notification, so the next message notifies again.
 
 The sidebar badge shows the unread count. It re-checks every 30 seconds, when the
 tab becomes visible again, and as soon as notifications are read.
