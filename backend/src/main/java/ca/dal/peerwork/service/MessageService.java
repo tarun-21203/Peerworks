@@ -12,13 +12,16 @@ import ca.dal.peerwork.message.ConversationRepository;
 import ca.dal.peerwork.message.Message;
 import ca.dal.peerwork.message.MessageRepository;
 import ca.dal.peerwork.message.dto.ConversationDto;
+import ca.dal.peerwork.message.dto.ConversationSummaryDto;
 import ca.dal.peerwork.message.dto.MessageDto;
 import ca.dal.peerwork.message.dto.SendMessageRequest;
 import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingStatus;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
  * US-29 "Message About an Application": the poster and the applicant talk about one application.
  * Nobody else can read or write (AC 2), and once the application is declined or the posting went
  * to someone else, the conversation can still be read but takes no new messages (AC 3).
+ * US-30 "View My Conversations": the user's conversations in one list, with unread ones marked.
  */
 @Service
 @Transactional
@@ -50,15 +54,21 @@ public class MessageService {
         this.userRepository = userRepository;
     }
 
-    /** AC 1 and AC 3: the full conversation, oldest message first, even before anyone has written. */
-    @Transactional(readOnly = true)
+    /**
+     * AC 1 and AC 3: the full conversation, oldest message first, even before anyone has written.
+     * Opening it marks it as read for the reader (US-30 AC 3).
+     */
     public ConversationDto getConversation(Long applicationId, Long userId) {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
         requireParticipant(application, userId);
 
         String readOnlyReason = readOnlyReason(application);
-        List<MessageDto> messages = messageRepository.findByApplicationId(applicationId).stream()
+        List<Message> saved = messageRepository.findByApplicationId(applicationId);
+        if (!saved.isEmpty()) {
+            saved.get(0).getConversation().markReadBy(userId, saved.get(saved.size() - 1).getId());
+        }
+        List<MessageDto> messages = saved.stream()
                 .map(message -> toDto(message, userId))
                 .toList();
         Posting posting = application.getPosting();
@@ -86,7 +96,33 @@ public class MessageService {
         Conversation conversation = conversationRepository.findByApplicationId(applicationId)
                 .orElseGet(() -> conversationRepository.save(new Conversation(application)));
         Message saved = messageRepository.save(new Message(conversation, sender, request.body().trim()));
+        // The sender has seen the conversation up to their own message.
+        conversation.markReadBy(senderId, saved.getId());
         return toDto(saved, senderId);
+    }
+
+    /**
+     * US-30 AC 1 and AC 2: the user's conversations, the one with the newest message first, each with
+     * its latest message and whether the other person wrote something the user has not read.
+     */
+    @Transactional(readOnly = true)
+    public List<ConversationSummaryDto> listConversations(Long userId) {
+        Set<Long> unread = new HashSet<>(messageRepository.findUnreadConversationIdsForUser(userId));
+        return messageRepository.findLatestPerConversationForUser(userId).stream()
+                .map(latest -> {
+                    Conversation conversation = latest.getConversation();
+                    Application application = conversation.getApplication();
+                    Posting posting = application.getPosting();
+                    return new ConversationSummaryDto(
+                            application.getId(),
+                            posting.getId(),
+                            posting.getTitle(),
+                            otherPerson(application, userId).getName(),
+                            latest.getBody(),
+                            latest.getCreatedAt(),
+                            unread.contains(conversation.getId()));
+                })
+                .toList();
     }
 
     private void requireParticipant(Application application, Long userId) {
