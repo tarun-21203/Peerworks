@@ -394,7 +394,24 @@ posting, own posting, or applying twice) notifies nobody.
 GET /api/v1/applications/my
 ```
 
-This endpoint powers the My Applications page.
+This endpoint powers the My Applications page. Applications come back newest
+first with `status` = `PENDING`, `ACCEPTED` or `DECLINED` (shown to the
+student as "Not selected").
+
+US-15: `posterName` and `posterEmail` are filled only when the application is
+`ACCEPTED`; they are `null` while pending or declined.
+
+```json
+{
+  "id": 7,
+  "postingId": 12,
+  "postingTitle": "Website Development Help",
+  "status": "ACCEPTED",
+  "posterName": "Sarah Chen",
+  "posterEmail": "sarah@dal.ca",
+  "createdAt": "2026-10-03T10:00:00Z"
+}
+```
 
 ### Get Applicants for a Posting
 

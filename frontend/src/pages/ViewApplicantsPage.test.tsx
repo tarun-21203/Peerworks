@@ -34,6 +34,8 @@ function applicant(overrides: Partial<Application>): Application {
     applicantInterests: [],
     shortNote: 'I can help.',
     status: 'PENDING',
+    posterName: null,
+    posterEmail: null,
     createdAt: new Date().toISOString(),
     ...overrides,
   };

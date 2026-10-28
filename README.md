@@ -171,6 +171,16 @@ first, then the implementation commit, then this record.
   implementation). Implementation commits `9b7279b` (backend:
   `GET /admin/overview`) and `52725e9` (frontend: overview cards on the
   admin home page).
+- US-15 (Track my applications): test-first commit `7068fce`
+  (`MyApplicationsIntegrationTest`, 4 tests: only my applications, newest
+  first, with status; poster name and email once accepted; null contact
+  while pending or declined; anonymous 401. `MyApplicationsPage.test.tsx`,
+  6 tests: status labels, "Not selected" for declined, mailto contact on
+  accepted cards only, title opens the posting, empty state. The contact
+  and navigation tests failed before implementation). Implementation
+  commits `b5be7ec` and `807cc72` (backend: poster contact on
+  `GET /applications/my`, accepted only), `c0f075b` and `fbc0bf1`
+  (frontend: contact box and link to the posting).
 - US-29 (Message about an application): test-first commit `8b49eae`
   (`ApplicationMessagingIntegrationTest`, 10 tests: the first message on a
   pending application starts the conversation and the poster can read it,
