@@ -30,6 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Nobody else can read or write (AC 2), and once the application is declined or the posting went
  * to someone else, the conversation can still be read but takes no new messages (AC 3).
  * US-30 "View My Conversations": the user's conversations in one list, with unread ones marked.
+ * US-31 "Notified of New Messages": a message notifies the other person, once per unread conversation.
  */
 @Service
 @Transactional
@@ -37,26 +38,30 @@ public class MessageService {
 
     static final String DECLINED_REASON = "This application was declined.";
     static final String FILLED_BY_SOMEONE_ELSE_REASON = "This posting was filled by someone else.";
+    static final String NEW_MESSAGE = "NEW_MESSAGE";
 
     private final ApplicationRepository applicationRepository;
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     public MessageService(
             ApplicationRepository applicationRepository,
             ConversationRepository conversationRepository,
             MessageRepository messageRepository,
-            UserRepository userRepository) {
+            UserRepository userRepository,
+            NotificationService notificationService) {
         this.applicationRepository = applicationRepository;
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.userRepository = userRepository;
+        this.notificationService = notificationService;
     }
 
     /**
      * AC 1 and AC 3: the full conversation, oldest message first, even before anyone has written.
-     * Opening it marks it as read for the reader (US-30 AC 3).
+     * Opening it marks it as read for the reader (US-30 AC 3), along with its notification (US-31).
      */
     public ConversationDto getConversation(Long applicationId, Long userId) {
         Application application = applicationRepository.findById(applicationId)
@@ -68,6 +73,7 @@ public class MessageService {
         if (!saved.isEmpty()) {
             saved.get(0).getConversation().markReadBy(userId, saved.get(saved.size() - 1).getId());
         }
+        notificationService.markAsReadFor(userId, NEW_MESSAGE, applicationId);
         List<MessageDto> messages = saved.stream()
                 .map(message -> toDto(message, userId))
                 .toList();
@@ -98,6 +104,7 @@ public class MessageService {
         Message saved = messageRepository.save(new Message(conversation, sender, request.body().trim()));
         // The sender has seen the conversation up to their own message.
         conversation.markReadBy(senderId, saved.getId());
+        notifyRecipient(application, sender);
         return toDto(saved, senderId);
     }
 
@@ -123,6 +130,16 @@ public class MessageService {
                             unread.contains(conversation.getId()));
                 })
                 .toList();
+    }
+
+    /** US-31 AC 1: one unread notification per conversation, however many messages arrive before it is read. */
+    private void notifyRecipient(Application application, User sender) {
+        User recipient = otherPerson(application, sender.getId());
+        if (notificationService.hasUnread(recipient.getId(), NEW_MESSAGE, application.getId())) {
+            return;
+        }
+        String message = sender.getName() + " sent you a message about \"" + application.getPosting().getTitle() + "\"";
+        notificationService.createNotification(recipient, NEW_MESSAGE, message, application.getId());
     }
 
     private void requireParticipant(Application application, Long userId) {

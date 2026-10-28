@@ -23,6 +23,18 @@ public class NotificationService {
         notificationRepository.save(notification);
     }
 
+    /** Whether the user still has an unread notification of this type about the same thing. */
+    @Transactional(readOnly = true)
+    public boolean hasUnread(Long userId, String type, Long relatedId) {
+        return notificationRepository.existsByUserIdAndTypeAndRelatedIdAndIsReadFalse(userId, type, relatedId);
+    }
+
+    /** Reads the user's notifications of this type about the same thing, e.g. when they open it. */
+    public void markAsReadFor(Long userId, String type, Long relatedId) {
+        notificationRepository.findByUserIdAndTypeAndRelatedIdAndIsReadFalse(userId, type, relatedId)
+                .forEach(n -> n.setRead(true));
+    }
+
     @Transactional(readOnly = true)
     public List<NotificationDto> getUserNotifications(Long userId) {
         return notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(userId).stream()
