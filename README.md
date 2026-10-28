@@ -206,6 +206,18 @@ first, then the implementation commit, then this record.
   Implementation commits `b9cf6d9` (V9 last read message per person),
   `8d01813` (`GET /conversations` with unread flag, marked read on opening)
   and `b010106` (Messages page in the sidebar).
+- US-31 (Notified of new messages): test-first commit `f09433e`
+  (`NewMessageNotificationIntegrationTest`, 6 tests: a message from the
+  poster notifies the applicant with a link to the conversation, a message
+  from the applicant notifies the poster, the sender is not notified, several
+  unread messages make one notification, opening the conversation reads it
+  and the next message notifies again, message notifications are listed and
+  counted with the others). Further test-first commit `d6b9cd9` (a message
+  notification opens the conversation). Its branch pipeline #462438 failed on
+  backend-test and frontend-test as expected before implementation.
+  Implementation commits `02c5f8b` (`NEW_MESSAGE` notification, once per
+  unread conversation, read on opening) and `0dbe653` (Notifications page
+  link to the conversation).
 
 ## Project layout
 
