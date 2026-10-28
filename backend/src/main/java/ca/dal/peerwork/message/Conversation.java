@@ -32,6 +32,13 @@ public class Conversation {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    // US-30: the last message each side has read; null until they first open the conversation.
+    @Column(name = "poster_last_read_message_id")
+    private Long posterLastReadMessageId;
+
+    @Column(name = "applicant_last_read_message_id")
+    private Long applicantLastReadMessageId;
+
     protected Conversation() {}
 
     public Conversation(Application application) {
@@ -55,5 +62,18 @@ public class Conversation {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    /** US-30 AC 3: the reader has now seen everything up to and including {@code messageId}. */
+    public void markReadBy(Long userId, Long messageId) {
+        if (userId.equals(application.getPosting().getPoster().getId())) {
+            posterLastReadMessageId = later(posterLastReadMessageId, messageId);
+        } else if (userId.equals(application.getApplicant().getId())) {
+            applicantLastReadMessageId = later(applicantLastReadMessageId, messageId);
+        }
+    }
+
+    private static Long later(Long current, Long messageId) {
+        return current == null || messageId > current ? messageId : current;
     }
 }
