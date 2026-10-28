@@ -21,6 +21,7 @@ import LoginPage from './pages/LoginPage';
 import MyPostingsPage from './pages/MyPostingsPage';
 import MyApplicationsPage from './pages/MyApplicationsPage';
 import NotificationsPage from './pages/NotificationsPage';
+import MessagesPage from './pages/MessagesPage';
 import PostingDetailsPage from './pages/PostingDetailsPage';
 import ProfileEditPage from './pages/ProfileEditPage';
 import ProfilePage from './pages/ProfilePage';
@@ -145,6 +146,15 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <NotificationsPage />
+              </ProtectedRoute>
+            }
+          />
+          {/* US-30: all my conversations */}
+          <Route
+            path="/messages"
+            element={
+              <ProtectedRoute>
+                <MessagesPage />
               </ProtectedRoute>
             }
           />

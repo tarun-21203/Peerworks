@@ -68,6 +68,17 @@ export interface Conversation {
   messages: ConversationMessage[];
 }
 
+/** US-30: one conversation in the Messages list, with its latest message. */
+export interface ConversationSummary {
+  applicationId: number;
+  postingId: number;
+  postingTitle: string;
+  otherPersonName: string;
+  lastMessage: string;
+  lastMessageAt: string;
+  unread: boolean;
+}
+
 export interface CreatePostingInput {
   title: string;
   description: string;
