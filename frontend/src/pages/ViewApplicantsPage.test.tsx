@@ -83,7 +83,7 @@ describe('ApplicantsPage messaging', () => {
     expect(screen.getByText('Now at /applications/7/messages')).toBeInTheDocument();
   });
 
-  it('hides pending status and details while keeping review actions', async () => {
+  it('hides pending status but keeps details and review actions', async () => {
     service.getPostingApplications.mockResolvedValue([
       applicant({ id: 7, applicantName: 'Priya Nair', status: 'PENDING' }),
     ]);
@@ -92,7 +92,7 @@ describe('ApplicantsPage messaging', () => {
 
     const pendingCard = within(await cardFor('Priya Nair'));
     expect(pendingCard.queryByText('Pending')).toBeNull();
-    expect(pendingCard.queryByRole('button', { name: 'View details' })).toBeNull();
+    expect(pendingCard.getByRole('button', { name: 'View details' })).toBeInTheDocument();
     expect(pendingCard.getByRole('button', { name: 'Accept' })).toBeInTheDocument();
     expect(pendingCard.getByRole('button', { name: 'Decline' })).toBeInTheDocument();
   });

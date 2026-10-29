@@ -312,14 +312,12 @@ export default function ApplicantsPage() {
                     >
                       Message
                     </Button>
-                    {applicant.status !== 'PENDING' && (
-                      <Button
-                        onClick={() => setSelectedApplicant(applicant)}
-                        sx={{ whiteSpace: 'nowrap' }}
-                      >
-                        View details
-                      </Button>
-                    )}
+                    <Button
+                      onClick={() => setSelectedApplicant(applicant)}
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
+                      View details
+                    </Button>
                   </Stack>
                 </CardContent>
               </Card>
