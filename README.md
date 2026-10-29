@@ -181,6 +181,43 @@ first, then the implementation commit, then this record.
   commits `b5be7ec` and `807cc72` (backend: poster contact on
   `GET /applications/my`, accepted only), `c0f075b` and `fbc0bf1`
   (frontend: contact box and link to the posting).
+- US-29 (Message about an application): test-first commit `8b49eae`
+  (`ApplicationMessagingIntegrationTest`, 10 tests: the first message on a
+  pending application starts the conversation and the poster can read it,
+  both reply on an accepted one oldest first, another student or applicant
+  gets 403, anonymous 401, unknown application 404, read-only after a decline
+  and after someone else is accepted, empty and over-2000-character messages
+  rejected; its branch pipeline #462275 failed on backend-test as expected
+  before implementation). Further test-first commits `9612810` (posting
+  details carry the applicant's application), `d367dfc` (conversation screen)
+  and `0dffde1` (Message button in Applicant Review). Implementation commits
+  `fa2ac32` (V8 conversations and messages tables), `4aaf425` (messages API),
+  `64d1330` (`myApplicationId` on posting details), `0156fad` (conversation
+  screen) and `90c6fbc` (Message buttons on the posting and in Applicant
+  Review).
+- US-30 (View my conversations): test-first commit `7f5bc2e`
+  (`ConversationListIntegrationTest`, 7 tests: my conversations newest first
+  with posting title, other person and latest message, applications without
+  messages not listed, only the poster and the applicant see it, unread for
+  the other person's message but not my own, opening marks it read until the
+  next message, reading is per person, anonymous 401; its branch pipeline
+  #462342 failed on backend-test as expected before implementation). Further
+  test-first commit `08a9070` (Messages page and sidebar link).
+  Implementation commits `b9cf6d9` (V9 last read message per person),
+  `8d01813` (`GET /conversations` with unread flag, marked read on opening)
+  and `b010106` (Messages page in the sidebar).
+- US-31 (Notified of new messages): test-first commit `f09433e`
+  (`NewMessageNotificationIntegrationTest`, 6 tests: a message from the
+  poster notifies the applicant with a link to the conversation, a message
+  from the applicant notifies the poster, the sender is not notified, several
+  unread messages make one notification, opening the conversation reads it
+  and the next message notifies again, message notifications are listed and
+  counted with the others). Further test-first commit `d6b9cd9` (a message
+  notification opens the conversation). Its branch pipeline #462438 failed on
+  backend-test and frontend-test as expected before implementation.
+  Implementation commits `02c5f8b` (`NEW_MESSAGE` notification, once per
+  unread conversation, read on opening) and `0dbe653` (Notifications page
+  link to the conversation).
 
 ## Project layout
 

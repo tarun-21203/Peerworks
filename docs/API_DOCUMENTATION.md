@@ -264,6 +264,9 @@ GET /api/v1/postings?domain=Software&commitmentType=PART_TIME
 GET /api/v1/postings/{postingId}
 ```
 
+`posterEmail` is included only for the posting owner and an applicant whose application has been
+accepted. It is `null` for other students and applicants whose applications are pending or declined.
+
 ### Create Posting
 
 ```http
@@ -394,6 +397,12 @@ posting, own posting, or applying twice) notifies nobody.
 GET /api/v1/applications/my
 ```
 
+<<<<<<< HEAD
+This endpoint powers the My Applications page.
+Application contact fields are `null` until the application is accepted. Accepted applications
+include `posterEmail` for the applicant and `applicantEmail` for the posting owner; these addresses
+are not exposed for pending or declined applications.
+=======
 This endpoint powers the My Applications page. Applications come back newest
 first with `status` = `PENDING`, `ACCEPTED` or `DECLINED` (shown to the
 student as "Not selected").
@@ -412,6 +421,7 @@ US-15: `posterName` and `posterEmail` are filled only when the application is
   "createdAt": "2026-10-03T10:00:00Z"
 }
 ```
+>>>>>>> fbd8461a40917679466298c33a36f38c86ebfdee
 
 ### Get Applicants for a Posting
 
@@ -424,6 +434,8 @@ Only the posting owner can access this endpoint.
 Each application includes the applicant's name, department, bio, interest tags, and short note so
 the poster can review their details. Profile fields are returned as `applicantDepartment`,
 `applicantBio`, and `applicantInterests`; interests are tag objects with `id` and `name`.
+`applicantEmail` is returned only for accepted applications; it is `null` for pending or declined
+applications.
 
 ```json
 {
@@ -447,6 +459,10 @@ the poster can review their details. Profile fields are returned as `applicantDe
 POST /api/v1/applications/{applicationId}/accept
 ```
 
+Accepting an application marks its posting `FILLED` and changes every other `PENDING`
+application for that posting to `DECLINED`. Filled postings no longer appear in the open
+postings feed and reject new applications.
+
 ### Decline Application
 
 ```http
@@ -458,6 +474,90 @@ The backend must verify that the authenticated user owns the posting associated 
 Accepting notifies the applicant that they were accepted, and every other applicant still
 pending on that posting that they were not selected. Declining notifies the applicant that
 they were not selected (see Notification APIs).
+
+### Messages About an Application (US-29)
+
+```http
+GET  /api/v1/applications/{applicationId}/messages
+POST /api/v1/applications/{applicationId}/messages
+```
+
+The poster and the applicant can message each other about one application. The conversation
+is created by the first message; before that, `GET` returns it with no messages. Anyone else
+gets `403 Forbidden`, and an unknown application gets `404 Not Found`.
+
+Request body for `POST` (`201 Created` returns the new message):
+
+```json
+{
+  "body": "Hi Sarah, are evenings okay for you?"
+}
+```
+
+`body` is required and at most 2000 characters (`fieldErrors.body`).
+
+Response data for `GET`, messages oldest first; `mine` is true for the reader's own messages:
+
+```json
+{
+  "applicationId": 7,
+  "postingId": 3,
+  "postingTitle": "Tutor for CSCI 2110",
+  "otherPersonName": "Sarah Chen",
+  "canSend": true,
+  "readOnlyReason": null,
+  "messages": [
+    {
+      "id": 1,
+      "senderId": 2,
+      "senderName": "Priya Nair",
+      "body": "Hi Sarah, are evenings okay for you?",
+      "mine": true,
+      "sentAt": "2026-10-27T18:02:11Z"
+    }
+  ]
+}
+```
+
+Once the application is declined, or another applicant is accepted (or the posting is filled),
+the conversation becomes read-only: `canSend` is false, `readOnlyReason` says why, earlier
+messages are still returned, and `POST` gets `400` with "This conversation is read-only."
+The accepted applicant and the poster can keep messaging.
+
+Posting details (`GET /api/v1/postings/{id}`) include `myApplicationId`, the viewer's own
+application on that posting (null if they have not applied), so the applicant can open the
+conversation.
+
+### My Conversations (US-30)
+
+```http
+GET /api/v1/conversations
+```
+
+Lists the signed-in student's conversations, as poster or applicant, the one with the newest
+message first. An application nobody has written about yet is not listed. `unread` is true
+when the other person sent a message the reader has not read; the reader's own messages never
+make a conversation unread.
+
+Opening a conversation (`GET /api/v1/applications/{applicationId}/messages`) marks it as read
+for the reader, and sending a message marks it as read for the sender. Reading is tracked by
+message id per person, so one person reading does not change the other's unread state.
+
+Response data:
+
+```json
+[
+  {
+    "applicationId": 7,
+    "postingId": 3,
+    "postingTitle": "Tutor for CSCI 2110",
+    "otherPersonName": "Sarah Chen",
+    "lastMessage": "Evenings are perfect.",
+    "lastMessageAt": "2026-10-28T17:45:35Z",
+    "unread": true
+  }
+]
+```
 
 ## 10. Notification APIs
 
@@ -476,6 +576,28 @@ Each notification has a `type`, and `relatedId` points to the item it is about:
 | `POSTING_MATCH` | A new posting matches the recipient's interests or skills (US-21) | Posting id |
 | `APPLICATION_ACCEPTED` | The poster accepts the recipient's application (US-22) | Posting id |
 | `APPLICATION_NOT_SELECTED` | The poster declines the recipient's application, or accepts another applicant while it is still pending (US-22) | Posting id |
+| `NEW_MESSAGE` | The other person in a conversation sends the recipient a message (US-31) | Application id |
+
+### New-Message Notifications (US-31)
+
+Sending a message (`POST /api/v1/applications/{applicationId}/messages`) gives the other
+person a `NEW_MESSAGE` notification; the sender gets none. Its `relatedId` is the application
+id, so it opens `/applications/{applicationId}/messages`. A conversation has at most one unread
+`NEW_MESSAGE` notification per person: further messages before it is read do not add more.
+Opening the conversation (`GET /api/v1/applications/{applicationId}/messages`) marks it read,
+and the next message after that notifies again. Message notifications are listed with the
+other notifications and count toward `/notifications/unread-count`.
+
+```json
+{
+  "id": 52,
+  "type": "NEW_MESSAGE",
+  "message": "Sarah Chen sent you a message about \"Tutor for CSCI 2110\"",
+  "isRead": false,
+  "relatedId": 7,
+  "createdAt": "2026-10-28T17:45:35Z"
+}
+```
 
 ### Matching-Posting Notifications
 
@@ -563,7 +685,13 @@ Example dashboard response data:
 ├── applications
 │   ├── GET /my
 │   ├── POST /{id}/accept
-│   └── POST /{id}/decline
+│   ├── POST /{id}/decline
+│   └── /{id}/messages
+│       ├── GET /
+│       └── POST /
+│
+├── conversations
+│   └── GET /
 │
 ├── notifications
 │   ├── GET /

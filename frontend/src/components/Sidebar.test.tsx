@@ -66,3 +66,18 @@ describe('Sidebar notification badge', () => {
     await vi.waitFor(() => expect(screen.queryByText('2')).not.toBeInTheDocument());
   });
 });
+
+describe('Sidebar Messages link', () => {
+  afterEach(() => {
+    vi.resetAllMocks();
+  });
+
+  // US-30 AC1: students open their conversations from Messages in the sidebar.
+  it('shows Messages in the navigation', async () => {
+    getUnreadCount.mockResolvedValue(0);
+
+    renderSidebar();
+
+    expect(await screen.findByRole('button', { name: 'Messages' })).toBeInTheDocument();
+  });
+});

@@ -91,7 +91,11 @@ export default function ApplicantsPage() {
           : {
               ...current,
               applicants: current.applicants.map((applicant) =>
-                applicant.id === acceptedApplication.id ? acceptedApplication : applicant,
+                applicant.id === acceptedApplication.id
+                  ? acceptedApplication
+                  : applicant.status === 'PENDING'
+                    ? { ...applicant, status: 'DECLINED' }
+                    : applicant,
               ),
             },
       );
@@ -230,10 +234,20 @@ export default function ApplicantsPage() {
                     <Typography sx={{ color: '#6B7280', fontSize: '0.875rem' }}>
                       {applicant.applicantDepartment || 'Department not provided'}
                     </Typography>
+                    {applicant.status === 'ACCEPTED' && applicant.applicantEmail && (
+                      <Typography
+                        sx={{ color: '#4B5563', fontSize: '0.875rem', fontWeight: 700, mt: 0.5 }}
+                      >
+                        Contact:{' '}
+                        <Link href={`mailto:${applicant.applicantEmail}`} underline="hover">
+                          {applicant.applicantEmail}
+                        </Link>
+                      </Typography>
+                    )}
                   </Box>
                   <Stack
                     direction={{ xs: 'column', sm: 'row' }}
-                    spacing={1}
+                    spacing={{ xs: 1, sm: 2 }}
                     sx={{ ml: 'auto', alignItems: { xs: 'stretch', sm: 'center' } }}
                   >
                     <Stack
@@ -258,10 +272,15 @@ export default function ApplicantsPage() {
                       {applicant.status === 'PENDING' && (
                         <Button
                           variant="contained"
-                          color="error"
                           disabled={acceptingId !== null || decliningId !== null}
                           onClick={() => void handleDecline(applicant.id)}
-                          sx={{ color: '#FFFFFF', whiteSpace: 'nowrap' }}
+                          disableElevation
+                          sx={{
+                            color: '#FFFFFF',
+                            backgroundColor: '#B42318',
+                            whiteSpace: 'nowrap',
+                            '&:hover': { backgroundColor: '#912018' },
+                          }}
                         >
                           {decliningId === applicant.id ? (
                             <CircularProgress size={20} />
@@ -270,17 +289,29 @@ export default function ApplicantsPage() {
                           )}
                         </Button>
                       )}
-                      <Chip
-                        label={getStatusLabel(applicant.status)}
-                        color={getStatusColor(applicant.status)}
-                        size="small"
-                        sx={
-                          applicant.status === 'ACCEPTED' || applicant.status === 'DECLINED'
-                            ? { '& .MuiChip-label': { color: '#FFFFFF !important' } }
-                            : undefined
-                        }
-                      />
+                      {applicant.status !== 'PENDING' && (
+                        <Chip
+                          label={getStatusLabel(applicant.status)}
+                          color={getStatusColor(applicant.status)}
+                          size="small"
+                          sx={
+                            applicant.status === 'ACCEPTED' || applicant.status === 'DECLINED'
+                              ? { '& .MuiChip-label': { color: '#FFFFFF !important' } }
+                              : undefined
+                          }
+                        />
+                      )}
                     </Stack>
+                    {/* US-29: the poster can message any applicant; a decided one opens read-only */}
+                    <Button
+                      component={RouterLink}
+                      to={`/applications/${applicant.id}/messages`}
+                      variant="outlined"
+                      aria-label={`Message ${applicant.applicantName}`}
+                      sx={{ whiteSpace: 'nowrap' }}
+                    >
+                      Message
+                    </Button>
                     {applicant.status !== 'PENDING' && (
                       <Button
                         onClick={() => setSelectedApplicant(applicant)}

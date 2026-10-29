@@ -13,6 +13,7 @@ import AdminPostingDetailsPage from './pages/admin/AdminPostingDetailsPage';
 import AdminUserPostingsPage from './pages/admin/AdminUserPostingsPage';
 import AdminUsersPage from './pages/admin/AdminUsersPage';
 import BrowsePostingsPage from './pages/BrowsePostingsPage';
+import ConversationPage from './pages/ConversationPage';
 import CreatePostingPage from './pages/CreatePostingPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import LandingPage from './pages/LandingPage';
@@ -20,6 +21,7 @@ import LoginPage from './pages/LoginPage';
 import MyPostingsPage from './pages/MyPostingsPage';
 import MyApplicationsPage from './pages/MyApplicationsPage';
 import NotificationsPage from './pages/NotificationsPage';
+import MessagesPage from './pages/MessagesPage';
 import PostingDetailsPage from './pages/PostingDetailsPage';
 import ProfileEditPage from './pages/ProfileEditPage';
 import ProfilePage from './pages/ProfilePage';
@@ -144,6 +146,24 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <NotificationsPage />
+              </ProtectedRoute>
+            }
+          />
+          {/* US-30: all my conversations */}
+          <Route
+            path="/messages"
+            element={
+              <ProtectedRoute>
+                <MessagesPage />
+              </ProtectedRoute>
+            }
+          />
+          {/* US-29: the poster and the applicant message each other about one application */}
+          <Route
+            path="/applications/:applicationId/messages"
+            element={
+              <ProtectedRoute>
+                <ConversationPage />
               </ProtectedRoute>
             }
           />

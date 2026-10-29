@@ -98,13 +98,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({
         DomainExceptions.CannotApplyToOwnPostingException.class,
         DomainExceptions.PostingNotOpenException.class,
-        DomainExceptions.PostingNotEditableException.class
+        DomainExceptions.PostingNotEditableException.class,
+        DomainExceptions.ConversationReadOnlyException.class
     })
     public ResponseEntity<ApiError> handleDomainBadRequest(RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
 
-    @ExceptionHandler(DomainExceptions.UnauthorizedPostingAccessException.class)
+    @ExceptionHandler({
+        DomainExceptions.UnauthorizedPostingAccessException.class,
+        DomainExceptions.ConversationAccessDeniedException.class
+    })
     public ResponseEntity<ApiError> handleUnauthorizedPosting(RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
     }

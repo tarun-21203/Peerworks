@@ -121,6 +121,16 @@ describe('NotificationsPage', () => {
     expect(await screen.findByText('Now at /my-applications')).toBeInTheDocument();
   });
 
+  // US-31 AC1: a message notification opens the conversation it is about.
+  it('opens the conversation for a new message', async () => {
+    service.getNotifications.mockResolvedValue([notification({ type: 'NEW_MESSAGE', relatedId: 7 })]);
+
+    renderPage();
+    await userEvent.click(within((await listedItems())[0]).getByRole('button'));
+
+    expect(await screen.findByText('Now at /applications/7/messages')).toBeInTheDocument();
+  });
+
   it('does not mark an already read notification again', async () => {
     service.getNotifications.mockResolvedValue([notification({ isRead: true })]);
 

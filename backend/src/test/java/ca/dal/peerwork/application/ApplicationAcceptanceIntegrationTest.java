@@ -1,6 +1,7 @@
 package ca.dal.peerwork.application;
 
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -17,11 +18,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.http.MediaType;
 
 import ca.dal.peerwork.notification.NotificationRepository;
 import ca.dal.peerwork.posting.CommitmentType;
 import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingRepository;
+import ca.dal.peerwork.posting.PostingStatus;
 import ca.dal.peerwork.profile.ProfileRepository;
 import ca.dal.peerwork.security.JwtService;
 import ca.dal.peerwork.tag.InterestRepository;
@@ -120,6 +123,53 @@ class ApplicationAcceptanceIntegrationTest {
     }
 
     @Test
+    void acceptApplication_fillsPostingAndDeclinesOtherPendingApplications() throws Exception {
+        mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/accept")
+                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status", is("ACCEPTED")));
+
+        assertEquals(
+                PostingStatus.FILLED,
+                postingRepository.findById(applicationOne.getPosting().getId()).orElseThrow().getStatus());
+        assertEquals(
+                ApplicationStatus.ACCEPTED,
+                applicationRepository.findById(applicationOne.getId()).orElseThrow().getStatus());
+        assertEquals(
+                ApplicationStatus.DECLINED,
+                applicationRepository.findById(applicationTwo.getId()).orElseThrow().getStatus());
+
+        mockMvc.perform(get("/api/v1/applications/my")
+                        .header("Authorization", "Bearer " + tokenFor(applicantTwo)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].status", is("DECLINED")));
+    }
+
+    @Test
+    void acceptingApplicationRemovesPostingFromFeedAndPreventsNewApplications() throws Exception {
+        mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/accept")
+                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/postings")
+                        .header("Authorization", "Bearer " + tokenFor(applicantTwo)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data", hasSize(0)));
+
+        User newApplicant = student("New Student", "new-student@dal.ca");
+        mockMvc.perform(post("/api/v1/postings/" + applicationOne.getPosting().getId() + "/applications")
+                        .header("Authorization", "Bearer " + tokenFor(newApplicant))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"shortNote\":\"I would still like to apply.\"}"))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(2, applicationRepository.count());
+        assertEquals(
+                PostingStatus.FILLED,
+                postingRepository.findById(applicationOne.getPosting().getId()).orElseThrow().getStatus());
+    }
+
+    @Test
     void declineApplication_ownerDeclinesAndApplicantSeesNotSelectedWithoutPosterContact() throws Exception {
         mockMvc.perform(post("/api/v1/applications/" + applicationOne.getId() + "/decline")
                 .header("Authorization", "Bearer " + tokenFor(poster)))
@@ -136,7 +186,7 @@ class ApplicationAcceptanceIntegrationTest {
                 .header("Authorization", "Bearer " + tokenFor(applicantOne)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].status", is("DECLINED")))
-                .andExpect(jsonPath("$.data[0].posterEmail").doesNotExist());
+                .andExpect(jsonPath("$.data[0].posterEmail", nullValue()));
 
         mockMvc.perform(get("/api/v1/postings/" + applicationOne.getPosting().getId())
                 .header("Authorization", "Bearer " + tokenFor(applicantOne)))
@@ -217,7 +267,7 @@ class ApplicationAcceptanceIntegrationTest {
                 .andExpect(status().isConflict());
 
         org.junit.jupiter.api.Assertions.assertEquals(
-                ApplicationStatus.PENDING,
+                ApplicationStatus.DECLINED,
                 applicationRepository.findById(applicationTwo.getId()).orElseThrow().getStatus());
     }
 

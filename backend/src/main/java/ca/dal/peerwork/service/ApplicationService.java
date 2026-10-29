@@ -128,14 +128,21 @@ public class ApplicationService {
             throw new ApplicationAcceptanceConflictException(postingId);
         }
 
+        List<Application> remainingPendingApplications = applicationRepository
+                .findByPostingIdAndStatusAndIdNot(postingId, ApplicationStatus.PENDING, applicationId);
+
         application.setStatus(ApplicationStatus.ACCEPTED);
+        
+        posting.setStatus(PostingStatus.FILLED);
+        remainingPendingApplications.forEach(remaining -> remaining.setStatus(ApplicationStatus.DECLINED));
+        applicationRepository.saveAll(remainingPendingApplications);
+
         Application saved = applicationRepository.save(application);
         // US-22 AC1: the applicant hears they were accepted.
         notifyOutcome(saved, posting, APPLICATION_ACCEPTED, "accepted");
         // US-22 AC2: the posting went to someone else, so the others still waiting were not selected.
-        applicationRepository.findByPostingIdAndStatus(postingId, ApplicationStatus.PENDING).stream()
-                .filter(other -> !other.getId().equals(saved.getId()))
-                .forEach(other -> notifyOutcome(other, posting, APPLICATION_NOT_SELECTED, "not selected"));
+        remainingPendingApplications.forEach(other ->
+                notifyOutcome(other, posting, APPLICATION_NOT_SELECTED, "not selected"));
         return toDto(saved);
     }
 
@@ -184,6 +191,7 @@ public class ApplicationService {
                 : profile.getDepartment();
         String bio = profile == null ? null : profile.getBio();
         List<TagDto> interests = tagService.interestsOf(applicant.getId());
+        boolean accepted = application.getStatus() == ApplicationStatus.ACCEPTED;
 
         return new ApplicationDto(
                 application.getId(),
@@ -191,7 +199,7 @@ public class ApplicationService {
                 application.getPosting().getTitle(),
                 applicant.getId(),
                 applicant.getName(),
-                applicant.getEmail(),
+                accepted ? applicant.getEmail() : null,
                 department,
                 bio,
                 interests,

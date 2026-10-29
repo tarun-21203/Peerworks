@@ -40,6 +40,8 @@ function linkFor({ type, relatedId }: NotificationItem): string | null {
       return '/my-applications';
     case 'NEW_APPLICATION':
       return relatedId != null ? `/my-postings/${relatedId}/applicants` : '/my-postings';
+    case 'NEW_MESSAGE':
+      return relatedId != null ? `/applications/${relatedId}/messages` : '/messages';
     default:
       return relatedId != null ? `/postings/${relatedId}` : null;
   }

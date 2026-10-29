@@ -14,6 +14,7 @@ import AssignmentIcon from '@mui/icons-material/AssignmentOutlined';
 import WorkOutlineIcon from '@mui/icons-material/WorkOutlineRounded';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutlineRounded';
 import NotificationsNoneIcon from '@mui/icons-material/NotificationsNoneRounded';
+import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutlineRounded';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettingsRounded';
 import LogoutIcon from '@mui/icons-material/LogoutRounded';
 import Logo from './Logo';
@@ -100,6 +101,13 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       path: '/profile',
       icon: <PersonOutlineIcon sx={{ fontSize: 22 }} />,
       activeIcon: <PersonOutlineIcon sx={{ fontSize: 22, color: '#1B4D3E' }} />,
+    },
+    // US-30: conversations with posters and applicants
+    {
+      label: 'Messages',
+      path: '/messages',
+      icon: <ChatBubbleOutlineIcon sx={{ fontSize: 22 }} />,
+      activeIcon: <ChatBubbleOutlineIcon sx={{ fontSize: 22, color: '#1B4D3E' }} />,
     },
     {
       label: 'Notifications',

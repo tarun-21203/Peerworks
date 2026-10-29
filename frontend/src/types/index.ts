@@ -43,6 +43,40 @@ export interface PostingDetail extends PostingSummary {
   posterEmail: string | null;
   hasApplied: boolean;
   isOwner: boolean;
+  // US-29: the viewer's own application on this posting, to open its conversation.
+  myApplicationId: number | null;
+}
+
+/** US-29: one message in the conversation about an application. */
+export interface ConversationMessage {
+  id: number;
+  senderId: number;
+  senderName: string;
+  body: string;
+  mine: boolean;
+  sentAt: string;
+}
+
+/** US-29: the conversation between the poster and the applicant about one application. */
+export interface Conversation {
+  applicationId: number;
+  postingId: number;
+  postingTitle: string;
+  otherPersonName: string;
+  canSend: boolean;
+  readOnlyReason: string | null;
+  messages: ConversationMessage[];
+}
+
+/** US-30: one conversation in the Messages list, with its latest message. */
+export interface ConversationSummary {
+  applicationId: number;
+  postingId: number;
+  postingTitle: string;
+  otherPersonName: string;
+  lastMessage: string;
+  lastMessageAt: string;
+  unread: boolean;
 }
 
 export interface CreatePostingInput {
@@ -62,7 +96,7 @@ export interface Application {
   postingTitle: string;
   applicantId: number;
   applicantName: string;
-  applicantEmail: string;
+  applicantEmail: string | null;
   applicantDepartment?: string;
   applicantBio: string | null;
   applicantInterests: Array<{ id: number; name: string }>;

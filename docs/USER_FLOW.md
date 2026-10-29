@@ -150,6 +150,33 @@ Poster reviews profile + short note
 
 Only the posting owner is authorized to accept or decline applications for that posting.
 
+### Messaging About an Application
+
+The poster and the applicant can message each other about an application before
+sharing contact details:
+
+- The applicant selects **Message <poster>** on the posting after applying.
+- The poster selects **Message** next to the applicant in Applicant Review.
+- Both open the same conversation: messages oldest first, with a box to send a new one.
+  The first message starts the conversation.
+- Only the poster and that applicant can open it; anyone else is refused.
+- Once the application is declined, or another applicant is accepted, the conversation
+  becomes read-only: earlier messages stay readable, the send box is replaced by the
+  reason, and no new messages can be sent. The accepted applicant and the poster can
+  keep messaging.
+
+### My Conversations
+
+**Messages** in the sidebar lists every conversation the student is part of, as poster or
+applicant:
+
+- Each one shows the posting title, the other person's name and the latest message, the one
+  with the newest message first.
+- Conversations with a message the student has not read yet are tinted, bold and carry a dot.
+- Selecting a conversation opens it in full and marks it as read; it shows as unread again
+  when the other person writes.
+- A student with no conversations yet is told how to start one.
+
 ## 8. Profile
 
 The Profile page opens from **Profile** in the sidebar and allows a student to:
@@ -175,8 +202,12 @@ Users can:
 - Tell unread notifications apart: they are tinted, bold and carry a dot.
 - Select a notification to open what it is about and mark it as read: a matching
   posting opens that posting, a new applicant opens Applicant Review for the
-  posting, and an accepted or not-selected result opens My Applications.
+  posting, an accepted or not-selected result opens My Applications, and a new
+  message opens that conversation.
 - Mark all notifications as read.
+
+A new message notifies the other person in the conversation once until they read it;
+opening the conversation also reads its notification, so the next message notifies again.
 
 The sidebar badge shows the unread count. It re-checks every 30 seconds, when the
 tab becomes visible again, and as soon as notifications are read.
@@ -211,6 +242,9 @@ Profile
 ├── Interests
 ├── Skills
 └── Activity
+
+Messages
+└── My conversations
 
 Notifications
 ├── All
