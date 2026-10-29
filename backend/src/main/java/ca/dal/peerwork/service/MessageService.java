@@ -152,16 +152,16 @@ public class MessageService {
 
     /** Null while both people can still write; otherwise the reason the conversation is read-only. */
     private String readOnlyReason(Application application) {
-        if (application.getStatus() == ApplicationStatus.DECLINED) {
-            return DECLINED_REASON;
-        }
         if (application.getStatus() == ApplicationStatus.ACCEPTED) {
             return null;
         }
         Posting posting = application.getPosting();
         boolean filled = posting.getStatus() == PostingStatus.FILLED
                 || applicationRepository.existsByPostingIdAndStatus(posting.getId(), ApplicationStatus.ACCEPTED);
-        return filled ? FILLED_BY_SOMEONE_ELSE_REASON : null;
+        if (filled) {
+            return FILLED_BY_SOMEONE_ELSE_REASON;
+        }
+        return application.getStatus() == ApplicationStatus.DECLINED ? DECLINED_REASON : null;
     }
 
     private User otherPerson(Application application, Long userId) {

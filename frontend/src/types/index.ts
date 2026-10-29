@@ -96,7 +96,7 @@ export interface Application {
   postingTitle: string;
   applicantId: number;
   applicantName: string;
-  applicantEmail: string;
+  applicantEmail: string | null;
   applicantDepartment?: string;
   applicantBio: string | null;
   applicantInterests: Array<{ id: number; name: string }>;

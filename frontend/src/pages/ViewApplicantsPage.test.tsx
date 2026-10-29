@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -57,6 +57,11 @@ function renderPage() {
   );
 }
 
+async function cardFor(name: string) {
+  const applicantName = await screen.findByText(name);
+  return applicantName.closest('.MuiCard-root') as HTMLElement;
+}
+
 describe('ApplicantsPage messaging', () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -76,5 +81,36 @@ describe('ApplicantsPage messaging', () => {
     await user.click(screen.getByRole('link', { name: 'Message Priya Nair' }));
 
     expect(screen.getByText('Now at /applications/7/messages')).toBeInTheDocument();
+  });
+
+  it('hides pending status and details while keeping review actions', async () => {
+    service.getPostingApplications.mockResolvedValue([
+      applicant({ id: 7, applicantName: 'Priya Nair', status: 'PENDING' }),
+    ]);
+
+    renderPage();
+
+    const pendingCard = within(await cardFor('Priya Nair'));
+    expect(pendingCard.queryByText('Pending')).toBeNull();
+    expect(pendingCard.queryByRole('button', { name: 'View details' })).toBeNull();
+    expect(pendingCard.getByRole('button', { name: 'Accept' })).toBeInTheDocument();
+    expect(pendingCard.getByRole('button', { name: 'Decline' })).toBeInTheDocument();
+  });
+
+  it('shows status and details for accepted and declined applicants', async () => {
+    service.getPostingApplications.mockResolvedValue([
+      applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
+      applicant({ id: 9, applicantName: 'Sam Lee', status: 'DECLINED' }),
+    ]);
+
+    renderPage();
+
+    const acceptedCard = within(await cardFor('John Doe'));
+    expect(acceptedCard.getByText('Accepted')).toBeInTheDocument();
+    expect(acceptedCard.getByRole('button', { name: 'View details' })).toBeInTheDocument();
+
+    const declinedCard = within(await cardFor('Sam Lee'));
+    expect(declinedCard.getByText('Declined')).toBeInTheDocument();
+    expect(declinedCard.getByRole('button', { name: 'View details' })).toBeInTheDocument();
   });
 });

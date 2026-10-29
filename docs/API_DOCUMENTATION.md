@@ -264,6 +264,9 @@ GET /api/v1/postings?domain=Software&commitmentType=PART_TIME
 GET /api/v1/postings/{postingId}
 ```
 
+`posterEmail` is included only for the posting owner and an applicant whose application has been
+accepted. It is `null` for other students and applicants whose applications are pending or declined.
+
 ### Create Posting
 
 ```http
@@ -394,6 +397,12 @@ posting, own posting, or applying twice) notifies nobody.
 GET /api/v1/applications/my
 ```
 
+<<<<<<< HEAD
+This endpoint powers the My Applications page.
+Application contact fields are `null` until the application is accepted. Accepted applications
+include `posterEmail` for the applicant and `applicantEmail` for the posting owner; these addresses
+are not exposed for pending or declined applications.
+=======
 This endpoint powers the My Applications page. Applications come back newest
 first with `status` = `PENDING`, `ACCEPTED` or `DECLINED` (shown to the
 student as "Not selected").
@@ -412,6 +421,7 @@ US-15: `posterName` and `posterEmail` are filled only when the application is
   "createdAt": "2026-10-03T10:00:00Z"
 }
 ```
+>>>>>>> fbd8461a40917679466298c33a36f38c86ebfdee
 
 ### Get Applicants for a Posting
 
@@ -424,6 +434,8 @@ Only the posting owner can access this endpoint.
 Each application includes the applicant's name, department, bio, interest tags, and short note so
 the poster can review their details. Profile fields are returned as `applicantDepartment`,
 `applicantBio`, and `applicantInterests`; interests are tag objects with `id` and `name`.
+`applicantEmail` is returned only for accepted applications; it is `null` for pending or declined
+applications.
 
 ```json
 {
@@ -446,6 +458,10 @@ the poster can review their details. Profile fields are returned as `applicantDe
 ```http
 POST /api/v1/applications/{applicationId}/accept
 ```
+
+Accepting an application marks its posting `FILLED` and changes every other `PENDING`
+application for that posting to `DECLINED`. Filled postings no longer appear in the open
+postings feed and reject new applications.
 
 ### Decline Application
 

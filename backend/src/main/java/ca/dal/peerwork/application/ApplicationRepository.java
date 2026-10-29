@@ -22,6 +22,9 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
 
     long countByStatus(ApplicationStatus status);
 
+    List<Application> findByPostingIdAndStatusAndIdNot(
+            Long postingId, ApplicationStatus status, Long excludedApplicationId);
+
     boolean existsByPostingIdAndApplicantId(Long postingId, Long applicantId);
 
     @Query("SELECT a.posting.id FROM Application a WHERE a.id = :applicationId")

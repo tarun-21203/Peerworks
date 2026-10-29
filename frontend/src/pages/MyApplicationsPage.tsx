@@ -146,92 +146,115 @@ function ApplicationCard({ application }: { application: Application }) {
       <CardContent
         sx={{
           display: 'flex',
-          flexDirection: { xs: 'column', sm: 'row' },
-          alignItems: { xs: 'flex-start', sm: 'center' },
-          justifyContent: 'space-between',
-          gap: 2,
+          flexDirection: 'column',
+          gap: 1.75,
           p: { xs: 2.5, md: 3 },
           '&:last-child': { pb: { xs: 2.5, md: 3 } },
         }}
       >
-        <Box sx={{ minWidth: 0 }}>
-          <Typography
-            component={RouterLink}
-            to={`/postings/${application.postingId}`}
-            sx={{
-              display: 'inline-block',
-              fontWeight: 700,
-              color: '#111827',
-              mb: 0.5,
-              textDecoration: 'none',
-              '&:hover': { color: '#1B4D3E', textDecoration: 'underline' },
-            }}
-          >
-            {application.postingTitle}
-          </Typography>
-          <Typography sx={{ color: '#6B7280', fontSize: '0.875rem', mb: 1 }}>
-            Applied {formatRelativeTime(application.createdAt).toLowerCase()}
-          </Typography>
-          {application.shortNote && (
-            <Typography sx={{ color: '#4B5563', whiteSpace: 'pre-wrap' }}>
-              {application.shortNote}
-            </Typography>
-          )}
-          {/* US-15 AC3: the poster's contact appears once the application is accepted */}
-          {application.status === 'ACCEPTED' && application.posterEmail && (
-            <Box
+        <Box
+          sx={{
+            display: 'flex',
+            flexDirection: { xs: 'column', sm: 'row' },
+            alignItems: { xs: 'flex-start', sm: 'center' },
+            justifyContent: 'space-between',
+            gap: 2,
+          }}
+        >
+          <Box sx={{ minWidth: 0 }}>
+            <Typography
+              component={RouterLink}
+              to={`/postings/${application.postingId}`}
               sx={{
-                mt: 1.5,
-                px: 1.5,
-                py: 1,
-                borderRadius: '8px',
-                backgroundColor: '#ECFDF5',
-                border: '1px solid #A7F3D0',
+                display: 'inline-block',
+                fontWeight: 700,
+                color: '#111827',
+                mb: 0.5,
+                textDecoration: 'none',
+                '&:hover': { color: '#1B4D3E', textDecoration: 'underline' },
               }}
             >
-              <Typography sx={{ fontSize: '0.75rem', fontWeight: 600, color: '#047857', mb: 0.25 }}>
+              {application.postingTitle}
+            </Typography>
+            <Typography sx={{ color: '#6B7280', fontSize: '0.875rem', mb: 1 }}>
+              Applied {formatRelativeTime(application.createdAt).toLowerCase()}
+            </Typography>
+            {application.status !== 'ACCEPTED' && application.shortNote && (
+              <Typography sx={{ color: '#4B5563', whiteSpace: 'pre-wrap' }}>
+                {application.shortNote}
+              </Typography>
+            )}
+          </Box>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+            <Chip
+              label={status.label}
+              color={status.color}
+              sx={
+                application.status === 'ACCEPTED' || application.status === 'DECLINED'
+                  ? { '& .MuiChip-label': { color: '#FFFFFF !important' } }
+                  : undefined
+              }
+            />
+            <Typography
+              aria-live="polite"
+              sx={{
+                // Visually hidden. In sx a bare 1 means 100%, so the sizes must be strings.
+                position: 'absolute',
+                width: '1px',
+                height: '1px',
+                p: 0,
+                m: '-1px',
+                overflow: 'hidden',
+                clip: 'rect(0, 0, 0, 0)',
+                whiteSpace: 'nowrap',
+                border: 0,
+              }}
+            >
+              {status.description}
+            </Typography>
+          </Box>
+        </Box>
+
+        {/* US-15 AC3: the poster's contact appears once the application is accepted */}
+        {application.status === 'ACCEPTED' && application.posterEmail && (
+          <Box
+            role="group"
+            aria-label="Poster contact information"
+            sx={{
+              width: '100%',
+              px: { xs: 1.75, sm: 2 },
+              py: 1.5,
+              borderRadius: '10px',
+              backgroundColor: '#F3F8F5',
+              border: '1px solid #D1E7DD',
+              display: 'flex',
+              flexDirection: { xs: 'column', sm: 'row' },
+              alignItems: { xs: 'flex-start', sm: 'center' },
+              justifyContent: 'space-between',
+              gap: 1,
+            }}
+          >
+            <Box>
+              <Typography sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#047857', mb: 0.25 }}>
                 Contact the poster
               </Typography>
               <Typography sx={{ fontWeight: 600, color: '#111827', fontSize: '0.9rem' }}>
                 {application.posterName}
               </Typography>
-              <Link
-                href={`mailto:${application.posterEmail}`}
-                sx={{ color: '#1B4D3E', fontSize: '0.9rem', wordBreak: 'break-all' }}
-              >
-                {application.posterEmail}
-              </Link>
             </Box>
-          )}
-        </Box>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
-          <Chip
-            label={status.label}
-            color={status.color}
-            sx={
-              application.status === 'ACCEPTED' || application.status === 'DECLINED'
-                ? { '& .MuiChip-label': { color: '#FFFFFF !important' } }
-                : undefined
-            }
-          />
-          <Typography
-            aria-live="polite"
-            sx={{
-              // Visually hidden. In sx a bare 1 means 100%, so the sizes must be strings.
-              position: 'absolute',
-              width: '1px',
-              height: '1px',
-              p: 0,
-              m: '-1px',
-              overflow: 'hidden',
-              clip: 'rect(0, 0, 0, 0)',
-              whiteSpace: 'nowrap',
-              border: 0,
-            }}
-          >
-            {status.description}
-          </Typography>
-        </Box>
+            <Link
+              href={`mailto:${application.posterEmail}`}
+              sx={{
+                color: '#1B4D3E',
+                fontSize: '0.9rem',
+                fontWeight: 600,
+                overflowWrap: 'anywhere',
+              }}
+            >
+              {application.posterEmail}
+            </Link>
+          </Box>
+        )}
       </CardContent>
     </Card>
   );

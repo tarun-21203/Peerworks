@@ -99,6 +99,10 @@ describe('MyApplicationsPage (US-15)', () => {
       'href',
       'mailto:sarah@dal.ca',
     );
+    expect(within(card).getByRole('group', { name: 'Poster contact information' })).toHaveStyle({
+      width: '100%',
+    });
+    expect(within(card).queryByText('I can help.')).toBeNull();
   });
 
   it('pending and declined applications show no contact details', async () => {
