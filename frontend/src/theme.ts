@@ -37,10 +37,13 @@ export const peerworkTheme = createTheme({
       secondary: INK_SOFT,
       disabled: '#9AA1AD',
     },
-    success: { main: '#15803D', light: '#DCFCE7', contrastText: '#14532D' },
-    warning: { main: '#B45309', light: '#FEF3C7', contrastText: '#78350F' },
-    error: { main: '#B91C1C', light: '#FEE2E2', contrastText: '#7F1D1D' },
-    info: { main: '#1D4ED8', light: '#DBEAFE', contrastText: '#1E3A8A' },
+    // contrastText is the text colour on `main`, so it must be white: a dark
+    // shade here renders dark text on a dark background on filled chips and
+    // buttons (that was the admin postings status-tag feedback).
+    success: { main: '#15803D', light: '#DCFCE7', contrastText: '#FFFFFF' },
+    warning: { main: '#B45309', light: '#FEF3C7', contrastText: '#FFFFFF' },
+    error: { main: '#B91C1C', light: '#FEE2E2', contrastText: '#FFFFFF' },
+    info: { main: '#1D4ED8', light: '#DBEAFE', contrastText: '#FFFFFF' },
     divider: BORDER,
   },
   typography: {
