@@ -48,7 +48,8 @@ describe('PaymentForm (US-39)', () => {
 
   // US-39 AC1: paying on a confirmed booking holds the agreed amount.
   it('holds the payment and reports it on a successful card', async () => {
-    service.pay.mockResolvedValue(heldPayment());
+    const payment = heldPayment();
+    service.pay.mockResolvedValue(payment);
     const onPaid = vi.fn();
 
     renderForm(onPaid);
@@ -61,7 +62,7 @@ describe('PaymentForm (US-39)', () => {
     });
     expect(await screen.findByText('Payment held')).toBeInTheDocument();
     expect(screen.getByText('Card ending in 4242')).toBeInTheDocument();
-    expect(onPaid).toHaveBeenCalledWith(heldPayment());
+    expect(onPaid).toHaveBeenCalledWith(payment);
   });
 
   // US-39 AC2: a failed payment tells the poster and holds nothing.
