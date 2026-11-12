@@ -2,12 +2,15 @@ package ca.dal.peerwork.exception;
 
 import ca.dal.peerwork.exception.DomainExceptions.EmailAlreadyRegisteredException;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationAcceptanceConflictException;
+import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotAcceptedException;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotPendingException;
 import ca.dal.peerwork.exception.DomainExceptions.EmailNotVerifiedException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidCredentialsException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidPasswordResetTokenException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidVerificationTokenException;
+import ca.dal.peerwork.exception.DomainExceptions.PaymentDeclinedException;
+import ca.dal.peerwork.exception.DomainExceptions.PaymentNotAllowedException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.LinkedHashMap;
@@ -90,10 +93,16 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
-    @ExceptionHandler({ApplicationAcceptanceConflictException.class, ApplicationNotPendingException.class})
+    @ExceptionHandler({ApplicationAcceptanceConflictException.class, ApplicationNotPendingException.class, ApplicationNotAcceptedException.class})
     public ResponseEntity<ApiError> handleApplicationAcceptanceConflict(
             RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(PaymentDeclinedException.class)
+    public ResponseEntity<ApiError> handlePaymentDeclined(
+            RuntimeException ex, HttpServletRequest request) {
+        return error(HttpStatus.PAYMENT_REQUIRED, ex.getMessage(), request);
     }
 
     @ExceptionHandler({
@@ -108,7 +117,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({
         DomainExceptions.UnauthorizedPostingAccessException.class,
-        DomainExceptions.ConversationAccessDeniedException.class
+        DomainExceptions.ConversationAccessDeniedException.class,
+        PaymentNotAllowedException.class
     })
     public ResponseEntity<ApiError> handleUnauthorizedPosting(RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
