@@ -5,7 +5,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MyApplicationsPage from './MyApplicationsPage';
 import { applicationService } from '../services/applicationService';
-import type { Application } from '../types';
+import { paymentService } from '../services/paymentService';
+import type { Application, Payment } from '../types';
 
 vi.mock('../components/Layout', () => ({
   default: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -15,7 +16,39 @@ vi.mock('../services/applicationService', () => ({
   applicationService: { getMyApplications: vi.fn() },
 }));
 
+vi.mock('../services/paymentService', () => ({
+  paymentService: {
+    pay: vi.fn(),
+    getPaymentStatus: vi.fn(),
+  },
+}));
+
 const service = vi.mocked(applicationService);
+const payment = vi.mocked(paymentService);
+
+function noPayment(applicationId: number): Payment {
+  return {
+    id: null,
+    applicationId,
+    amount: null,
+    status: 'NONE',
+    gatewayReference: null,
+    cardLast4: null,
+    createdAt: null,
+  };
+}
+
+function heldPayment(applicationId: number): Payment {
+  return {
+    id: 1,
+    applicationId,
+    amount: 20,
+    status: 'HELD',
+    gatewayReference: 'sim-123',
+    cardLast4: '4242',
+    createdAt: new Date().toISOString(),
+  };
+}
 
 function application(overrides: Record<string, unknown>): Application {
   return {
@@ -60,6 +93,7 @@ async function cardFor(title: string) {
 describe('MyApplicationsPage (US-15)', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    payment.getPaymentStatus.mockResolvedValue(noPayment(2));
     service.getMyApplications.mockResolvedValue([
       application({ id: 1, postingId: 11, postingTitle: 'Pending job', status: 'PENDING' }),
       application({
@@ -125,5 +159,41 @@ describe('MyApplicationsPage (US-15)', () => {
     renderPage();
 
     expect(await screen.findByText('You haven’t applied to any postings yet')).toBeInTheDocument();
+  });
+});
+
+describe('MyApplicationsPage payments (US-39)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    service.getMyApplications.mockResolvedValue([
+      application({ id: 1, postingId: 11, postingTitle: 'Pending job', status: 'PENDING' }),
+      application({
+        id: 2,
+        postingId: 12,
+        postingTitle: 'Accepted job',
+        status: 'ACCEPTED',
+        posterName: 'Sarah Chen',
+        posterEmail: 'sarah@dal.ca',
+      }),
+    ]);
+  });
+
+  // US-39 AC1: the applicant can see the payment status 'held'.
+  it('shows the held payment on an accepted application', async () => {
+    payment.getPaymentStatus.mockResolvedValue(heldPayment(2));
+
+    renderPage();
+
+    const card = await cardFor('Accepted job');
+    expect(within(card).getByText('Payment held')).toBeInTheDocument();
+  });
+
+  it('shows no held payment when nothing is held yet', async () => {
+    payment.getPaymentStatus.mockResolvedValue(noPayment(2));
+
+    renderPage();
+
+    const card = await cardFor('Accepted job');
+    expect(within(card).queryByText('Payment held')).toBeNull();
   });
 });
