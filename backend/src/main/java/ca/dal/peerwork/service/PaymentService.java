@@ -12,6 +12,8 @@ import ca.dal.peerwork.payment.PaymentGateway;
 import ca.dal.peerwork.payment.PaymentRepository;
 import ca.dal.peerwork.payment.dto.PayRequest;
 import ca.dal.peerwork.payment.dto.PaymentDto;
+import ca.dal.peerwork.posting.Posting;
+import ca.dal.peerwork.user.User;
 import java.math.BigDecimal;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -43,11 +45,10 @@ public class PaymentService {
 
     /** US-39 AC1: pay on a confirmed booking and hold the agreed amount. */
     public PaymentDto pay(Long userId, PayRequest request) {
-        Application application =
-                applicationRepository
-                        .findById(request.applicationId())
-                        .orElseThrow(() -> new ApplicationNotFoundException(request.applicationId()));
-        if (!application.getPosting().getPoster().getId().equals(userId)) {
+        Application application = findApplication(request.applicationId());
+        Posting posting = application.getPosting();
+        User poster = posting.getPoster();
+        if (!poster.getId().equals(userId)) {
             throw new PaymentNotAllowedException();
         }
         Optional<Payment> existing = paymentRepository.findByApplicationId(application.getId());
@@ -57,7 +58,7 @@ public class PaymentService {
         if (application.getStatus() != ApplicationStatus.ACCEPTED) {
             throw new ApplicationNotAcceptedException(application.getId());
         }
-        BigDecimal amount = application.getPosting().getCompensation();
+        BigDecimal amount = posting.getCompensation();
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             return PaymentDto.noPaymentRequired(application.getId());
         }
@@ -73,18 +74,20 @@ public class PaymentService {
     /** US-39 AC1: the poster and the applicant can both see the held status. */
     @Transactional(readOnly = true)
     public PaymentDto paymentStatus(Long userId, Long applicationId) {
-        Application application =
-                applicationRepository
-                        .findById(applicationId)
-                        .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
-        boolean isPoster = application.getPosting().getPoster().getId().equals(userId);
-        boolean isApplicant = application.getApplicant().getId().equals(userId);
+        Application application = findApplication(applicationId);
+        User poster = application.getPosting().getPoster();
+        User applicant = application.getApplicant();
+        boolean isPoster = poster.getId().equals(userId);
+        boolean isApplicant = applicant.getId().equals(userId);
         if (!isPoster && !isApplicant) {
             throw new PaymentNotAllowedException();
         }
-        return paymentRepository
-                .findByApplicationId(applicationId)
-                .map(PaymentDto::from)
-                .orElseGet(() -> PaymentDto.none(applicationId));
+        Optional<Payment> payment = paymentRepository.findByApplicationId(applicationId);
+        return payment.map(PaymentDto::from).orElseGet(() -> PaymentDto.none(applicationId));
+    }
+
+    private Application findApplication(Long applicationId) {
+        Optional<Application> found = applicationRepository.findById(applicationId);
+        return found.orElseThrow(() -> new ApplicationNotFoundException(applicationId));
     }
 }
