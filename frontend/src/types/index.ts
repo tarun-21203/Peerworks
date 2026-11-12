@@ -112,6 +112,25 @@ export interface ApplyPostingInput {
   shortNote: string;
 }
 
+// US-39: an escrow payment held for an accepted application. Payments are
+// simulated, so the amount is the posting's compensation and only the last
+// four card digits are ever kept.
+export interface Payment {
+  id: number | null;
+  applicationId: number;
+  amount: number | null;
+  status: 'HELD' | 'NONE' | 'NO_PAYMENT_REQUIRED';
+  gatewayReference: string | null;
+  cardLast4: string | null;
+  createdAt: string | null;
+}
+
+export interface PayPaymentInput {
+  cardNumber: string;
+  expiry: string;
+  cvc: string;
+}
+
 export interface NotificationItem {
   id: number;
   type: string;
