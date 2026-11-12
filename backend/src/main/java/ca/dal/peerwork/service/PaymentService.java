@@ -12,8 +12,6 @@ import ca.dal.peerwork.payment.PaymentGateway;
 import ca.dal.peerwork.payment.PaymentRepository;
 import ca.dal.peerwork.payment.dto.PayRequest;
 import ca.dal.peerwork.payment.dto.PaymentDto;
-import ca.dal.peerwork.posting.Posting;
-import ca.dal.peerwork.user.User;
 import java.math.BigDecimal;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -46,8 +44,8 @@ public class PaymentService {
     /** US-39 AC1: pay on a confirmed booking and hold the agreed amount. */
     public PaymentDto pay(Long userId, PayRequest request) {
         Application application = findApplication(request.applicationId());
-        Posting posting = application.getPosting();
-        User poster = posting.getPoster();
+        var posting = application.getPosting();
+        var poster = posting.getPoster();
         if (!poster.getId().equals(userId)) {
             throw new PaymentNotAllowedException();
         }
@@ -75,8 +73,9 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public PaymentDto paymentStatus(Long userId, Long applicationId) {
         Application application = findApplication(applicationId);
-        User poster = application.getPosting().getPoster();
-        User applicant = application.getApplicant();
+        var posting = application.getPosting();
+        var poster = posting.getPoster();
+        var applicant = application.getApplicant();
         boolean isPoster = poster.getId().equals(userId);
         boolean isApplicant = applicant.getId().equals(userId);
         if (!isPoster && !isApplicant) {
