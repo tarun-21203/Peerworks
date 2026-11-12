@@ -22,9 +22,9 @@ class SimulatedPaymentGatewayTest {
         PaymentGateway.PaymentAttempt attempt =
                 gateway.charge(new BigDecimal("20.00"), "4242424242424242");
 
-        assertTrue(attempt.success());
-        assertEquals("4242", attempt.cardLast4());
-        assertTrue(attempt.reference().startsWith("sim-"));
+        assertTrue(attempt.success(), "The success card must succeed");
+        assertEquals("4242", attempt.cardLast4(), "Only the last four digits are kept");
+        assertTrue(attempt.reference().startsWith("sim-"), "A gateway reference must be returned");
     }
 
     @Test
@@ -32,8 +32,8 @@ class SimulatedPaymentGatewayTest {
         PaymentGateway.PaymentAttempt attempt =
                 gateway.charge(new BigDecimal("20.00"), "4000000000000002");
 
-        assertFalse(attempt.success());
-        assertEquals("0002", attempt.cardLast4());
+        assertFalse(attempt.success(), "The decline card must decline");
+        assertEquals("0002", attempt.cardLast4(), "Only the last four digits are kept");
     }
 
     @Test
@@ -41,12 +41,13 @@ class SimulatedPaymentGatewayTest {
         PaymentGateway.PaymentAttempt attempt =
                 gateway.charge(new BigDecimal("20.00"), "5555555555554444");
 
-        assertFalse(attempt.success());
+        assertFalse(attempt.success(), "An unknown card must decline");
     }
 
     @Test
     void blankCardDeclines() {
-        assertFalse(gateway.charge(new BigDecimal("20.00"), "").success());
-        assertFalse(gateway.charge(new BigDecimal("20.00"), null).success());
+        assertFalse(gateway.charge(new BigDecimal("20.00"), "").success(), "A blank card must decline");
+        assertFalse(
+                gateway.charge(new BigDecimal("20.00"), null).success(), "A missing card must decline");
     }
 }
