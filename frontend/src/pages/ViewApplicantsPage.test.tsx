@@ -191,7 +191,7 @@ describe('ApplicantsPage payments (US-39)', () => {
     renderPage();
 
     const card = within(await cardFor('John Doe'));
-    expect(card.getByText('Payment held')).toBeInTheDocument();
+    expect(await card.findByText('Payment held')).toBeInTheDocument();
     expect(card.queryByRole('button', { name: 'Pay into escrow' })).toBeNull();
   });
 

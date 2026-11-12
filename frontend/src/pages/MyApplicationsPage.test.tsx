@@ -185,7 +185,7 @@ describe('MyApplicationsPage payments (US-39)', () => {
     renderPage();
 
     const card = await cardFor('Accepted job');
-    expect(within(card).getByText('Payment held')).toBeInTheDocument();
+    expect(await within(card).findByText('Payment held')).toBeInTheDocument();
   });
 
   it('shows no held payment when nothing is held yet', async () => {
