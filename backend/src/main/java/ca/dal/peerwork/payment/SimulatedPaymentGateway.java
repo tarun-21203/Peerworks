@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 public class SimulatedPaymentGateway implements PaymentGateway {
 
     private static final String SUCCESS_CARD = "4242424242424242";
+    private static final int LAST_FOUR_DIGITS = 4;
 
     @Override
     public PaymentAttempt charge(BigDecimal amount, String cardNumber) {
@@ -26,8 +27,8 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     }
 
     private String last4(String cardNumber) {
-        if (cardNumber.length() >= 4) {
-            return cardNumber.substring(cardNumber.length() - 4);
+        if (cardNumber.length() >= LAST_FOUR_DIGITS) {
+            return cardNumber.substring(cardNumber.length() - LAST_FOUR_DIGITS);
         }
         return cardNumber;
     }
