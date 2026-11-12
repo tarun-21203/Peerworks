@@ -228,6 +228,68 @@ first, then the implementation commit, then this record.
   Implementation commits `02c5f8b` (`NEW_MESSAGE` notification, once per
   unread conversation, read on opening) and `0dbe653` (Notifications page
   link to the conversation).
+- US-39 (Pay into escrow): test-first commit `71ffe2b`
+  (`SimulatedPaymentGatewayTest`, 4 tests: the success card succeeds with a
+  gateway reference and the last four digits, the decline card declines, an
+  unknown card declines, a blank or null card declines;
+  `PaymentIntegrationTest`, 11 tests: the poster pays an accepted
+  application and the amount is held, the poster and the applicant both see
+  the held status, a declined payment holds nothing, a booking with no agreed
+  amount requests no payment, only the poster can pay, a pending application
+  cannot be paid, an unknown application returns 404, paying twice returns
+  the held payment without charging again, a third party cannot see the
+  payment status, an anonymous caller gets 401, invalid card details get
+  400; the tests were committed before any implementation). Further
+  test-first commit `e131936` (`PaymentForm.test.tsx`, 4 tests: a successful
+  card shows the held payment, a declined card holds nothing, no agreed
+  amount needs no payment, an invalid card is rejected before calling the
+  service; pay flow and held status cases in `ViewApplicantsPage.test.tsx`
+  and `MyApplicationsPage.test.tsx`). Implementation commits `03d6c53` (V11
+  payments table), `784702b` (`Payment` entity), `f65f361` (repository),
+  `d696846` (`PaymentGateway` interface), `7d6ce6a` (simulated gateway),
+  `c745265` (request and response DTOs), `5199dd6` (payment exceptions),
+  `31a7fbe` (exception to HTTP status mappings), `6b13457`
+  (`PaymentService`), `808fa71` (`PaymentController`), `72d8394` (payment
+  types), `e3c6cb3` (payment API client), `ea3df3f` (`PaymentForm`),
+  `c7d76f5` (pay from applicant review), `1abd53b` (held status on my
+  applications).
+
+## Design principles
+
+The payment module (US-39) is the worked example. Each class has one job:
+`PaymentService` runs the escrow pay and status read, `SimulatedPaymentGateway`
+only simulates the charge, `PaymentController` only maps HTTP to the service,
+and `Payment` only carries the held escrow record. Cohesion is measured with
+LCOM (Lack of Cohesion of Methods) from DesigniteJava 2.9.1, run 2026-11-12:
+`Payment` 0.33, `PaymentService` 0.0, `SimulatedPaymentGateway` 0.0,
+`PaymentController` 0.0 (0 is cohesive; a value near 1 would mean the class
+does more than one thing and should split).
+
+- Single Responsibility: one class per job above; the gateway, the service and
+  the controller never take each other's work.
+- Open/Closed and Dependency Inversion: `PaymentService` depends on the
+  `PaymentGateway` interface, not on the simulation. A real gateway later
+  plugs in as another implementation without changing the service.
+- Don't Repeat Yourself: the application lookup shared by pay and status read
+  lives in one `findApplication` helper in `PaymentService`.
+- Least Knowledge: the service names the posting, poster and applicant as
+  locals instead of chaining through the entity graph
+  (`application.getPosting().getPoster().getId()`).
+- Code smells: DesigniteJava 2.9.1 was run over the new and changed backend
+  code (the `payment` package, `PaymentService`, the payment exceptions and
+  their handler mappings). The report is
+  `docs/quality/US-39-payment-smells.csv`: each reported smell has a
+  disposition and a justification. Fixed during the review: the magic number
+  in the gateway (`a59754f`), three long statements in the service
+  (`cbe86d7`), and four Law of Demeter violations in the service (`cbe86d7`,
+  `177196d`). Assertion messages were added to the gateway tests
+  (`26f85bf`) so a failure names the property it checks; the tool still
+  reports those tests as assertion roulette, and that finding is justified
+  in the CSV rather than fixed by splitting one behaviour across tests. The
+  other remaining findings are justified in the CSV (tool false positives
+  such as MockMvc assertions the detector does not count, and the
+  established controller-service-domain layering the architecture smells
+  report).
 
 ## Project layout
 
