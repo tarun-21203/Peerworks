@@ -14,7 +14,8 @@ import {
 import Layout from '../components/Layout';
 import { apiErrorMessage } from '../lib/api';
 import { applicationService } from '../services/applicationService';
-import type { Application } from '../types';
+import { paymentService } from '../services/paymentService';
+import type { Application, Payment } from '../types';
 import { formatRelativeTime } from '../utils/formatters';
 
 const cardSx = { border: '1px solid #E5E7EB', borderRadius: '12px', backgroundColor: '#FFFFFF' };
@@ -45,6 +46,7 @@ export default function MyApplicationsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
+  const [paymentStatuses, setPaymentStatuses] = useState<Record<number, Payment>>({});
 
   useEffect(() => {
     let active = true;
@@ -66,6 +68,32 @@ export default function MyApplicationsPage() {
       active = false;
     };
   }, [reloadKey]);
+
+  // US-39: load the escrow status for each accepted application.
+  useEffect(() => {
+    const accepted = applications.filter((application) => application.status === 'ACCEPTED');
+    const missing = accepted.filter((application) => !paymentStatuses[application.id]);
+    if (missing.length === 0) return;
+    let active = true;
+    Promise.all(
+      missing.map((application) =>
+        Promise.resolve(paymentService.getPaymentStatus(application.id)).catch(() => null),
+      ),
+    ).then((payments) => {
+      if (!active) return;
+      setPaymentStatuses((current) => {
+        const next = { ...current };
+        missing.forEach((application, index) => {
+          const payment = payments[index];
+          if (payment) next[application.id] = payment;
+        });
+        return next;
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [applications, paymentStatuses]);
 
   const retry = () => {
     setError('');
@@ -129,7 +157,11 @@ export default function MyApplicationsPage() {
         {!loading && !error && applications.length > 0 && (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             {applications.map((application) => (
-              <ApplicationCard key={application.id} application={application} />
+              <ApplicationCard
+                key={application.id}
+                application={application}
+                payment={paymentStatuses[application.id]}
+              />
             ))}
           </Box>
         )}
@@ -138,7 +170,7 @@ export default function MyApplicationsPage() {
   );
 }
 
-function ApplicationCard({ application }: { application: Application }) {
+function ApplicationCard({ application, payment }: { application: Application; payment?: Payment }) {
   const status = STATUS_STYLES[application.status];
 
   return (
@@ -195,6 +227,14 @@ function ApplicationCard({ application }: { application: Application }) {
                   : undefined
               }
             />
+            {/* US-39: the applicant sees the payment status 'held' once the poster pays. */}
+            {application.status === 'ACCEPTED' && payment?.status === 'HELD' && (
+              <Chip
+                label="Payment held"
+                color="success"
+                sx={{ '& .MuiChip-label': { color: '#FFFFFF !important' } }}
+              />
+            )}
             <Typography
               aria-live="polite"
               sx={{
