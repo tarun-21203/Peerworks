@@ -41,6 +41,24 @@ public final class DomainExceptions {
         }
     }
 
+    public static class ApplicationNotAcceptedException extends RuntimeException {
+        public ApplicationNotAcceptedException(Long id) {
+            super("Application is not accepted with id: " + id);
+        }
+    }
+
+    public static class PaymentDeclinedException extends RuntimeException {
+        public PaymentDeclinedException() {
+            super("Payment declined.");
+        }
+    }
+
+    public static class PaymentNotAllowedException extends RuntimeException {
+        public PaymentNotAllowedException() {
+            super("You are not allowed to pay for or view this payment.");
+        }
+    }
+
     public static class ApplicationNotPendingException extends RuntimeException {
         public ApplicationNotPendingException(Long id) {
             super("Application is not pending with id: " + id);
