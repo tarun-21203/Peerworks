@@ -112,7 +112,7 @@ export default function PaymentForm({ open, applicationId, onClose, onPaid }: Pa
               onChange={(event) => setCardNumber(event.target.value)}
               error={cardError !== ''}
               helperText={cardError || 'Test card 4242424242424242 succeeds; 4000000000000002 declines.'}
-              inputProps={{ inputMode: 'numeric', maxLength: 16 }}
+              slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 16 } }}
               fullWidth
             />
             <TextField
@@ -121,7 +121,7 @@ export default function PaymentForm({ open, applicationId, onClose, onPaid }: Pa
               onChange={(event) => setExpiry(event.target.value)}
               error={expiryError !== ''}
               helperText={expiryError}
-              inputProps={{ maxLength: 5 }}
+              slotProps={{ htmlInput: { maxLength: 5 } }}
               fullWidth
             />
             <TextField
@@ -130,7 +130,7 @@ export default function PaymentForm({ open, applicationId, onClose, onPaid }: Pa
               onChange={(event) => setCvc(event.target.value)}
               error={cvcError !== ''}
               helperText={cvcError}
-              inputProps={{ inputMode: 'numeric', maxLength: 3 }}
+              slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 3 } }}
               fullWidth
             />
           </Box>
