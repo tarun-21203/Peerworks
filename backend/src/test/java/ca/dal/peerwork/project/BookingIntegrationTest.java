@@ -132,8 +132,8 @@ class BookingIntegrationTest {
     void proposeBooking_requiresScopeAndDueDate() throws Exception {
         propose(poster, accepted, "{\"scope\":\"\"}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.scope", notNullValue()))
-                .andExpect(jsonPath("$.errors.dueDate", notNullValue()));
+                .andExpect(jsonPath("$.fieldErrors.scope", notNullValue()))
+                .andExpect(jsonPath("$.fieldErrors.dueDate", notNullValue()));
         assertEquals(0, bookingRepository.count());
     }
 

@@ -101,6 +101,31 @@ public final class DomainExceptions {
         }
     }
 
+    /** US-32: only the poster and their accepted applicant can act on a project. */
+    public static class ProjectAccessDeniedException extends RuntimeException {
+        public ProjectAccessDeniedException() {
+            super("Only the poster and the accepted applicant can do this on the project.");
+        }
+    }
+
+    public static class ApplicationNotAcceptedException extends RuntimeException {
+        public ApplicationNotAcceptedException() {
+            super("A booking can only be sent to the applicant you accepted.");
+        }
+    }
+
+    public static class BookingNotFoundException extends RuntimeException {
+        public BookingNotFoundException(Long id) {
+            super("Booking not found with id: " + id);
+        }
+    }
+
+    public static class BookingConflictException extends RuntimeException {
+        public BookingConflictException(String message) {
+            super(message);
+        }
+    }
+
     public static class InvalidPasswordResetTokenException extends RuntimeException {
         public InvalidPasswordResetTokenException(String message) {
             super(message);

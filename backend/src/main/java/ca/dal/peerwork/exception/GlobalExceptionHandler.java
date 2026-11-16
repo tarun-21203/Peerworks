@@ -114,6 +114,27 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
     }
 
+    /** US-32: bookings and the project they belong to. */
+    @ExceptionHandler(DomainExceptions.ProjectAccessDeniedException.class)
+    public ResponseEntity<ApiError> handleProjectAccessDenied(RuntimeException ex, HttpServletRequest request) {
+        return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(DomainExceptions.BookingNotFoundException.class)
+    public ResponseEntity<ApiError> handleProjectNotFound(RuntimeException ex, HttpServletRequest request) {
+        return error(HttpStatus.NOT_FOUND, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(DomainExceptions.BookingConflictException.class)
+    public ResponseEntity<ApiError> handleProjectConflict(RuntimeException ex, HttpServletRequest request) {
+        return error(HttpStatus.CONFLICT, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(DomainExceptions.ApplicationNotAcceptedException.class)
+    public ResponseEntity<ApiError> handleProjectBadRequest(RuntimeException ex, HttpServletRequest request) {
+        return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
     @ExceptionHandler(InvalidVerificationTokenException.class)
     public ResponseEntity<ApiError> handleBadRequest(RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);

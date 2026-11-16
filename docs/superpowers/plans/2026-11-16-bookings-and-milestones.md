@@ -96,7 +96,7 @@ Set up like `ApplicationAcceptanceIntegrationTest` (poster, accepted applicant, 
 
 Endpoints: `POST /applications/{id}/milestones` (201), `PUT /milestones/{id}`, `DELETE /milestones/{id}` (200, data null).
 
-- [ ] Failing tests: either party adds → 201 `TO_DO`, project lists it for both; missing title / dueDate → 400 with `$.errors.title` / `$.errors.dueDate`; before confirmed booking → 400; outsider → 403; edit by the other party → 200 and project shows new title; delete → project list empty; edit/delete a non-`TO_DO` milestone → 409 (set status in repo directly). Commit `test(milestones): add failing milestone tests first (US-33)`.
+- [ ] Failing tests: either party adds → 201 `TO_DO`, project lists it for both; missing title / dueDate → 400 with `$.fieldErrors.title` / `$.fieldErrors.dueDate`; before confirmed booking → 400; outsider → 403; edit by the other party → 200 and project shows new title; delete → project list empty; edit/delete a non-`TO_DO` milestone → 409 (set status in repo directly). Commit `test(milestones): add failing milestone tests first (US-33)`.
 - [ ] Implement; `mvn -q test` green. Commit `feat(milestones): add, edit and remove milestones (US-33)`.
 
 ### Task 6: Project page — milestones
