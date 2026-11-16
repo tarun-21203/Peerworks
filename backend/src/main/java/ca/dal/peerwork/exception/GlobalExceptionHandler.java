@@ -120,17 +120,17 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
     }
 
-    @ExceptionHandler(DomainExceptions.BookingNotFoundException.class)
+    @ExceptionHandler({DomainExceptions.BookingNotFoundException.class, DomainExceptions.MilestoneNotFoundException.class})
     public ResponseEntity<ApiError> handleProjectNotFound(RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
-    @ExceptionHandler(DomainExceptions.BookingConflictException.class)
+    @ExceptionHandler({DomainExceptions.BookingConflictException.class, DomainExceptions.MilestoneConflictException.class})
     public ResponseEntity<ApiError> handleProjectConflict(RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
-    @ExceptionHandler(DomainExceptions.ApplicationNotAcceptedException.class)
+    @ExceptionHandler({DomainExceptions.ApplicationNotAcceptedException.class, DomainExceptions.BookingNotConfirmedException.class})
     public ResponseEntity<ApiError> handleProjectBadRequest(RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }

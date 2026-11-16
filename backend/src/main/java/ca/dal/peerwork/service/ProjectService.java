@@ -6,20 +6,32 @@ import ca.dal.peerwork.application.ApplicationStatus;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotAcceptedException;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.BookingConflictException;
+import ca.dal.peerwork.exception.DomainExceptions.BookingNotConfirmedException;
 import ca.dal.peerwork.exception.DomainExceptions.BookingNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.MilestoneConflictException;
+import ca.dal.peerwork.exception.DomainExceptions.MilestoneNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.ProjectAccessDeniedException;
 import ca.dal.peerwork.project.Booking;
 import ca.dal.peerwork.project.BookingRepository;
 import ca.dal.peerwork.project.BookingStatus;
+import ca.dal.peerwork.project.Milestone;
+import ca.dal.peerwork.project.MilestoneRepository;
+import ca.dal.peerwork.project.MilestoneStatus;
 import ca.dal.peerwork.project.dto.BookingDto;
+import ca.dal.peerwork.project.dto.MilestoneDto;
+import ca.dal.peerwork.project.dto.MilestoneRequest;
 import ca.dal.peerwork.project.dto.ProjectDto;
 import ca.dal.peerwork.project.dto.ProposeBookingRequest;
 import ca.dal.peerwork.user.User;
 import java.util.EnumSet;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** US-32: bookings between a poster and the applicant they accepted, and the project they share. */
+/**
+ * The project a poster shares with the applicant they accepted: its booking (US-32) and the
+ * milestones the confirmed booking is broken into (US-33).
+ */
 @Service
 @Transactional
 public class ProjectService {
@@ -31,21 +43,29 @@ public class ProjectService {
 
     private final ApplicationRepository applicationRepository;
     private final BookingRepository bookingRepository;
+    private final MilestoneRepository milestoneRepository;
     private final NotificationService notificationService;
 
     public ProjectService(
             ApplicationRepository applicationRepository,
             BookingRepository bookingRepository,
+            MilestoneRepository milestoneRepository,
             NotificationService notificationService) {
         this.applicationRepository = applicationRepository;
         this.bookingRepository = bookingRepository;
+        this.milestoneRepository = milestoneRepository;
         this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
     public ProjectDto getProject(Long applicationId, Long userId) {
         Application application = requireProjectMember(applicationId, userId);
-        Booking booking = bookingRepository.findFirstByApplicationIdOrderByIdDesc(applicationId).orElse(null);
+        Booking booking = latestBooking(applicationId);
+        List<MilestoneDto> milestones = booking != null && booking.getStatus() == BookingStatus.CONFIRMED
+                ? milestoneRepository.findByBookingIdOrderByDueDateAscIdAsc(booking.getId()).stream()
+                        .map(ProjectService::toDto)
+                        .toList()
+                : List.of();
         return new ProjectDto(
                 application.getId(),
                 application.getPosting().getId(),
@@ -54,8 +74,11 @@ public class ProjectService {
                 application.getApplicant().getName(),
                 isPoster(application, userId) ? "POSTER" : "APPLICANT",
                 projectStatus(booking),
-                booking == null ? null : toDto(booking));
+                booking == null ? null : toDto(booking),
+                milestones);
     }
+
+    // US-32: bookings
 
     /** AC1: only the poster, only once they accepted this applicant, one live booking at a time. */
     public BookingDto proposeBooking(Long applicationId, ProposeBookingRequest request, Long posterId) {
@@ -103,15 +126,64 @@ public class ProjectService {
         return toDto(booking);
     }
 
+    // US-33: milestones
+
+    /** AC1: either of them adds a milestone once the booking is confirmed; it starts as to do. */
+    public MilestoneDto addMilestone(Long applicationId, MilestoneRequest request, Long userId) {
+        requireProjectMember(applicationId, userId);
+        Booking booking = latestBooking(applicationId);
+        if (booking == null || booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw new BookingNotConfirmedException();
+        }
+        Milestone milestone = milestoneRepository.save(
+                new Milestone(booking, request.title().trim(), request.dueDate()));
+        return toDto(milestone);
+    }
+
+    /** AC3: either of them edits a milestone that is not complete. */
+    public MilestoneDto updateMilestone(Long milestoneId, MilestoneRequest request, Long userId) {
+        Milestone milestone = changeableMilestone(milestoneId, userId);
+        milestone.setTitle(request.title().trim());
+        milestone.setDueDate(request.dueDate());
+        return toDto(milestone);
+    }
+
+    /** AC3: either of them removes a milestone that is not complete. */
+    public void deleteMilestone(Long milestoneId, Long userId) {
+        milestoneRepository.delete(changeableMilestone(milestoneId, userId));
+    }
+
+    /** The milestone, if the user is on its project; an unknown one is 404. */
+    Milestone milestoneFor(Long milestoneId, Long userId) {
+        Milestone milestone = milestoneRepository.findById(milestoneId)
+                .orElseThrow(() -> new MilestoneNotFoundException(milestoneId));
+        requireMember(milestone.getBooking().getApplication(), userId);
+        return milestone;
+    }
+
+    private Milestone changeableMilestone(Long milestoneId, Long userId) {
+        Milestone milestone = milestoneFor(milestoneId, userId);
+        if (milestone.getStatus() != MilestoneStatus.TO_DO) {
+            throw new MilestoneConflictException("Only a milestone that is still to do can be changed.");
+        }
+        return milestone;
+    }
+
+    // Who is on the project
+
     /** The application, if the user is its poster or its accepted applicant. */
     Application requireProjectMember(Long applicationId, Long userId) {
         Application application = applicationRepository.findById(applicationId)
                 .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        requireMember(application, userId);
+        return application;
+    }
+
+    private void requireMember(Application application, Long userId) {
         boolean member = isPoster(application, userId) || isApplicant(application, userId);
         if (!member || application.getStatus() != ApplicationStatus.ACCEPTED) {
             throw new ProjectAccessDeniedException();
         }
-        return application;
     }
 
     boolean isApplicant(Application application, Long userId) {
@@ -120,6 +192,10 @@ public class ProjectService {
 
     private boolean isPoster(Application application, Long userId) {
         return userId != null && userId.equals(poster(application).getId());
+    }
+
+    private Booking latestBooking(Long applicationId) {
+        return bookingRepository.findFirstByApplicationIdOrderByIdDesc(applicationId).orElse(null);
     }
 
     private Booking proposedBookingFor(Long bookingId, Long applicantId) {
@@ -134,7 +210,7 @@ public class ProjectService {
         return booking;
     }
 
-    private static User poster(Application application) {
+    static User poster(Application application) {
         return application.getPosting().getPoster();
     }
 
@@ -157,5 +233,10 @@ public class ProjectService {
                 booking.getAmount(),
                 booking.getStatus().name(),
                 booking.getCreatedAt());
+    }
+
+    static MilestoneDto toDto(Milestone milestone) {
+        return new MilestoneDto(
+                milestone.getId(), milestone.getTitle(), milestone.getDueDate(), milestone.getStatus().name());
     }
 }

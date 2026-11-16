@@ -126,6 +126,25 @@ public final class DomainExceptions {
         }
     }
 
+    /** US-33: milestones are set once the booking is confirmed. */
+    public static class BookingNotConfirmedException extends RuntimeException {
+        public BookingNotConfirmedException() {
+            super("Milestones can be added once the booking is confirmed.");
+        }
+    }
+
+    public static class MilestoneNotFoundException extends RuntimeException {
+        public MilestoneNotFoundException(Long id) {
+            super("Milestone not found with id: " + id);
+        }
+    }
+
+    public static class MilestoneConflictException extends RuntimeException {
+        public MilestoneConflictException(String message) {
+            super(message);
+        }
+    }
+
     public static class InvalidPasswordResetTokenException extends RuntimeException {
         public InvalidPasswordResetTokenException(String message) {
             super(message);
