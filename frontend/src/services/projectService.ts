@@ -38,4 +38,10 @@ export const projectService = {
   async deleteMilestone(milestoneId: number): Promise<void> {
     await api.delete(`/milestones/${milestoneId}`);
   },
+
+  /** US-34: the accepted applicant marks a milestone done for the poster to check. */
+  async markMilestoneDone(milestoneId: number): Promise<Milestone> {
+    const res = await api.post<ApiResponse<Milestone>>(`/milestones/${milestoneId}/done`);
+    return res.data.data;
+  },
 };

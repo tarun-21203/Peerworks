@@ -182,7 +182,12 @@ function MilestoneSection({
           Milestones
         </Typography>
         {project.status === 'IN_PROGRESS' ? (
-          <MilestoneList applicationId={project.applicationId} milestones={project.milestones} onChange={onMilestones} />
+          <MilestoneList
+            applicationId={project.applicationId}
+            milestones={project.milestones}
+            onChange={onMilestones}
+            canMarkDone={project.viewerRole === 'APPLICANT'}
+          />
         ) : (
           <Typography sx={{ color: '#6B7280' }}>Milestones can be added once the booking is confirmed.</Typography>
         )}

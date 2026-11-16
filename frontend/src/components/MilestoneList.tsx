@@ -38,11 +38,27 @@ interface MilestoneListProps {
   applicationId: number;
   milestones: Milestone[];
   onChange: (milestones: Milestone[]) => void;
+  // US-34: only the accepted applicant marks a milestone done.
+  canMarkDone: boolean;
 }
 
-export default function MilestoneList({ applicationId, milestones, onChange }: MilestoneListProps) {
+export default function MilestoneList({ applicationId, milestones, onChange, canMarkDone }: MilestoneListProps) {
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [markingId, setMarkingId] = useState<number | null>(null);
   const [error, setError] = useState('');
+
+  async function markDone(milestone: Milestone) {
+    setMarkingId(milestone.id);
+    setError('');
+    try {
+      const updated = await projectService.markMilestoneDone(milestone.id);
+      onChange(milestones.map((m) => (m.id === updated.id ? updated : m)));
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Could not mark this milestone done. Please try again.'));
+    } finally {
+      setMarkingId(null);
+    }
+  }
 
   async function remove(milestone: Milestone) {
     setError('');
@@ -88,6 +104,8 @@ export default function MilestoneList({ applicationId, milestones, onChange }: M
                   milestone={milestone}
                   onEdit={() => setEditingId(milestone.id)}
                   onRemove={() => void remove(milestone)}
+                  onMarkDone={canMarkDone ? () => void markDone(milestone) : undefined}
+                  marking={markingId === milestone.id}
                 />
               )}
             </Box>
@@ -107,10 +125,14 @@ function MilestoneRow({
   milestone,
   onEdit,
   onRemove,
+  onMarkDone,
+  marking,
 }: {
   milestone: Milestone;
   onEdit: () => void;
   onRemove: () => void;
+  onMarkDone?: () => void;
+  marking: boolean;
 }) {
   const changeable = milestone.status === 'TO_DO';
   return (
@@ -134,6 +156,19 @@ function MilestoneRow({
           size="small"
           color={milestone.status === 'TO_DO' ? 'default' : 'warning'}
         />
+        {changeable && onMarkDone && (
+          <Button
+            size="small"
+            variant="contained"
+            disableElevation
+            disabled={marking}
+            onClick={onMarkDone}
+            aria-label={`Mark ${milestone.title} done`}
+            sx={primaryButtonSx}
+          >
+            Mark done
+          </Button>
+        )}
         {changeable && (
           <>
             <Button size="small" onClick={onEdit} aria-label={`Edit ${milestone.title}`} sx={{ textTransform: 'none' }}>
