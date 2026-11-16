@@ -29,8 +29,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The project a poster shares with the applicant they accepted: its booking (US-32) and the
- * milestones the confirmed booking is broken into (US-33).
+ * The project a poster shares with the applicant they accepted: its booking (US-32), the
+ * milestones the confirmed booking is broken into (US-33), and marking them done (US-34).
  */
 @Service
 @Transactional
@@ -38,6 +38,7 @@ public class ProjectService {
 
     static final String BOOKING_PROPOSED = "BOOKING_PROPOSED";
     static final String BOOKING_DECLINED = "BOOKING_DECLINED";
+    static final String MILESTONE_DONE = "MILESTONE_DONE";
 
     private static final EnumSet<BookingStatus> LIVE = EnumSet.of(BookingStatus.PROPOSED, BookingStatus.CONFIRMED);
 
@@ -151,6 +152,30 @@ public class ProjectService {
     /** AC3: either of them removes a milestone that is not complete. */
     public void deleteMilestone(Long milestoneId, Long userId) {
         milestoneRepository.delete(changeableMilestone(milestoneId, userId));
+    }
+
+    // US-34: marking a milestone done
+
+    /** AC1/AC2: only the accepted applicant marks a to-do milestone done; the poster is told to check it. */
+    public MilestoneDto markMilestoneDone(Long milestoneId, Long userId) {
+        Milestone milestone = milestoneRepository.findByIdForUpdate(milestoneId)
+                .orElseThrow(() -> new MilestoneNotFoundException(milestoneId));
+        Application application = milestone.getBooking().getApplication();
+        requireMember(application, userId);
+        if (!isApplicant(application, userId)) {
+            throw new ProjectAccessDeniedException();
+        }
+        if (milestone.getStatus() != MilestoneStatus.TO_DO) {
+            throw new MilestoneConflictException("This milestone is already marked done.");
+        }
+        milestone.setStatus(MilestoneStatus.AWAITING_CONFIRMATION);
+        notificationService.createNotification(
+                poster(application),
+                MILESTONE_DONE,
+                application.getApplicant().getName() + " marked \"" + milestone.getTitle()
+                        + "\" done. It is ready for you to check.",
+                application.getId());
+        return toDto(milestone);
     }
 
     /** The milestone, if the user is on its project; an unknown one is 404. */

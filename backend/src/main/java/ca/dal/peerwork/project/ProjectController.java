@@ -80,6 +80,14 @@ public class ProjectController {
                 "Milestone updated", projectService.updateMilestone(milestoneId, request, currentUserId)));
     }
 
+    /** US-34: the accepted applicant marks a milestone done for the poster to check. */
+    @PostMapping("/milestones/{milestoneId}/done")
+    public ResponseEntity<ApiResponse<MilestoneDto>> markMilestoneDone(
+            @PathVariable Long milestoneId, @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Milestone marked done", projectService.markMilestoneDone(milestoneId, currentUserId)));
+    }
+
     @DeleteMapping("/milestones/{milestoneId}")
     public ResponseEntity<ApiResponse<Void>> deleteMilestone(
             @PathVariable Long milestoneId, @AuthenticationPrincipal Long currentUserId) {
