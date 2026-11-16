@@ -19,7 +19,9 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBackRounded';
 import Layout from '../components/Layout';
 import { apiErrorMessage } from '../lib/api';
 import { projectService } from '../services/projectService';
-import type { Booking, Project, ProposeBookingInput } from '../types';
+import type { Booking, Milestone, Project, ProposeBookingInput } from '../types';
+import { formatCalendarDate } from '../utils/formatters';
+import MilestoneList from '../components/MilestoneList';
 
 /**
  * US-32 Confirm a Booking: the project a poster shares with the applicant they accepted. The
@@ -66,6 +68,8 @@ export default function ProjectPage() {
   }, [applicationId]);
 
   const updateBooking = (booking: Booking) => setProject((prev) => (prev ? withBooking(prev, booking) : prev));
+  const updateMilestones = (milestones: Milestone[]) =>
+    setProject((prev) => (prev ? { ...prev, milestones } : prev));
 
   return (
     <Layout>
@@ -107,6 +111,7 @@ export default function ProjectPage() {
             </Typography>
 
             <BookingSection project={project} onBooking={updateBooking} />
+            <MilestoneSection project={project} onMilestones={updateMilestones} />
           </>
         )}
       </Box>
@@ -162,13 +167,37 @@ function BookingSection({ project, onBooking }: { project: Project; onBooking: (
   );
 }
 
+/** US-33: the milestones the confirmed booking is broken into. */
+function MilestoneSection({
+  project,
+  onMilestones,
+}: {
+  project: Project;
+  onMilestones: (milestones: Milestone[]) => void;
+}) {
+  return (
+    <Card elevation={0} sx={{ ...cardSx, mt: 2.5 }}>
+      <CardContent sx={{ p: { xs: 2.5, md: 3 }, '&:last-child': { pb: { xs: 2.5, md: 3 } } }}>
+        <Typography variant="h6" component="h2" sx={{ fontWeight: 700, color: '#111827', mb: 2 }}>
+          Milestones
+        </Typography>
+        {project.status === 'IN_PROGRESS' ? (
+          <MilestoneList applicationId={project.applicationId} milestones={project.milestones} onChange={onMilestones} />
+        ) : (
+          <Typography sx={{ color: '#6B7280' }}>Milestones can be added once the booking is confirmed.</Typography>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function BookingSummary({ booking }: { booking: Booking }) {
   return (
     <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'max-content 1fr', columnGap: 2, rowGap: 1 }}>
       <Term>Scope</Term>
       <Detail>{booking.scope}</Detail>
       <Term>Due</Term>
-      <Detail>{formatDueDate(booking.dueDate)}</Detail>
+      <Detail>{formatCalendarDate(booking.dueDate)}</Detail>
       <Term>Amount</Term>
       <Detail>{booking.amount == null ? 'Not paying through PeerWork' : `$${booking.amount.toFixed(2)}`}</Detail>
     </Box>
@@ -320,11 +349,6 @@ function ProposeBookingForm({ applicationId, onBooking }: { applicationId: numbe
       </Box>
     </Box>
   );
-}
-
-function formatDueDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-').map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 const primaryButtonSx = {

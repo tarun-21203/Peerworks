@@ -1,5 +1,5 @@
 import api from '../lib/api';
-import type { ApiResponse, Booking, Project, ProposeBookingInput } from '../types';
+import type { ApiResponse, Booking, Milestone, MilestoneInput, Project, ProposeBookingInput } from '../types';
 
 /** US-32: the project a poster and their accepted applicant share, and its booking. */
 export const projectService = {
@@ -21,5 +21,21 @@ export const projectService = {
   async declineBooking(bookingId: number): Promise<Booking> {
     const res = await api.post<ApiResponse<Booking>>(`/bookings/${bookingId}/decline`);
     return res.data.data;
+  },
+
+  // US-33: milestones of the confirmed booking
+
+  async addMilestone(applicationId: number | string, input: MilestoneInput): Promise<Milestone> {
+    const res = await api.post<ApiResponse<Milestone>>(`/applications/${applicationId}/milestones`, input);
+    return res.data.data;
+  },
+
+  async updateMilestone(milestoneId: number, input: MilestoneInput): Promise<Milestone> {
+    const res = await api.put<ApiResponse<Milestone>>(`/milestones/${milestoneId}`, input);
+    return res.data.data;
+  },
+
+  async deleteMilestone(milestoneId: number): Promise<void> {
+    await api.delete(`/milestones/${milestoneId}`);
   },
 };

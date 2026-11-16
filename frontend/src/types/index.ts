@@ -135,6 +135,21 @@ export interface Project {
   viewerRole: 'POSTER' | 'APPLICANT';
   status: 'AWAITING_BOOKING' | 'BOOKING_PROPOSED' | 'IN_PROGRESS';
   booking: Booking | null;
+  // US-33: the confirmed booking's milestones, soonest due first.
+  milestones: Milestone[];
+}
+
+/** US-33: one dated step of the agreed work. */
+export interface Milestone {
+  id: number;
+  title: string;
+  dueDate: string;
+  status: 'TO_DO' | 'AWAITING_CONFIRMATION';
+}
+
+export interface MilestoneInput {
+  title: string;
+  dueDate: string;
 }
 
 export interface ApplyPostingInput {
