@@ -108,6 +108,35 @@ export interface Application {
   createdAt: string;
 }
 
+/** US-32: the agreed work the poster sends to the applicant they accepted. */
+export interface Booking {
+  id: number;
+  scope: string;
+  dueDate: string;
+  // null when the two are not paying through PeerWork.
+  amount: number | null;
+  status: 'PROPOSED' | 'CONFIRMED' | 'DECLINED';
+  createdAt: string;
+}
+
+export interface ProposeBookingInput {
+  scope: string;
+  dueDate: string;
+  amount?: number;
+}
+
+/** US-32: the project a poster and their accepted applicant share. */
+export interface Project {
+  applicationId: number;
+  postingId: number;
+  postingTitle: string;
+  posterName: string;
+  applicantName: string;
+  viewerRole: 'POSTER' | 'APPLICANT';
+  status: 'AWAITING_BOOKING' | 'BOOKING_PROPOSED' | 'IN_PROGRESS';
+  booking: Booking | null;
+}
+
 export interface ApplyPostingInput {
   shortNote: string;
 }

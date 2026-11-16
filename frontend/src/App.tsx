@@ -14,6 +14,7 @@ import AdminUserPostingsPage from './pages/admin/AdminUserPostingsPage';
 import AdminUsersPage from './pages/admin/AdminUsersPage';
 import BrowsePostingsPage from './pages/BrowsePostingsPage';
 import ConversationPage from './pages/ConversationPage';
+import ProjectPage from './pages/ProjectPage';
 import CreatePostingPage from './pages/CreatePostingPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import LandingPage from './pages/LandingPage';
@@ -164,6 +165,16 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <ConversationPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* US-32: the project the poster shares with the applicant they accepted */}
+          <Route
+            path="/applications/:applicationId/project"
+            element={
+              <ProtectedRoute>
+                <ProjectPage />
               </ProtectedRoute>
             }
           />

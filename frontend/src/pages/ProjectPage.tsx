@@ -1,0 +1,336 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link as RouterLink, useParams } from 'react-router-dom';
+import axios from 'axios';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Checkbox,
+  Chip,
+  CircularProgress,
+  FormControlLabel,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import ArrowBackIcon from '@mui/icons-material/ArrowBackRounded';
+import Layout from '../components/Layout';
+import { apiErrorMessage } from '../lib/api';
+import { projectService } from '../services/projectService';
+import type { Booking, Project, ProposeBookingInput } from '../types';
+
+/**
+ * US-32 Confirm a Booking: the project a poster shares with the applicant they accepted. The
+ * poster sends the agreed work; the applicant confirms it (the project is then in progress) or
+ * declines it, after which the poster can send a new one.
+ */
+const cardSx = { border: '1px solid #E5E7EB', borderRadius: '12px', backgroundColor: '#FFFFFF' };
+
+const STATUS_LABELS: Record<Project['status'], string> = {
+  AWAITING_BOOKING: 'Awaiting booking',
+  BOOKING_PROPOSED: 'Booking sent',
+  IN_PROGRESS: 'In progress',
+};
+
+/** The project as it stands once its latest booking is the given one. */
+function withBooking(project: Project, booking: Booking): Project {
+  const status: Project['status'] =
+    booking.status === 'CONFIRMED' ? 'IN_PROGRESS' : booking.status === 'PROPOSED' ? 'BOOKING_PROPOSED' : 'AWAITING_BOOKING';
+  return { ...project, booking, status };
+}
+
+export default function ProjectPage() {
+  const { applicationId = '' } = useParams<{ applicationId: string }>();
+  const [project, setProject] = useState<Project | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    projectService
+      .getProject(applicationId)
+      .then((data) => {
+        if (active) setProject(data);
+      })
+      .catch((err) => {
+        if (active) setError(apiErrorMessage(err, 'Could not load this project. Please try again.'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [applicationId]);
+
+  const updateBooking = (booking: Booking) => setProject((prev) => (prev ? withBooking(prev, booking) : prev));
+
+  return (
+    <Layout>
+      <Box sx={{ maxWidth: 760 }}>
+        {project && (
+          <Button
+            component={RouterLink}
+            to={`/postings/${project.postingId}`}
+            startIcon={<ArrowBackIcon />}
+            sx={{ color: '#1B4D3E', textTransform: 'none', fontWeight: 600, mb: 2, px: 0 }}
+          >
+            Back to posting
+          </Button>
+        )}
+
+        {loading && (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
+            <CircularProgress sx={{ color: '#1B4D3E' }} />
+          </Box>
+        )}
+
+        {!loading && error && <Alert severity="error">{error}</Alert>}
+
+        {!loading && project && (
+          <>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', mb: 0.5 }}>
+              <Typography variant="h4" component="h1" sx={{ fontWeight: 800, color: '#111827' }}>
+                {project.postingTitle}
+              </Typography>
+              <Chip
+                label={STATUS_LABELS[project.status]}
+                color={project.status === 'IN_PROGRESS' ? 'success' : 'default'}
+                size="small"
+                sx={project.status === 'IN_PROGRESS' ? { '& .MuiChip-label': { color: '#FFFFFF !important' } } : undefined}
+              />
+            </Box>
+            <Typography sx={{ color: '#374151', mb: 3 }}>
+              Project with {project.viewerRole === 'POSTER' ? project.applicantName : project.posterName}
+            </Typography>
+
+            <BookingSection project={project} onBooking={updateBooking} />
+          </>
+        )}
+      </Box>
+    </Layout>
+  );
+}
+
+function BookingSection({ project, onBooking }: { project: Project; onBooking: (booking: Booking) => void }) {
+  const { booking, viewerRole } = project;
+  const isPoster = viewerRole === 'POSTER';
+  const declined = booking?.status === 'DECLINED';
+
+  return (
+    <Card elevation={0} sx={cardSx}>
+      <CardContent sx={{ p: { xs: 2.5, md: 3 }, '&:last-child': { pb: { xs: 2.5, md: 3 } } }}>
+        <Typography variant="h6" component="h2" sx={{ fontWeight: 700, color: '#111827', mb: 2 }}>
+          Booking
+        </Typography>
+
+        {booking && !declined && <BookingSummary booking={booking} />}
+
+        {booking?.status === 'PROPOSED' &&
+          (isPoster ? (
+            <Alert severity="info" sx={{ mt: 2, borderRadius: '10px' }}>
+              Waiting for {project.applicantName} to confirm
+            </Alert>
+          ) : (
+            <AnswerBooking booking={booking} onBooking={onBooking} />
+          ))}
+
+        {declined &&
+          (isPoster ? (
+            <Alert severity="warning" sx={{ mb: 2, borderRadius: '10px' }}>
+              {project.applicantName} declined the last booking. Send a new one below.
+            </Alert>
+          ) : (
+            <Alert severity="info" sx={{ borderRadius: '10px' }}>
+              You declined this booking. {project.posterName} can send a new one.
+            </Alert>
+          ))}
+
+        {isPoster && (!booking || declined) && (
+          <ProposeBookingForm applicationId={project.applicationId} onBooking={onBooking} />
+        )}
+
+        {!isPoster && !booking && (
+          <Typography sx={{ color: '#6B7280' }}>
+            {project.posterName} hasn&apos;t sent a booking yet. You&apos;ll be notified when they do.
+          </Typography>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function BookingSummary({ booking }: { booking: Booking }) {
+  return (
+    <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'max-content 1fr', columnGap: 2, rowGap: 1 }}>
+      <Term>Scope</Term>
+      <Detail>{booking.scope}</Detail>
+      <Term>Due</Term>
+      <Detail>{formatDueDate(booking.dueDate)}</Detail>
+      <Term>Amount</Term>
+      <Detail>{booking.amount == null ? 'Not paying through PeerWork' : `$${booking.amount.toFixed(2)}`}</Detail>
+    </Box>
+  );
+}
+
+function Term({ children }: { children: string }) {
+  return (
+    <Typography component="dt" sx={{ color: '#6B7280', fontSize: '0.875rem', fontWeight: 600 }}>
+      {children}
+    </Typography>
+  );
+}
+
+function Detail({ children }: { children: string }) {
+  return (
+    <Typography component="dd" sx={{ m: 0, color: '#111827', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+      {children}
+    </Typography>
+  );
+}
+
+function AnswerBooking({ booking, onBooking }: { booking: Booking; onBooking: (booking: Booking) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function answer(confirm: boolean) {
+    setBusy(true);
+    setError('');
+    try {
+      onBooking(
+        confirm ? await projectService.confirmBooking(booking.id) : await projectService.declineBooking(booking.id),
+      );
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Could not answer this booking. Please try again.'));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Box sx={{ mt: 2.5 }}>
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {error}
+        </Alert>
+      )}
+      <Stack direction="row" spacing={1.5}>
+        <Button variant="contained" disableElevation disabled={busy} onClick={() => void answer(true)} sx={primaryButtonSx}>
+          Confirm booking
+        </Button>
+        <Button variant="outlined" color="error" disabled={busy} onClick={() => void answer(false)} sx={{ textTransform: 'none' }}>
+          Decline
+        </Button>
+      </Stack>
+    </Box>
+  );
+}
+
+type FieldErrors = Partial<Record<'scope' | 'dueDate' | 'amount', string>>;
+
+function ProposeBookingForm({ applicationId, onBooking }: { applicationId: number; onBooking: (booking: Booking) => void }) {
+  const [scope, setScope] = useState('');
+  const [dueDate, setDueDate] = useState('');
+  const [payThroughPeerWork, setPayThroughPeerWork] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+
+  function validate(): FieldErrors {
+    const errors: FieldErrors = {};
+    if (!scope.trim()) errors.scope = 'Scope is required';
+    if (!dueDate) errors.dueDate = 'Due date is required';
+    if (payThroughPeerWork && !(Number(amount) > 0)) errors.amount = 'Enter the agreed amount';
+    return errors;
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    const errors = validate();
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    const input: ProposeBookingInput = { scope: scope.trim(), dueDate };
+    if (payThroughPeerWork) input.amount = Number(amount);
+
+    setSending(true);
+    setError('');
+    try {
+      onBooking(await projectService.proposeBooking(String(applicationId), input));
+    } catch (err) {
+      const serverErrors = axios.isAxiosError(err) ? err.response?.data?.fieldErrors : undefined;
+      if (serverErrors && typeof serverErrors === 'object') {
+        setFieldErrors(serverErrors as FieldErrors);
+      } else {
+        setError(apiErrorMessage(err, 'Could not send the booking. Please try again.'));
+      }
+      setSending(false);
+    }
+  }
+
+  return (
+    <Box component="form" onSubmit={handleSubmit} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <Typography sx={{ color: '#374151' }}>
+        Set out the work you agreed on. The applicant is notified and asked to confirm.
+      </Typography>
+      {error && <Alert severity="error">{error}</Alert>}
+      <TextField
+        label="Agreed scope"
+        value={scope}
+        onChange={(e) => setScope(e.target.value)}
+        error={Boolean(fieldErrors.scope)}
+        helperText={fieldErrors.scope}
+        multiline
+        minRows={3}
+        fullWidth
+      />
+      <TextField
+        label="Due date"
+        type="date"
+        value={dueDate}
+        onChange={(e) => setDueDate(e.target.value)}
+        error={Boolean(fieldErrors.dueDate)}
+        helperText={fieldErrors.dueDate}
+        slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: today } }}
+        sx={{ maxWidth: 240 }}
+      />
+      <FormControlLabel
+        control={<Checkbox checked={payThroughPeerWork} onChange={(e) => setPayThroughPeerWork(e.target.checked)} />}
+        label="Pay through PeerWork"
+      />
+      {payThroughPeerWork && (
+        <TextField
+          label="Agreed amount ($)"
+          type="number"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          error={Boolean(fieldErrors.amount)}
+          helperText={fieldErrors.amount}
+          slotProps={{ htmlInput: { min: 0.01, step: 0.01 } }}
+          sx={{ maxWidth: 240 }}
+        />
+      )}
+      <Box>
+        <Button type="submit" variant="contained" disableElevation disabled={sending} sx={primaryButtonSx}>
+          {sending ? 'Sending…' : 'Send booking'}
+        </Button>
+      </Box>
+    </Box>
+  );
+}
+
+function formatDueDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+const primaryButtonSx = {
+  borderRadius: '8px',
+  textTransform: 'none',
+  fontWeight: 600,
+  backgroundColor: '#1B4D3E',
+  '&:hover': { backgroundColor: '#163F33' },
+};

@@ -302,6 +302,19 @@ export default function ApplicantsPage() {
                         />
                       )}
                     </Stack>
+                    {/* US-32: the booking and the work happen on the project with the accepted applicant */}
+                    {applicant.status === 'ACCEPTED' && (
+                      <Button
+                        component={RouterLink}
+                        to={`/applications/${applicant.id}/project`}
+                        variant="contained"
+                        disableElevation
+                        aria-label={`Open project with ${applicant.applicantName}`}
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
+                        Open project
+                      </Button>
+                    )}
                     {/* US-29: the poster can message any applicant; a decided one opens read-only */}
                     <Button
                       component={RouterLink}
