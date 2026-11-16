@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ProjectPage from './ProjectPage';
 import { projectService } from '../services/projectService';
-import type { Booking, Project } from '../types';
+import type { Booking, Milestone, Project } from '../types';
 
 vi.mock('../components/Layout', () => ({
   default: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -18,6 +18,9 @@ vi.mock('../services/projectService', () => ({
     proposeBooking: vi.fn(),
     confirmBooking: vi.fn(),
     declineBooking: vi.fn(),
+    addMilestone: vi.fn(),
+    updateMilestone: vi.fn(),
+    deleteMilestone: vi.fn(),
   },
 }));
 
@@ -45,6 +48,7 @@ function project(overrides: Partial<Project> = {}): Project {
     viewerRole: 'POSTER',
     status: 'AWAITING_BOOKING',
     booking: null,
+    milestones: [],
     ...overrides,
   };
 }
@@ -177,5 +181,96 @@ describe('ProjectPage booking (US-32)', () => {
     expect(
       await screen.findByText('Only the poster and the accepted applicant can do this on the project.'),
     ).toBeInTheDocument();
+  });
+});
+
+function milestone(overrides: Partial<Milestone> = {}): Milestone {
+  return { id: 11, title: 'Week 1 lesson plan', dueDate: '2026-11-23', status: 'TO_DO', ...overrides };
+}
+
+function inProgress(milestones: Milestone[]): Project {
+  return project({ status: 'IN_PROGRESS', booking: booking({ status: 'CONFIRMED' }), milestones });
+}
+
+describe('ProjectPage milestones (US-33)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('AC1: lists the milestones for both of us as to do', async () => {
+    service.getProject.mockResolvedValue(
+      inProgress([milestone(), milestone({ id: 12, title: 'Week 2 practice problems', dueDate: '2026-11-30' })]),
+    );
+    renderPage();
+
+    const list = await screen.findByRole('list', { name: 'Milestones' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(list).getByText('Week 1 lesson plan')).toBeInTheDocument();
+    expect(within(list).getAllByText('To do')).toHaveLength(2);
+  });
+
+  it('AC1: adding a milestone puts it on the project', async () => {
+    service.getProject.mockResolvedValue(inProgress([]));
+    service.addMilestone.mockResolvedValue(milestone({ id: 13, title: 'Final review', dueDate: '2026-12-15' }));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.type(await screen.findByLabelText('Milestone title'), 'Final review');
+    fireEvent.change(screen.getByLabelText('Milestone due date'), { target: { value: '2026-12-15' } });
+    await user.click(screen.getByRole('button', { name: 'Add milestone' }));
+
+    expect(service.addMilestone).toHaveBeenCalledWith('7', { title: 'Final review', dueDate: '2026-12-15' });
+    const list = await screen.findByRole('list', { name: 'Milestones' });
+    expect(within(list).getByText('Final review')).toBeInTheDocument();
+    expect(screen.getByLabelText('Milestone title')).toHaveValue('');
+  });
+
+  it('AC2: a milestone without a title or due date is not saved and the missing items are named', async () => {
+    service.getProject.mockResolvedValue(inProgress([]));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Add milestone' }));
+
+    expect(screen.getByText('Title is required')).toBeInTheDocument();
+    expect(screen.getByText('Due date is required')).toBeInTheDocument();
+    expect(service.addMilestone).not.toHaveBeenCalled();
+  });
+
+  it('AC3: editing a milestone shows the change', async () => {
+    service.getProject.mockResolvedValue(inProgress([milestone()]));
+    service.updateMilestone.mockResolvedValue(milestone({ title: 'Week 1 notes' }));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Edit Week 1 lesson plan' }));
+    const title = screen.getByLabelText('Edit title');
+    await user.clear(title);
+    await user.type(title, 'Week 1 notes');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(service.updateMilestone).toHaveBeenCalledWith(11, { title: 'Week 1 notes', dueDate: '2026-11-23' });
+    expect(await screen.findByText('Week 1 notes')).toBeInTheDocument();
+    expect(screen.queryByText('Week 1 lesson plan')).toBeNull();
+  });
+
+  it('AC3: removing a milestone takes it off the project', async () => {
+    service.getProject.mockResolvedValue(inProgress([milestone()]));
+    service.deleteMilestone.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Remove Week 1 lesson plan' }));
+
+    expect(service.deleteMilestone).toHaveBeenCalledWith(11);
+    expect(await screen.findByText('No milestones yet.')).toBeInTheDocument();
+  });
+
+  it('milestones wait until the booking is confirmed', async () => {
+    service.getProject.mockResolvedValue(project({ status: 'BOOKING_PROPOSED', booking: booking() }));
+    renderPage();
+
+    expect(await screen.findByText('Milestones can be added once the booking is confirmed.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add milestone' })).toBeNull();
   });
 });
