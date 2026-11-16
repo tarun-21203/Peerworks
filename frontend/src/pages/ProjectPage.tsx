@@ -20,6 +20,7 @@ import Layout from '../components/Layout';
 import { apiErrorMessage } from '../lib/api';
 import { projectService } from '../services/projectService';
 import type { Booking, Project, ProposeBookingInput } from '../types';
+import { localIsoDate } from '../utils/formatters';
 
 /**
  * US-32 Confirm a Booking: the project a poster shares with the applicant they accepted. The
@@ -237,7 +238,7 @@ function ProposeBookingForm({ applicationId, onBooking }: { applicationId: numbe
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState('');
   const [sending, setSending] = useState(false);
-  const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const [today] = useState(() => localIsoDate(new Date()));
 
   function validate(): FieldErrors {
     const errors: FieldErrors = {};
@@ -283,6 +284,7 @@ function ProposeBookingForm({ applicationId, onBooking }: { applicationId: numbe
         onChange={(e) => setScope(e.target.value)}
         error={Boolean(fieldErrors.scope)}
         helperText={fieldErrors.scope}
+        slotProps={{ htmlInput: { maxLength: 5000 } }}
         multiline
         minRows={3}
         fullWidth
