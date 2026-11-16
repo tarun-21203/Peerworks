@@ -3,9 +3,9 @@ package ca.dal.peerwork.service;
 import ca.dal.peerwork.application.Application;
 import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.application.ApplicationStatus;
-import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotAcceptedException;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.BookingConflictException;
+import ca.dal.peerwork.exception.DomainExceptions.BookingNeedsAcceptedApplicationException;
 import ca.dal.peerwork.exception.DomainExceptions.BookingNotConfirmedException;
 import ca.dal.peerwork.exception.DomainExceptions.BookingNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.MilestoneConflictException;
@@ -89,7 +89,7 @@ public class ProjectService {
             throw new ProjectAccessDeniedException();
         }
         if (application.getStatus() != ApplicationStatus.ACCEPTED) {
-            throw new ApplicationNotAcceptedException();
+            throw new BookingNeedsAcceptedApplicationException();
         }
         if (bookingRepository.existsByApplicationIdAndStatusIn(applicationId, LIVE)) {
             throw new BookingConflictException(
