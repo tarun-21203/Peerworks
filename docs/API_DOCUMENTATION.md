@@ -661,6 +661,20 @@ lists `milestones` soonest due first (empty until the booking is confirmed).
 gets `400`. Only a milestone that is still `TO_DO` can be edited or removed (`409` otherwise).
 Anyone who is not on the project gets `403`; an unknown milestone gets `404`.
 
+### Mark a Milestone Done (US-34)
+
+```http
+POST /api/v1/milestones/{milestoneId}/done
+```
+
+The accepted applicant marks a `TO_DO` milestone done. It becomes `AWAITING_CONFIRMATION`
+(and can no longer be edited or removed), and the poster gets a `MILESTONE_DONE` notification
+whose `relatedId` is the application id. Returns the updated milestone.
+
+Only the accepted applicant can do this: the poster or anyone else gets `403` and the
+milestone is unchanged. A milestone that is already awaiting confirmation gets `409`, with no
+second notification. An unknown milestone gets `404`.
+
 ## 10. Notification APIs
 
 | Method | Endpoint | Purpose |
@@ -801,7 +815,8 @@ Example dashboard response data:
 │
 ├── milestones
 │   ├── PUT /{id}
-│   └── DELETE /{id}
+│   ├── DELETE /{id}
+│   └── POST /{id}/done
 │
 ├── conversations
 │   └── GET /
