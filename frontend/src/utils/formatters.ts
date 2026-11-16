@@ -122,3 +122,9 @@ export function formatCalendarDate(isoDate: string): string {
     day: 'numeric',
   });
 }
+
+/** Today (or any moment) as the reader's local calendar day, "2026-11-16", for date inputs. */
+export function localIsoDate(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}

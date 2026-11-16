@@ -158,6 +158,24 @@ class BookingIntegrationTest {
                 .andExpect(status().isConflict());
     }
 
+    @Test
+    void proposeBooking_whileOneIsConfirmedConflicts() throws Exception {
+        long bookingId = proposedBookingId();
+        answer(applicant, bookingId, "confirm").andExpect(status().isOk());
+
+        propose(poster, accepted, bookingJson("Other scope", in(6), null))
+                .andExpect(status().isConflict());
+        project(poster, accepted).andExpect(jsonPath("$.data.status", is("IN_PROGRESS")));
+    }
+
+    @Test
+    void proposeBooking_scopeTooLongIsAFieldError() throws Exception {
+        propose(poster, accepted, bookingJson("x".repeat(5001), in(5), null))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.scope", is("Scope must be 5000 characters or fewer")));
+        assertEquals(0, bookingRepository.count());
+    }
+
     // AC2: applicant confirms
 
     @Test
