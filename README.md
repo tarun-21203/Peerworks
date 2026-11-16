@@ -241,6 +241,16 @@ first, then the implementation commit, then this record.
   Applications and View Applicants and booking notification links).
   Implementation commits `41fcb23` (V12 bookings table, booking and project
   API) and `4bafcb8` (project page and links).
+- US-33 (Set milestones): test-first commit `5d378ff`
+  (`MilestoneIntegrationTest`, 11 tests: either person adds a milestone and
+  both see it as to do, soonest due first; title and due date are required
+  when adding and editing; none before the booking is confirmed; the other
+  person's edit shows on the project; removing takes it off; a milestone that
+  is no longer to do cannot be changed; outsiders 403, unknown milestone 404.
+  The tests failed to compile before implementation). Further test-first
+  commit `81505e8` (`ProjectPage.test.tsx`, 6 milestone tests). Implementation
+  commits `92e8153` (V13 milestones table and API) and `ff868be` (milestones
+  on the project page).
 
 ## Project layout
 

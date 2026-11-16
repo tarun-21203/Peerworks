@@ -629,9 +629,37 @@ Response data for `GET .../project`. `viewerRole` is `POSTER` or `APPLICANT`; `s
     "amount": 120.00,
     "status": "CONFIRMED",
     "createdAt": "2026-11-16T18:02:11Z"
-  }
+  },
+  "milestones": [
+    { "id": 11, "title": "Week 1 lesson plan", "dueDate": "2026-11-23", "status": "TO_DO" }
+  ]
 }
 ```
+
+### Milestones (US-33)
+
+```http
+POST   /api/v1/applications/{applicationId}/milestones
+PUT    /api/v1/milestones/{milestoneId}
+DELETE /api/v1/milestones/{milestoneId}
+```
+
+Once the booking is confirmed, either the poster or the accepted applicant can break the work
+into milestones. `POST` returns `201 Created` with the new milestone, which starts as `TO_DO`;
+`PUT` returns the changed milestone and `DELETE` returns `200` with no data. The project view
+lists `milestones` soonest due first (empty until the booking is confirmed).
+
+```json
+{
+  "title": "Week 1 lesson plan",
+  "dueDate": "2026-11-23"
+}
+```
+
+`title` (at most 200 characters) and `dueDate` are required (`fieldErrors.title`,
+`fieldErrors.dueDate`); nothing is saved without them. Adding before the booking is confirmed
+gets `400`. Only a milestone that is still `TO_DO` can be edited or removed (`409` otherwise).
+Anyone who is not on the project gets `403`; an unknown milestone gets `404`.
 
 ## 10. Notification APIs
 
@@ -762,6 +790,7 @@ Example dashboard response data:
 │   ├── POST /{id}/decline
 │   ├── GET /{id}/project
 │   ├── POST /{id}/bookings
+│   ├── POST /{id}/milestones
 │   └── /{id}/messages
 │       ├── GET /
 │       └── POST /
@@ -769,6 +798,10 @@ Example dashboard response data:
 ├── bookings
 │   ├── POST /{id}/confirm
 │   └── POST /{id}/decline
+│
+├── milestones
+│   ├── PUT /{id}
+│   └── DELETE /{id}
 │
 ├── conversations
 │   └── GET /
