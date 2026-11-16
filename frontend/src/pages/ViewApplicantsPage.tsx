@@ -19,9 +19,11 @@ import {
 } from '@mui/material';
 import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined';
 import Layout from '../components/Layout';
+import PaymentForm from '../components/PaymentForm';
 import { applicationService } from '../services/applicationService';
+import { paymentService } from '../services/paymentService';
 import { apiErrorMessage } from '../lib/api';
-import type { Application } from '../types';
+import type { Application, Payment } from '../types';
 
 const cardSx = { border: '1px solid #E5E7EB', borderRadius: '12px', backgroundColor: '#FFFFFF' };
 
@@ -42,6 +44,8 @@ export default function ApplicantsPage() {
   const [acceptSuccess, setAcceptSuccess] = useState('');
   const [declineError, setDeclineError] = useState('');
   const [declineSuccess, setDeclineSuccess] = useState('');
+  const [paymentStatuses, setPaymentStatuses] = useState<Record<number, Payment>>({});
+  const [payingApplicant, setPayingApplicant] = useState<Application | null>(null);
 
   useEffect(() => {
     if (invalidPostingId || !id) return;
@@ -75,6 +79,23 @@ export default function ApplicantsPage() {
   const selectedInterests = Array.isArray(selectedApplicant?.applicantInterests)
     ? selectedApplicant.applicantInterests
     : null;
+
+  // US-39: load the escrow status for the accepted applicant, if any.
+  useEffect(() => {
+    const accepted = applicants.find((applicant) => applicant.status === 'ACCEPTED');
+    if (!accepted || paymentStatuses[accepted.id]) return;
+    let active = true;
+    Promise.resolve(paymentService.getPaymentStatus(accepted.id))
+      .then((payment) => {
+        if (active) {
+          setPaymentStatuses((current) => ({ ...current, [accepted.id]: payment }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [applicants, paymentStatuses]);
 
   const handleAccept = async (applicationId: number) => {
     setAcceptingId(applicationId);
@@ -301,6 +322,24 @@ export default function ApplicantsPage() {
                           }
                         />
                       )}
+                      {/* US-39: the poster pays the agreed amount into escrow for the accepted applicant. */}
+                      {applicant.status === 'ACCEPTED' &&
+                        (paymentStatuses[applicant.id]?.status === 'HELD' ? (
+                          <Chip
+                            label="Payment held"
+                            color="success"
+                            size="small"
+                            sx={{ '& .MuiChip-label': { color: '#FFFFFF !important' } }}
+                          />
+                        ) : (
+                          <Button
+                            variant="outlined"
+                            onClick={() => setPayingApplicant(applicant)}
+                            sx={{ whiteSpace: 'nowrap' }}
+                          >
+                            Pay into escrow
+                          </Button>
+                        ))}
                     </Stack>
                     {/* US-32: the booking and the work happen on the project with the accepted applicant */}
                     {applicant.status === 'ACCEPTED' && (
@@ -398,6 +437,18 @@ export default function ApplicantsPage() {
           </>
         )}
       </Dialog>
+
+      {payingApplicant && (
+        <PaymentForm
+          open
+          applicationId={payingApplicant.id}
+          onClose={() => setPayingApplicant(null)}
+          onPaid={(payment) => {
+            setPaymentStatuses((current) => ({ ...current, [payingApplicant.id]: payment }));
+            setPayingApplicant(null);
+          }}
+        />
+      )}
     </Layout>
   );
 }

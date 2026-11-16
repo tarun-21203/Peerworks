@@ -5,7 +5,8 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ApplicantsPage from './ViewApplicantsPage';
 import { applicationService } from '../services/applicationService';
-import type { Application } from '../types';
+import { paymentService } from '../services/paymentService';
+import type { Application, Payment } from '../types';
 
 vi.mock('../components/Layout', () => ({
   default: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -19,7 +20,39 @@ vi.mock('../services/applicationService', () => ({
   },
 }));
 
+vi.mock('../services/paymentService', () => ({
+  paymentService: {
+    pay: vi.fn(),
+    getPaymentStatus: vi.fn(),
+  },
+}));
+
 const service = vi.mocked(applicationService);
+const payment = vi.mocked(paymentService);
+
+function noPayment(applicationId: number): Payment {
+  return {
+    id: null,
+    applicationId,
+    amount: null,
+    status: 'NONE',
+    gatewayReference: null,
+    cardLast4: null,
+    createdAt: null,
+  };
+}
+
+function heldPayment(applicationId: number): Payment {
+  return {
+    id: 1,
+    applicationId,
+    amount: 20,
+    status: 'HELD',
+    gatewayReference: 'sim-123',
+    cardLast4: '4242',
+    createdAt: new Date().toISOString(),
+  };
+}
 
 function applicant(overrides: Partial<Application>): Application {
   return {
@@ -128,5 +161,64 @@ describe('ApplicantsPage messaging', () => {
     const declinedCard = within(await cardFor('Sam Lee'));
     expect(declinedCard.getByText('Declined')).toBeInTheDocument();
     expect(declinedCard.getByRole('button', { name: 'View details' })).toBeInTheDocument();
+  });
+});
+
+describe('ApplicantsPage payments (US-39)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    payment.getPaymentStatus.mockResolvedValue(noPayment(8));
+  });
+
+  // US-39 AC1: the poster pays on the accepted application and the amount is held.
+  it('lets the poster pay into escrow on an accepted application', async () => {
+    service.getPostingApplications.mockResolvedValue([
+      applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
+    ]);
+    payment.pay.mockResolvedValue(heldPayment(8));
+    const user = userEvent.setup();
+
+    renderPage();
+
+    const card = within(await cardFor('John Doe'));
+    await user.click(card.getByRole('button', { name: 'Pay into escrow' }));
+
+    await user.type(screen.getByLabelText('Card number'), '4242424242424242');
+    await user.type(screen.getByLabelText('Expiry (MM/YY)'), '12/29');
+    await user.type(screen.getByLabelText('CVC'), '123');
+    await user.click(screen.getByRole('button', { name: 'Pay' }));
+
+    expect(payment.pay).toHaveBeenCalledWith(8, {
+      cardNumber: '4242424242424242',
+      expiry: '12/29',
+      cvc: '123',
+    });
+    expect(await screen.findByText('Payment held')).toBeInTheDocument();
+    expect(within(await cardFor('John Doe')).queryByRole('button', { name: 'Pay into escrow' }))
+      .toBeNull();
+  });
+
+  it('shows the held status instead of the pay button when already paid', async () => {
+    service.getPostingApplications.mockResolvedValue([
+      applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
+    ]);
+    payment.getPaymentStatus.mockResolvedValue(heldPayment(8));
+
+    renderPage();
+
+    const card = within(await cardFor('John Doe'));
+    expect(await card.findByText('Payment held')).toBeInTheDocument();
+    expect(card.queryByRole('button', { name: 'Pay into escrow' })).toBeNull();
+  });
+
+  it('shows no pay button on pending or declined applications', async () => {
+    service.getPostingApplications.mockResolvedValue([
+      applicant({ id: 7, applicantName: 'Priya Nair', status: 'PENDING' }),
+      applicant({ id: 9, applicantName: 'Sam Lee', status: 'DECLINED' }),
+    ]);
+
+    renderPage();
+
+    expect(screen.queryByRole('button', { name: 'Pay into escrow' })).toBeNull();
   });
 });
