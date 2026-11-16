@@ -1,0 +1,92 @@
+package ca.dal.peerwork.service;
+
+import ca.dal.peerwork.application.Application;
+import ca.dal.peerwork.application.ApplicationRepository;
+import ca.dal.peerwork.application.ApplicationStatus;
+import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotAcceptedException;
+import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.PaymentDeclinedException;
+import ca.dal.peerwork.exception.DomainExceptions.PaymentNotAllowedException;
+import ca.dal.peerwork.payment.Payment;
+import ca.dal.peerwork.payment.PaymentGateway;
+import ca.dal.peerwork.payment.PaymentRepository;
+import ca.dal.peerwork.payment.dto.PayRequest;
+import ca.dal.peerwork.payment.dto.PaymentDto;
+import java.math.BigDecimal;
+import java.util.Optional;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Backs escrow payments (US-39). The poster pays the posting's compensation
+ * up front and PeerWork holds it; the booking is the ACCEPTED application.
+ * Payments are simulated: no real money moves and no external service is
+ * called. A declined payment holds nothing, and paying twice returns the
+ * existing held payment instead of charging again.
+ */
+@Service
+@Transactional
+public class PaymentService {
+
+    private final ApplicationRepository applicationRepository;
+    private final PaymentRepository paymentRepository;
+    private final PaymentGateway paymentGateway;
+
+    public PaymentService(
+            ApplicationRepository applicationRepository,
+            PaymentRepository paymentRepository,
+            PaymentGateway paymentGateway) {
+        this.applicationRepository = applicationRepository;
+        this.paymentRepository = paymentRepository;
+        this.paymentGateway = paymentGateway;
+    }
+
+    /** US-39 AC1: pay on a confirmed booking and hold the agreed amount. */
+    public PaymentDto pay(Long userId, PayRequest request) {
+        Application application = findApplication(request.applicationId());
+        var posting = application.getPosting();
+        var poster = posting.getPoster();
+        if (!poster.getId().equals(userId)) {
+            throw new PaymentNotAllowedException();
+        }
+        Optional<Payment> existing = paymentRepository.findByApplicationId(application.getId());
+        if (existing.isPresent()) {
+            return PaymentDto.from(existing.get());
+        }
+        if (application.getStatus() != ApplicationStatus.ACCEPTED) {
+            throw new ApplicationNotAcceptedException(application.getId());
+        }
+        BigDecimal amount = posting.getCompensation();
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            return PaymentDto.noPaymentRequired(application.getId());
+        }
+        PaymentGateway.PaymentAttempt attempt = paymentGateway.charge(amount, request.cardNumber());
+        if (!attempt.success()) {
+            throw new PaymentDeclinedException();
+        }
+        Payment payment =
+                new Payment(application, amount, attempt.reference(), attempt.cardLast4());
+        return PaymentDto.from(paymentRepository.save(payment));
+    }
+
+    /** US-39 AC1: the poster and the applicant can both see the held status. */
+    @Transactional(readOnly = true)
+    public PaymentDto paymentStatus(Long userId, Long applicationId) {
+        Application application = findApplication(applicationId);
+        var posting = application.getPosting();
+        var poster = posting.getPoster();
+        var applicant = application.getApplicant();
+        boolean isPoster = poster.getId().equals(userId);
+        boolean isApplicant = applicant.getId().equals(userId);
+        if (!isPoster && !isApplicant) {
+            throw new PaymentNotAllowedException();
+        }
+        Optional<Payment> payment = paymentRepository.findByApplicationId(applicationId);
+        return payment.map(PaymentDto::from).orElseGet(() -> PaymentDto.none(applicationId));
+    }
+
+    private Application findApplication(Long applicationId) {
+        Optional<Application> found = applicationRepository.findById(applicationId);
+        return found.orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+    }
+}
