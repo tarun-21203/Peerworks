@@ -228,6 +228,19 @@ first, then the implementation commit, then this record.
   Implementation commits `02c5f8b` (`NEW_MESSAGE` notification, once per
   unread conversation, read on opening) and `0dbe653` (Notifications page
   link to the conversation).
+- US-32 (Confirm a booking): test-first commit `4bc6bba`
+  (`BookingIntegrationTest`, 15 tests: the poster proposes a booking with or
+  without an amount and the applicant is notified, scope and due date are
+  required, only the poster proposes and only to the accepted applicant, one
+  live booking at a time, the applicant confirms and the project is in
+  progress, only the accepted applicant answers and only once, declining
+  notifies the poster and allows a new booking, the project is hidden from
+  others, anonymous 401, unknown application or booking 404. The tests failed
+  to compile before implementation). Further test-first commit `829914c`
+  (`ProjectPage.test.tsx`, 8 tests, plus "Open project" links in My
+  Applications and View Applicants and booking notification links).
+  Implementation commits `41fcb23` (V12 bookings table, booking and project
+  API) and `4bafcb8` (project page and links).
 
 ## Project layout
 

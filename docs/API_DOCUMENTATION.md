@@ -575,6 +575,64 @@ Response data:
 ]
 ```
 
+### Project and Booking (US-32)
+
+```http
+GET  /api/v1/applications/{applicationId}/project
+POST /api/v1/applications/{applicationId}/bookings
+POST /api/v1/bookings/{bookingId}/confirm
+POST /api/v1/bookings/{bookingId}/decline
+```
+
+Once a poster accepts an applicant, the two share a project. Only the poster and that accepted
+applicant can see it; anyone else (including a declined applicant) gets `403 Forbidden`, and
+an unknown application gets `404 Not Found`.
+
+The poster sends a booking with the agreed work (`201 Created`). `amount` is optional: send it
+only when paying through PeerWork. Nothing is charged; the amount is a record of what was agreed.
+
+```json
+{
+  "scope": "Weekly tutoring for 4 weeks",
+  "dueDate": "2026-12-20",
+  "amount": 120.00
+}
+```
+
+`scope` and `dueDate` are required (`fieldErrors.scope`, `fieldErrors.dueDate`); `dueDate`
+cannot be in the past and `amount`, when sent, must be positive with at most two decimals.
+Only the poster can send one (`403`), only on an accepted application (`400`), and only while
+no other booking is waiting for an answer or confirmed (`409`). The applicant gets a
+`BOOKING_PROPOSED` notification whose `relatedId` is the application id.
+
+The accepted applicant confirms or declines a booking that is waiting for an answer; anyone else
+gets `403`, an answered booking `409`, an unknown one `404`. Declining sends the poster a
+`BOOKING_DECLINED` notification, and the poster can then send a new booking.
+
+Response data for `GET .../project`. `viewerRole` is `POSTER` or `APPLICANT`; `status` is
+`AWAITING_BOOKING` (no booking yet, or the last one was declined), `BOOKING_PROPOSED`, or
+`IN_PROGRESS` (booking confirmed); `booking` is the latest booking, or null:
+
+```json
+{
+  "applicationId": 7,
+  "postingId": 3,
+  "postingTitle": "Tutor for CSCI 2110",
+  "posterName": "Sarah Chen",
+  "applicantName": "John Doe",
+  "viewerRole": "APPLICANT",
+  "status": "IN_PROGRESS",
+  "booking": {
+    "id": 5,
+    "scope": "Weekly tutoring for 4 weeks",
+    "dueDate": "2026-12-20",
+    "amount": 120.00,
+    "status": "CONFIRMED",
+    "createdAt": "2026-11-16T18:02:11Z"
+  }
+}
+```
+
 ## 10. Notification APIs
 
 | Method | Endpoint | Purpose |
@@ -702,9 +760,15 @@ Example dashboard response data:
 │   ├── GET /my
 │   ├── POST /{id}/accept
 │   ├── POST /{id}/decline
+│   ├── GET /{id}/project
+│   ├── POST /{id}/bookings
 │   └── /{id}/messages
 │       ├── GET /
 │       └── POST /
+│
+├── bookings
+│   ├── POST /{id}/confirm
+│   └── POST /{id}/decline
 │
 ├── conversations
 │   └── GET /
