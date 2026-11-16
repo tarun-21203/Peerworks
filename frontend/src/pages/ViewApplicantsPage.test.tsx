@@ -83,6 +83,22 @@ describe('ApplicantsPage messaging', () => {
     expect(screen.getByText('Now at /applications/7/messages')).toBeInTheDocument();
   });
 
+  // US-32: the poster opens the project with the applicant they accepted.
+  it('lets the poster open the project with the accepted applicant only', async () => {
+    service.getPostingApplications.mockResolvedValue([
+      applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
+      applicant({ id: 9, applicantId: 4, applicantName: 'Sam Lee', status: 'DECLINED' }),
+    ]);
+    const user = userEvent.setup();
+
+    renderPage();
+
+    expect(within(await cardFor('Sam Lee')).queryByRole('link', { name: /Open project/ })).toBeNull();
+    await user.click(screen.getByRole('link', { name: 'Open project with John Doe' }));
+
+    expect(screen.getByText('Now at /applications/8/project')).toBeInTheDocument();
+  });
+
   it('hides pending status but keeps details and review actions', async () => {
     service.getPostingApplications.mockResolvedValue([
       applicant({ id: 7, applicantName: 'Priya Nair', status: 'PENDING' }),

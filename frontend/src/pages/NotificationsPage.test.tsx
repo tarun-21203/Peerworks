@@ -131,6 +131,16 @@ describe('NotificationsPage', () => {
     expect(await screen.findByText('Now at /applications/7/messages')).toBeInTheDocument();
   });
 
+  // US-32: booking notifications open the project they are about.
+  it.each(['BOOKING_PROPOSED', 'BOOKING_DECLINED'])('opens the project for %s', async (type) => {
+    service.getNotifications.mockResolvedValue([notification({ type, relatedId: 7 })]);
+
+    renderPage();
+    await userEvent.click(within((await listedItems())[0]).getByRole('button'));
+
+    expect(await screen.findByText('Now at /applications/7/project')).toBeInTheDocument();
+  });
+
   it('does not mark an already read notification again', async () => {
     service.getNotifications.mockResolvedValue([notification({ isRead: true })]);
 
