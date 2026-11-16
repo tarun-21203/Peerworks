@@ -126,8 +126,8 @@ public final class DomainExceptions {
         }
     }
 
-    public static class ApplicationNotAcceptedException extends RuntimeException {
-        public ApplicationNotAcceptedException() {
+    public static class BookingNeedsAcceptedApplicationException extends RuntimeException {
+        public BookingNeedsAcceptedApplicationException() {
             super("A booking can only be sent to the applicant you accepted.");
         }
     }

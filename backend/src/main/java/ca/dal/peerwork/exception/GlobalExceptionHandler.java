@@ -140,7 +140,7 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
-    @ExceptionHandler(DomainExceptions.ApplicationNotAcceptedException.class)
+    @ExceptionHandler(DomainExceptions.BookingNeedsAcceptedApplicationException.class)
     public ResponseEntity<ApiError> handleProjectBadRequest(RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
     }
