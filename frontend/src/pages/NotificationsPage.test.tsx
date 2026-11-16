@@ -131,8 +131,8 @@ describe('NotificationsPage', () => {
     expect(await screen.findByText('Now at /applications/7/messages')).toBeInTheDocument();
   });
 
-  // US-32: booking notifications open the project they are about.
-  it.each(['BOOKING_PROPOSED', 'BOOKING_DECLINED'])('opens the project for %s', async (type) => {
+  // US-32/US-34: booking and milestone notifications open the project they are about.
+  it.each(['BOOKING_PROPOSED', 'BOOKING_DECLINED', 'MILESTONE_DONE'])('opens the project for %s', async (type) => {
     service.getNotifications.mockResolvedValue([notification({ type, relatedId: 7 })]);
 
     renderPage();

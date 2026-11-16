@@ -21,6 +21,7 @@ vi.mock('../services/projectService', () => ({
     addMilestone: vi.fn(),
     updateMilestone: vi.fn(),
     deleteMilestone: vi.fn(),
+    markMilestoneDone: vi.fn(),
   },
 }));
 
@@ -272,5 +273,55 @@ describe('ProjectPage milestones (US-33)', () => {
 
     expect(await screen.findByText('Milestones can be added once the booking is confirmed.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add milestone' })).toBeNull();
+  });
+});
+
+describe('ProjectPage mark a milestone done (US-34)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('AC1: the accepted applicant marks a milestone done and it awaits confirmation', async () => {
+    service.getProject.mockResolvedValue({ ...inProgress([milestone()]), viewerRole: 'APPLICANT' });
+    service.markMilestoneDone.mockResolvedValue(milestone({ status: 'AWAITING_CONFIRMATION' }));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Mark Week 1 lesson plan done' }));
+
+    expect(service.markMilestoneDone).toHaveBeenCalledWith(11);
+    const list = await screen.findByRole('list', { name: 'Milestones' });
+    expect(await within(list).findByText('Awaiting confirmation')).toBeInTheDocument();
+    expect(within(list).queryByRole('button', { name: /Mark .* done/ })).toBeNull();
+    expect(within(list).queryByRole('button', { name: 'Edit Week 1 lesson plan' })).toBeNull();
+  });
+
+  it('AC2: the poster cannot mark a milestone done', async () => {
+    service.getProject.mockResolvedValue(inProgress([milestone()]));
+    renderPage();
+
+    expect(await screen.findByText('Week 1 lesson plan')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark Week 1 lesson plan done' })).toBeNull();
+  });
+
+  it('a milestone awaiting confirmation can no longer be changed', async () => {
+    service.getProject.mockResolvedValue(inProgress([milestone({ status: 'AWAITING_CONFIRMATION' })]));
+    renderPage();
+
+    const list = await screen.findByRole('list', { name: 'Milestones' });
+    expect(within(list).getByText('Awaiting confirmation')).toBeInTheDocument();
+    expect(within(list).queryByRole('button', { name: 'Edit Week 1 lesson plan' })).toBeNull();
+    expect(within(list).queryByRole('button', { name: 'Remove Week 1 lesson plan' })).toBeNull();
+  });
+
+  it('says so when marking done fails', async () => {
+    service.getProject.mockResolvedValue({ ...inProgress([milestone()]), viewerRole: 'APPLICANT' });
+    service.markMilestoneDone.mockRejectedValue(apiError(409, { message: 'This milestone is already marked done.' }));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Mark Week 1 lesson plan done' }));
+
+    expect(await screen.findByText('This milestone is already marked done.')).toBeInTheDocument();
   });
 });
