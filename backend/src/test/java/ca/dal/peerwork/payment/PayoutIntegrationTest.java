@@ -348,11 +348,13 @@ class PayoutIntegrationTest {
         User student = activeStudent("student@dal.ca");
 
         assertDoesNotThrow(
-                () -> payoutService.requirePayoutDetailsForBooking(student.getId(), null));
+                () -> payoutService.requirePayoutDetailsForBooking(student.getId(), null),
+                "a booking with no agreed amount needs no payout details");
         assertDoesNotThrow(
                 () ->
                         payoutService.requirePayoutDetailsForBooking(
-                                student.getId(), BigDecimal.ZERO));
+                                student.getId(), BigDecimal.ZERO),
+                "a booking with a zero agreed amount needs no payout details");
     }
 
     @Test
