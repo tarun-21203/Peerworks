@@ -96,7 +96,12 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
-    @ExceptionHandler({ApplicationAcceptanceConflictException.class, ApplicationNotPendingException.class, ApplicationNotAcceptedException.class, PayoutDetailsRequiredException.class})
+    @ExceptionHandler({
+        ApplicationAcceptanceConflictException.class,
+        ApplicationNotPendingException.class,
+        ApplicationNotAcceptedException.class,
+        PayoutDetailsRequiredException.class
+    })
     public ResponseEntity<ApiError> handleApplicationAcceptanceConflict(
             RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.CONFLICT, ex.getMessage(), request);
