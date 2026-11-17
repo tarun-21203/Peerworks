@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ProjectPage from './ProjectPage';
 import { projectService } from '../services/projectService';
 import type { Booking, Milestone, Project } from '../types';
+import { localIsoDate } from '../utils/formatters';
 
 vi.mock('../components/Layout', () => ({
   default: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -245,6 +246,17 @@ describe('ProjectPage milestones (US-33)', () => {
     expect(screen.getByText('Title is required')).toBeInTheDocument();
     expect(screen.getByText('Due date is required')).toBeInTheDocument();
     expect(service.addMilestone).not.toHaveBeenCalled();
+  });
+
+  it('the milestone date pickers start at today, as the server rejects past dates', async () => {
+    service.getProject.mockResolvedValue(inProgress([milestone()]));
+    const user = userEvent.setup();
+    renderPage();
+    const today = localIsoDate(new Date());
+
+    expect(await screen.findByLabelText('Milestone due date')).toHaveAttribute('min', today);
+    await user.click(screen.getByRole('button', { name: 'Edit Week 1 lesson plan' }));
+    expect(screen.getByLabelText('Edit due date')).toHaveAttribute('min', today);
   });
 
   it('AC3: editing a milestone shows the change', async () => {

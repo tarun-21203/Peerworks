@@ -13,7 +13,7 @@ public interface MilestoneRepository extends JpaRepository<Milestone, Long> {
     /** A booking's milestones, the soonest due first. */
     List<Milestone> findByBookingIdOrderByDueDateAscIdAsc(Long bookingId);
 
-    /** US-34: locked, so marking done twice at once notifies the poster only once. */
+    /** Locked, so an edit, removal or mark done on one milestone run one after another. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM Milestone m WHERE m.id = :milestoneId")
     Optional<Milestone> findByIdForUpdate(@Param("milestoneId") Long milestoneId);

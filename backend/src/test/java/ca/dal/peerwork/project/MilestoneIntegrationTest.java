@@ -132,6 +132,17 @@ class MilestoneIntegrationTest {
         assertEquals(0, milestoneRepository.count());
     }
 
+    // Like a booking, a milestone cannot be due in the past; today is fine.
+    @Test
+    void addMilestone_dueInThePastIsRejected() throws Exception {
+        add(poster, milestoneJson("Week 1 lesson plan", in(-1)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.dueDate", notNullValue()));
+        assertEquals(0, milestoneRepository.count());
+
+        add(poster, milestoneJson("Week 1 lesson plan", in(0))).andExpect(status().isCreated());
+    }
+
     @Test
     void addMilestone_beforeBookingIsConfirmed() throws Exception {
         booking.setStatus(BookingStatus.PROPOSED);
@@ -167,6 +178,16 @@ class MilestoneIntegrationTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.title", notNullValue()))
                 .andExpect(jsonPath("$.fieldErrors.dueDate", notNullValue()));
+    }
+
+    @Test
+    void editMilestone_dueInThePastIsRejected() throws Exception {
+        long id = addedMilestoneId(poster);
+        edit(poster, id, milestoneJson("Week 1 notes", in(-1)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.dueDate", notNullValue()));
+
+        project(poster).andExpect(jsonPath("$.data.milestones[0].dueDate", is(in(7))));
     }
 
     @Test
