@@ -14,13 +14,16 @@ workflow:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH
 
-# All jobs run on the Dal docker runner (dalfcs_gitlab_docker_ci): the
-# autoscale runners that used to take these untagged jobs are unreliable
-# (#32 paused, #962 flapping online/offline), and the other online runners
-# refuse untagged jobs, so untagged jobs sit pending forever.
+# All jobs run on the Dal docker runner (dalfcs_docker_kvm): the tag is
+# unique to runner #29 (docker.cs.dal.ca). The broader
+# dalfcs_gitlab_docker_ci tag is shared with the autoscale runners (#962
+# online, #32 paused), and #962's image pulls time out, so jobs tagged
+# with it land on #962 and die before any code runs. The other online
+# runners refuse tagged jobs they do not match, so untagged jobs sit
+# pending forever.
 default:
   tags:
-    - dalfcs_gitlab_docker_ci
+    - dalfcs_docker_kvm
 
 stages:
   - validate
