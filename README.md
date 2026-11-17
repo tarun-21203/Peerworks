@@ -253,6 +253,34 @@ first, then the implementation commit, then this record.
   types), `e3c6cb3` (payment API client), `ea3df3f` (`PaymentForm`),
   `c7d76f5` (pay from applicant review), `1abd53b` (held status on my
   applications).
+- US-40 (Set up payout details): test-first commit `d07afb0`
+  (`PayoutIntegrationTest`, 20 tests: an active-profile save returns masked
+  fields with no full account number in the JSON, saving again replaces the
+  details with still 1 row, no or incomplete profile returns 403, a 6- or
+  13-digit account number, letters, a blank holder and a blank bank return
+  400, 7- and 12-digit borders return 200 with the correct last four, GET
+  /status reads false then true, `requirePayoutDetailsForBooking` throws at
+  20.00 with no details and passes for a null amount, a zero amount and
+  existing details, GET returns masked values only, a second user and an
+  admin each get their own 404, an anonymous caller gets 401; the tests were
+  committed before any implementation). Further test-first commit `ae4248d`
+  (`PayoutForm.test.tsx`, 5 tests: saving valid details shows the masked
+  account ending and calls onSaved, a 6-digit account number is rejected
+  before the service is called, a service failure shows the error, existing
+  details show the masked ending, a blank holder is rejected;
+  `MyApplicationsPage` payout tests, 5 tests: the nudge is shown when an
+  ACCEPTED application exists and no details are set, the chip and masked
+  ending are shown when details are set, no payout section appears with no
+  ACCEPTED applications, opening the form, save-refresh wiring).
+  Implementation commits `a04c54e` (V12 payout details table), `dd19718`
+  (`PayoutDetails` entity), `089b611` (repository), `1854381` (request and
+  response DTOs), `d0b8e95` (payout exceptions), `6cabb1d`
+  (`PayoutService`), `cc6395d` (`PayoutController`), `0de6708` (handler
+  wrap), `0af1712` (payout types), `f7907c1` (payout API client), `b159d46`
+  (`PayoutForm`), `d4623c3` (payout section on my applications), `23014db`
+  (test-only dialog-close wait fix). Smell fixes `10eaead` (last-four
+  constant), `16b0d65` (agreed-amount check), `540bcd6` (split getMine
+  statement), `3fecdd6` (assertion messages in the confirm test).
 
 ## Design principles
 
@@ -263,7 +291,12 @@ and `Payment` only carries the held escrow record. Cohesion is measured with
 LCOM (Lack of Cohesion of Methods) from DesigniteJava 2.9.1, run 2026-11-12:
 `Payment` 0.33, `PaymentService` 0.0, `SimulatedPaymentGateway` 0.0,
 `PaymentController` 0.0 (0 is cohesive; a value near 1 would mean the class
-does more than one thing and should split).
+does more than one thing and should split). For US-40, run 2026-11-17:
+`PayoutDetails` 0.33, `PayoutService` 0.0, `PayoutController` 0.0,
+`PayoutRepository` -1.0 (an interface with no methods, so LCOM does not
+apply). `PayoutDetails` only carries one user's stored payout record,
+`PayoutService` only runs the save, read and booking guard, and
+`PayoutController` only maps HTTP to the service.
 
 - Single Responsibility: one class per job above; the gateway, the service and
   the controller never take each other's work.
@@ -289,7 +322,19 @@ does more than one thing and should split).
   other remaining findings are justified in the CSV (tool false positives
   such as MockMvc assertions the detector does not count, and the
   established controller-service-domain layering the architecture smells
-  report).
+  report). The same review was run for US-40 (the payout classes,
+  `PayoutService`, the payout exceptions and their handler mappings). The
+  report is `docs/quality/US-40-payout-smells.csv`: each reported smell has
+  a disposition and a justification. Fixed during the review: the magic
+  number in the service (`10eaead`), the complex conditional in the booking
+  guard (`16b0d65`), and the long statement in the controller (`540bcd6`).
+  Assertion messages were added to the confirm test (`3fecdd6`) so a
+  failure names the input it checks; the tool still reports that test as
+  assertion roulette, and that finding is justified in the CSV rather than
+  fixed by splitting one behaviour across tests. The other remaining
+  findings are justified in the CSV (tool false positives such as MockMvc
+  assertions the detector does not count, and the established
+  controller-service-domain layering the architecture smells report).
 
 ## Project layout
 
