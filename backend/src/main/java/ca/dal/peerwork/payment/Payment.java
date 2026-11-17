@@ -74,6 +74,11 @@ public class Payment {
         updatedAt = Instant.now();
     }
 
+    /** US-38: the held amount goes back to the poster. */
+    public void refund() {
+        this.status = PaymentStatus.REFUNDED;
+    }
+
     public Long getId() {
         return id;
     }

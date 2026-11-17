@@ -2,6 +2,7 @@ package ca.dal.peerwork.project;
 
 import ca.dal.peerwork.common.ApiResponse;
 import ca.dal.peerwork.project.dto.BookingDto;
+import ca.dal.peerwork.project.dto.CancellationRequest;
 import ca.dal.peerwork.project.dto.MilestoneDto;
 import ca.dal.peerwork.project.dto.MilestoneRequest;
 import ca.dal.peerwork.project.dto.ProjectDto;
@@ -117,5 +118,31 @@ public class ProjectController {
             @PathVariable Long milestoneId, @AuthenticationPrincipal Long currentUserId) {
         projectService.deleteMilestone(milestoneId, currentUserId);
         return ResponseEntity.ok(ApiResponse.success("Milestone removed", null));
+    }
+
+    // US-38: cancelling a project by agreement
+
+    @PostMapping("/applications/{applicationId}/cancellation")
+    public ResponseEntity<ApiResponse<ProjectDto>> requestCancellation(
+            @PathVariable Long applicationId,
+            @Valid @RequestBody CancellationRequest request,
+            @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Cancellation requested",
+                projectService.requestCancellation(applicationId, request.reason(), currentUserId)));
+    }
+
+    @PostMapping("/applications/{applicationId}/cancellation/agree")
+    public ResponseEntity<ApiResponse<ProjectDto>> agreeToCancellation(
+            @PathVariable Long applicationId, @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Project cancelled", projectService.agreeToCancellation(applicationId, currentUserId)));
+    }
+
+    @PostMapping("/applications/{applicationId}/cancellation/decline")
+    public ResponseEntity<ApiResponse<ProjectDto>> declineCancellation(
+            @PathVariable Long applicationId, @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Cancellation declined", projectService.declineCancellation(applicationId, currentUserId)));
     }
 }

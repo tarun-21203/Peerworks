@@ -176,6 +176,16 @@ public class PaymentService {
                 + ".";
     }
 
+    /**
+     * US-38 AC2: a cancelled project refunds a held payment to the poster. Payments are
+     * simulated, so the refund only marks the record; nothing is held means nothing to do.
+     */
+    public void refundHeldPayment(Long applicationId) {
+        paymentRepository.findByApplicationId(applicationId)
+                .filter(payment -> payment.getStatus() == PaymentStatus.HELD)
+                .ifPresent(Payment::refund);
+    }
+
     private Application findApplication(Long applicationId) {
         Optional<Application> found = applicationRepository.findById(applicationId);
         return found.orElseThrow(() -> new ApplicationNotFoundException(applicationId));

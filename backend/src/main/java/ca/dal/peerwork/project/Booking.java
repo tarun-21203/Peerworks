@@ -1,6 +1,7 @@
 package ca.dal.peerwork.project;
 
 import ca.dal.peerwork.application.Application;
+import ca.dal.peerwork.user.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -64,6 +65,17 @@ public class Booking {
 
     @Column(name = "dispute_responded_at")
     private Instant disputeRespondedAt;
+
+    /** US-38: who asked to cancel, why and when; all null when no request is open. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cancel_requested_by")
+    private User cancelRequestedBy;
+
+    @Column(name = "cancel_reason", length = 500)
+    private String cancelReason;
+
+    @Column(name = "cancel_requested_at")
+    private Instant cancelRequestedAt;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -169,5 +181,35 @@ public class Booking {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public User getCancelRequestedBy() {
+        return cancelRequestedBy;
+    }
+
+    public String getCancelReason() {
+        return cancelReason;
+    }
+
+    public Instant getCancelRequestedAt() {
+        return cancelRequestedAt;
+    }
+
+    public boolean hasCancellationRequest() {
+        return cancelRequestedBy != null;
+    }
+
+    /** US-38 AC1: one person asks to cancel; the other is asked to agree. */
+    public void requestCancellation(User requester, String reason) {
+        this.cancelRequestedBy = requester;
+        this.cancelReason = reason;
+        this.cancelRequestedAt = Instant.now();
+    }
+
+    /** US-38: the request is answered, so it is no longer open. */
+    public void clearCancellationRequest() {
+        this.cancelRequestedBy = null;
+        this.cancelReason = null;
+        this.cancelRequestedAt = null;
     }
 }
