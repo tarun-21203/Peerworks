@@ -290,7 +290,7 @@ does more than one thing and should split).
   such as MockMvc assertions the detector does not count, and the
   established controller-service-domain layering the architecture smells
   report).
-- US-32 (Confirm a booking): test-first commit `4bc6bba`
+- US-32 (Confirm a booking): test-first commit `2970af5`
   (`BookingIntegrationTest`, 15 tests: the poster proposes a booking with or
   without an amount and the applicant is notified, scope and due date are
   required, only the poster proposes and only to the accepted applicant, one
@@ -298,20 +298,20 @@ does more than one thing and should split).
   progress, only the accepted applicant answers and only once, declining
   notifies the poster and allows a new booking, the project is hidden from
   others, anonymous 401, unknown application or booking 404. The tests failed
-  to compile before implementation). Further test-first commit `829914c`
+  to compile before implementation). Further test-first commit `6d5fca7`
   (`ProjectPage.test.tsx`, 8 tests, plus "Open project" links in My
   Applications and View Applicants and booking notification links).
-  Implementation commits `41fcb23` (V12 bookings table, booking and project
-  API) and `4bafcb8` (project page and links).
-- US-33 (Set milestones): test-first commit `5d378ff`
+  Implementation commits `1fe1eb0` (V12 bookings table, booking and project
+  API) and `12e5417` (project page and links).
+- US-33 (Set milestones): test-first commit `fa7f05a`
   (`MilestoneIntegrationTest`, 11 tests: either person adds a milestone and
   both see it as to do, soonest due first; title and due date are required
   when adding and editing; none before the booking is confirmed; the other
   person's edit shows on the project; removing takes it off; a milestone that
   is no longer to do cannot be changed; outsiders 403, unknown milestone 404.
   The tests failed to compile before implementation). Further test-first
-  commit `81505e8` (`ProjectPage.test.tsx`, 6 milestone tests). Implementation
-  commits `92e8153` (V13 milestones table and API) and `ff868be` (milestones
+  commit `f68cf6f` (`ProjectPage.test.tsx`, 6 milestone tests). Implementation
+  commits `2ae0dc1` (V13 milestones table and API) and `57a757a` (milestones
   on the project page).
 - US-34 (Mark a milestone done): test-first commit `82f9fd0`
   (`MilestoneDoneIntegrationTest`, 6 tests: the accepted applicant marks a
