@@ -59,6 +59,15 @@ function apiError(status: number, data: object) {
   });
 }
 
+/**
+ * The scope box grows with its text, and re-measuring on every keystroke is slow in jsdom
+ * (it timed out on the CI runner), so the scope is pasted as one input event.
+ */
+async function enterScope(user: ReturnType<typeof userEvent.setup>, text: string) {
+  await user.click(await screen.findByLabelText('Agreed scope'));
+  await user.paste(text);
+}
+
 function renderPage() {
   render(
     <MemoryRouter initialEntries={['/applications/7/project']}>
@@ -80,7 +89,7 @@ describe('ProjectPage booking (US-32)', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(await screen.findByLabelText('Agreed scope'), 'Weekly tutoring for 4 weeks');
+    await enterScope(user, 'Weekly tutoring for 4 weeks');
     fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2026-12-20' } });
     await user.click(screen.getByLabelText('Pay through PeerWork'));
     await user.type(screen.getByLabelText('Agreed amount ($)'), '120');
@@ -100,7 +109,7 @@ describe('ProjectPage booking (US-32)', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.type(await screen.findByLabelText('Agreed scope'), 'Design a poster');
+    await enterScope(user, 'Design a poster');
     fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2026-12-01' } });
     expect(screen.queryByLabelText('Agreed amount ($)')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Send booking' }));
