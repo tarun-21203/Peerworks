@@ -16,5 +16,9 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: './src/test/setup.ts',
+    // Full MUI pages in jsdom take 3-4s per test under parallel load (about 1.4s of it is the
+    // first render in a file), and the shared CI runner is slower still, so the 5s default
+    // timed out on correct tests. 15s leaves room without hiding a real hang.
+    testTimeout: 15000,
   },
 })
