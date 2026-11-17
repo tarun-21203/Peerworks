@@ -116,7 +116,8 @@ export interface Booking {
   dueDate: string;
   // null when the two are not paying through PeerWork.
   amount: number | null;
-  status: 'PROPOSED' | 'CONFIRMED' | 'DECLINED' | 'IN_DISPUTE';
+  // A confirmed booking ends as COMPLETED (US-36) or CANCELLED (US-38), or goes IN_DISPUTE (US-42).
+  status: 'PROPOSED' | 'CONFIRMED' | 'DECLINED' | 'IN_DISPUTE' | 'COMPLETED' | 'CANCELLED';
   createdAt: string;
   // US-42: the dispute about a held payment; null when no dispute is open.
   disputeReason: string | null;
@@ -150,10 +151,19 @@ export interface Project {
   posterName: string;
   applicantName: string;
   viewerRole: 'POSTER' | 'APPLICANT';
-  status: 'AWAITING_BOOKING' | 'BOOKING_PROPOSED' | 'IN_PROGRESS' | 'IN_DISPUTE';
+  status: 'AWAITING_BOOKING' | 'BOOKING_PROPOSED' | 'IN_PROGRESS' | 'IN_DISPUTE' | 'COMPLETED' | 'CANCELLED';
   booking: Booking | null;
   // US-33: the confirmed booking's milestones, soonest due first.
   milestones: Milestone[];
+  // US-38: the open request to cancel, or null.
+  cancellation: Cancellation | null;
+}
+
+/** US-38: one person asked to cancel; the other is asked to agree. */
+export interface Cancellation {
+  requestedBy: 'POSTER' | 'APPLICANT';
+  reason: string;
+  requestedAt: string;
 }
 
 /** US-33: one dated step of the agreed work. */

@@ -67,4 +67,21 @@ export const projectService = {
     const res = await api.post<ApiResponse<Milestone>>(`/milestones/${milestoneId}/done`);
     return res.data.data;
   },
+
+  // US-38: cancelling the project by agreement
+
+  async requestCancellation(applicationId: number | string, reason: string): Promise<Project> {
+    const res = await api.post<ApiResponse<Project>>(`/applications/${applicationId}/cancellation`, { reason });
+    return res.data.data;
+  },
+
+  async agreeToCancellation(applicationId: number | string): Promise<Project> {
+    const res = await api.post<ApiResponse<Project>>(`/applications/${applicationId}/cancellation/agree`);
+    return res.data.data;
+  },
+
+  async declineCancellation(applicationId: number | string): Promise<Project> {
+    const res = await api.post<ApiResponse<Project>>(`/applications/${applicationId}/cancellation/decline`);
+    return res.data.data;
+  },
 };
