@@ -7,6 +7,7 @@ import ca.dal.peerwork.payment.dto.PayoutDetailsRequest;
 import ca.dal.peerwork.payment.dto.PayoutStatusDto;
 import ca.dal.peerwork.service.PayoutService;
 import jakarta.validation.Valid;
+import java.util.Optional;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,11 +42,9 @@ public class PayoutController {
     /** US-40 AC3: the caller's own masked details, or 404 when none set up. */
     @GetMapping
     public ResponseEntity<ApiResponse<PayoutDetailsDto>> getMine(@AuthenticationPrincipal Long userId) {
+        Optional<PayoutDetailsDto> details = payoutService.getPayoutDetails(userId);
         return ResponseEntity.ok(
-                ApiResponse.success(
-                        payoutService
-                                .getPayoutDetails(userId)
-                                .orElseThrow(PayoutDetailsNotFoundException::new)));
+                ApiResponse.success(details.orElseThrow(PayoutDetailsNotFoundException::new)));
     }
 
     /** US-40 AC2: whether the caller has payout details; read at confirm time. */
