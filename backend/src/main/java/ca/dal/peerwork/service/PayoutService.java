@@ -80,11 +80,13 @@ public class PayoutService {
      */
     @Transactional(readOnly = true)
     public void requirePayoutDetailsForBooking(Long userId, BigDecimal amount) {
-        if (amount != null
-                && amount.compareTo(BigDecimal.ZERO) > 0
-                && !hasPayoutDetails(userId)) {
+        if (hasAgreedAmount(amount) && !hasPayoutDetails(userId)) {
             throw new PayoutDetailsRequiredException();
         }
+    }
+
+    private boolean hasAgreedAmount(BigDecimal amount) {
+        return amount != null && amount.compareTo(BigDecimal.ZERO) > 0;
     }
 
     private String last4Of(String accountNumber) {
