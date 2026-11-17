@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -288,7 +288,10 @@ describe('MyApplicationsPage payout section (US-40)', () => {
     await user.type(screen.getByLabelText('Account number'), '1231234');
     await user.click(screen.getByRole('button', { name: 'Save payout details' }));
 
-    expect(await screen.findByText('Payout details set up')).toBeInTheDocument();
+    // Saving closes the dialog (its exit transition keeps the masked ending
+    // mounted briefly, so wait it out before asserting the page section).
+    await waitForElementToBeRemoved(() => screen.queryByRole('dialog'));
+    expect(screen.getByText('Payout details set up')).toBeInTheDocument();
     expect(screen.getByText('Account ending in 1234')).toBeInTheDocument();
   });
 });
