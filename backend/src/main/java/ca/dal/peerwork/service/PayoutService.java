@@ -24,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class PayoutService {
 
+    private static final int LAST_FOUR_DIGITS = 4;
+
     private final PayoutRepository payoutRepository;
     private final ProfileService profileService;
     private final UserRepository userRepository;
@@ -86,6 +88,6 @@ public class PayoutService {
     }
 
     private String last4Of(String accountNumber) {
-        return accountNumber.substring(accountNumber.length() - 4);
+        return accountNumber.substring(accountNumber.length() - LAST_FOUR_DIGITS);
     }
 }
