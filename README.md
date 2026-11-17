@@ -290,7 +290,7 @@ does more than one thing and should split).
   such as MockMvc assertions the detector does not count, and the
   established controller-service-domain layering the architecture smells
   report).
-- US-32 (Confirm a booking): test-first commit `4bc6bba`
+- US-32 (Confirm a booking): test-first commit `2970af5`
   (`BookingIntegrationTest`, 15 tests: the poster proposes a booking with or
   without an amount and the applicant is notified, scope and due date are
   required, only the poster proposes and only to the accepted applicant, one
@@ -298,11 +298,11 @@ does more than one thing and should split).
   progress, only the accepted applicant answers and only once, declining
   notifies the poster and allows a new booking, the project is hidden from
   others, anonymous 401, unknown application or booking 404. The tests failed
-  to compile before implementation). Further test-first commit `829914c`
+  to compile before implementation). Further test-first commit `6d5fca7`
   (`ProjectPage.test.tsx`, 8 tests, plus "Open project" links in My
   Applications and View Applicants and booking notification links).
-  Implementation commits `41fcb23` (V12 bookings table, booking and project
-  API) and `4bafcb8` (project page and links).
+  Implementation commits `1fe1eb0` (V12 bookings table, booking and project
+  API) and `12e5417` (project page and links).
 
 ## Project layout
 
