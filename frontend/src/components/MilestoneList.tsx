@@ -4,7 +4,7 @@ import { Alert, Box, Button, Chip, Stack, TextField, Typography } from '@mui/mat
 import { apiErrorMessage } from '../lib/api';
 import { projectService } from '../services/projectService';
 import type { Milestone, MilestoneInput } from '../types';
-import { formatCalendarDate } from '../utils/formatters';
+import { formatCalendarDate, localIsoDate } from '../utils/formatters';
 
 /**
  * US-33 Set Milestones: the poster and the accepted applicant break the confirmed booking into
@@ -166,6 +166,7 @@ function EditMilestoneForm({
 }) {
   const [title, setTitle] = useState(milestone.title);
   const [dueDate, setDueDate] = useState(milestone.dueDate);
+  const [today] = useState(() => localIsoDate(new Date()));
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -209,7 +210,7 @@ function EditMilestoneForm({
           error={Boolean(fieldErrors.dueDate)}
           helperText={fieldErrors.dueDate}
           size="small"
-          slotProps={{ inputLabel: { shrink: true } }}
+          slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: today } }}
           sx={{ minWidth: 180 }}
         />
       </Stack>
@@ -228,6 +229,7 @@ function EditMilestoneForm({
 function AddMilestoneForm({ applicationId, onAdded }: { applicationId: number; onAdded: (milestone: Milestone) => void }) {
   const [title, setTitle] = useState('');
   const [dueDate, setDueDate] = useState('');
+  const [today] = useState(() => localIsoDate(new Date()));
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -273,7 +275,7 @@ function AddMilestoneForm({ applicationId, onAdded }: { applicationId: number; o
           onChange={(e) => setDueDate(e.target.value)}
           error={Boolean(fieldErrors.dueDate)}
           helperText={fieldErrors.dueDate}
-          slotProps={{ inputLabel: { shrink: true } }}
+          slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: today } }}
           sx={{ minWidth: 200 }}
         />
       </Stack>

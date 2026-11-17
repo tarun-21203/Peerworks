@@ -153,16 +153,11 @@ public class ProjectService {
         milestoneRepository.delete(changeableMilestone(milestoneId, userId));
     }
 
-    /** The milestone, if the user is on its project; an unknown one is 404. */
-    Milestone milestoneFor(Long milestoneId, Long userId) {
-        Milestone milestone = milestoneRepository.findById(milestoneId)
+    /** Locks the row, so an edit or removal cannot slip in while it is being marked done. */
+    private Milestone changeableMilestone(Long milestoneId, Long userId) {
+        Milestone milestone = milestoneRepository.findByIdForUpdate(milestoneId)
                 .orElseThrow(() -> new MilestoneNotFoundException(milestoneId));
         requireMember(milestone.getBooking().getApplication(), userId);
-        return milestone;
-    }
-
-    private Milestone changeableMilestone(Long milestoneId, Long userId) {
-        Milestone milestone = milestoneFor(milestoneId, userId);
         if (milestone.getStatus() != MilestoneStatus.TO_DO) {
             throw new MilestoneConflictException("Only a milestone that is still to do can be changed.");
         }
