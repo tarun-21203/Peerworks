@@ -313,17 +313,17 @@ does more than one thing and should split).
   commit `f68cf6f` (`ProjectPage.test.tsx`, 6 milestone tests). Implementation
   commits `2ae0dc1` (V13 milestones table and API) and `57a757a` (milestones
   on the project page).
-- US-34 (Mark a milestone done): test-first commit `82f9fd0`
+- US-34 (Mark a milestone done): test-first commit `db0c468`
   (`MilestoneDoneIntegrationTest`, 6 tests: the accepted applicant marks a
   to-do milestone done, it awaits confirmation and the poster is notified;
   marking it twice is a 409 with one notification; the poster and anyone else
   are not allowed and nothing changes; anonymous 401; unknown milestone 404.
   The five behaviour tests failed before implementation). Further test-first
-  commit `a284591` (`ProjectPage.test.tsx` mark-done tests and the
+  commit `f498b51` (`ProjectPage.test.tsx` mark-done tests and the
   `MILESTONE_DONE` notification link; two of them, the poster seeing no Mark
   done button and an awaiting milestone being locked, already held from US-33
-  and are kept as guards). Implementation commits `7000592` (mark-done API)
-  and `e630c12` (Mark done on the project page).
+  and are kept as guards). Implementation commits `b791eac` (mark-done API)
+  and `44bfe6c` (Mark done on the project page).
 
 ## Project layout
 
