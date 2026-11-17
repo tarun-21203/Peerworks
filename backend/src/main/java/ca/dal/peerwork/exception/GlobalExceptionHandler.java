@@ -11,6 +11,8 @@ import ca.dal.peerwork.exception.DomainExceptions.InvalidPasswordResetTokenExcep
 import ca.dal.peerwork.exception.DomainExceptions.InvalidVerificationTokenException;
 import ca.dal.peerwork.exception.DomainExceptions.PaymentDeclinedException;
 import ca.dal.peerwork.exception.DomainExceptions.PaymentNotAllowedException;
+import ca.dal.peerwork.exception.DomainExceptions.PayoutDetailsNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.PayoutDetailsRequiredException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.util.LinkedHashMap;
@@ -76,7 +78,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({
         DomainExceptions.PostingNotFoundException.class,
-        DomainExceptions.UserNotFoundException.class
+        DomainExceptions.UserNotFoundException.class,
+        PayoutDetailsNotFoundException.class
     })
     public ResponseEntity<ApiError> handleNotFound(RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.NOT_FOUND, ex.getMessage(), request);
@@ -93,7 +96,7 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
-    @ExceptionHandler({ApplicationAcceptanceConflictException.class, ApplicationNotPendingException.class, ApplicationNotAcceptedException.class})
+    @ExceptionHandler({ApplicationAcceptanceConflictException.class, ApplicationNotPendingException.class, ApplicationNotAcceptedException.class, PayoutDetailsRequiredException.class})
     public ResponseEntity<ApiError> handleApplicationAcceptanceConflict(
             RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.CONFLICT, ex.getMessage(), request);

@@ -59,6 +59,20 @@ public final class DomainExceptions {
         }
     }
 
+    /** US-40 AC2: a paid booking cannot be confirmed without payout details. */
+    public static class PayoutDetailsRequiredException extends RuntimeException {
+        public PayoutDetailsRequiredException() {
+            super("Set up your payout details before confirming this booking.");
+        }
+    }
+
+    /** US-40 AC3: the user has not set up payout details yet. */
+    public static class PayoutDetailsNotFoundException extends RuntimeException {
+        public PayoutDetailsNotFoundException() {
+            super("You have not set up payout details yet.");
+        }
+    }
+
     public static class ApplicationNotPendingException extends RuntimeException {
         public ApplicationNotPendingException(Long id) {
             super("Application is not pending with id: " + id);
