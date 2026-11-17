@@ -651,7 +651,7 @@ only when paying through PeerWork. Nothing is charged; the amount is a record of
 `scope` and `dueDate` are required (`fieldErrors.scope`, `fieldErrors.dueDate`); `dueDate`
 cannot be in the past and `amount`, when sent, must be positive with at most two decimals.
 Only the poster can send one (`403`), only on an accepted application (`400`), and only while
-no other booking is waiting for an answer or confirmed (`409`). The applicant gets a
+no other booking is waiting for an answer, confirmed, completed or cancelled (`409`). The applicant gets a
 `BOOKING_PROPOSED` notification whose `relatedId` is the application id.
 
 The accepted applicant confirms or declines a booking that is waiting for an answer; anyone else
@@ -660,8 +660,9 @@ gets `403`, an answered booking `409`, an unknown one `404`. Declining sends the
 
 Response data for `GET .../project`. `viewerRole` is `POSTER` or `APPLICANT`; `status` is
 `AWAITING_BOOKING` (no booking yet, or the last one was declined), `BOOKING_PROPOSED`,
-`IN_PROGRESS` (booking confirmed), or `IN_DISPUTE` (a dispute about the held payment is open,
-US-42); `booking` is the latest booking, or null:
+`IN_PROGRESS` (booking confirmed), `IN_DISPUTE` (a dispute about the held payment is open,
+US-42), `COMPLETED` or `CANCELLED` (US-38); `booking` is the latest booking, or null;
+`cancellation` is the open request to cancel (US-38), or null:
 
 ```json
 {
@@ -688,7 +689,8 @@ US-42); `booking` is the latest booking, or null:
   },
   "milestones": [
     { "id": 11, "title": "Week 1 lesson plan", "dueDate": "2026-11-23", "status": "TO_DO" }
-  ]
+  ],
+  "cancellation": null
 }
 ```
 
@@ -769,6 +771,44 @@ While a dispute is open, the payment cannot be released (`POST .../payments/appl
 returns `409`), and completing the project or cancelling the booking is not allowed either
 (US-36 and US-38 check the same `IN_DISPUTE` status). Resolution itself is US-47, not this
 story: nothing here closes a dispute.
+
+### Cancel a Booking (US-38)
+
+```http
+POST /api/v1/applications/{applicationId}/cancellation
+POST /api/v1/applications/{applicationId}/cancellation/agree
+POST /api/v1/applications/{applicationId}/cancellation/decline
+```
+
+Either the poster or the accepted applicant asks to cancel an `IN_PROGRESS` project with a short
+reason. The other person gets a `CANCELLATION_REQUESTED` notification and the project view shows
+the request:
+
+```json
+{ "reason": "My course schedule changed." }
+```
+
+```json
+"cancellation": {
+  "requestedBy": "POSTER",
+  "reason": "My course schedule changed.",
+  "requestedAt": "2026-11-17T14:20:05Z"
+}
+```
+
+`reason` is required and at most 500 characters (`fieldErrors.reason`). A project that is not in
+progress (no confirmed booking, completed or cancelled) gets `409`, as does a second request while
+one is open.
+
+The other person answers. `agree` sets the booking to `CANCELLED` (project status `CANCELLED`),
+marks any `HELD` escrow payment for the application `REFUNDED`, and sends the requester a
+`PROJECT_CANCELLED` notification. `decline` clears the request, keeps the project in progress and
+sends the requester a `CANCELLATION_DECLINED` notification. The requester answering their own
+request, or anyone not on the project, gets `403`; answering when no request is open gets `409`.
+All three return the project view.
+
+A completed or cancelled project is closed: its milestones can no longer be edited, removed or
+marked done (`409`), and no new booking can be sent.
 
 ## 10. Notification APIs
 
@@ -964,6 +1004,9 @@ While a user is suspended:
 │   ├── POST /{id}/bookings
 │   ├── POST /{id}/milestones
 │   ├── POST /{id}/complete
+│   ├── POST /{id}/cancellation
+│   ├── POST /{id}/cancellation/agree
+│   ├── POST /{id}/cancellation/decline
 │   └── /{id}/messages
 │       ├── GET /
 │       └── POST /

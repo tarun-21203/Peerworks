@@ -525,6 +525,22 @@ flow, and `ProjectController` only maps HTTP to the service.
   done button and an awaiting milestone being locked, already held from US-33
   and are kept as guards). Implementation commits `b791eac` (mark-done API)
   and `44bfe6c` (Mark done on the project page).
+- US-38 (Cancel a booking): test-first commit `28931f3`
+  (`CancelBookingIntegrationTest`, 15 tests: either person asks to cancel an
+  in-progress project with a reason and the other is notified; a reason of
+  at most 500 characters is required; only an in-progress project, one open
+  request at a time; outsiders 403, anonymous 401; the other person agrees,
+  the project is cancelled, a held payment is refunded and the requester is
+  notified, with or without a payment; the requester cannot answer their own
+  request; declining keeps the project going and notifies the requester; a
+  completed project cannot be cancelled; a cancelled project's milestones are
+  frozen and it gets no new booking. The tests failed to compile before
+  implementation). Further test-first commit `7603154`
+  (`ProjectPage.test.tsx`, 7 cancellation tests, and the three cancellation
+  notification links; "nothing to cancel before the booking is confirmed"
+  already held and is kept as a guard). Implementation commits `0ef9d49`
+  (V14 cancellation columns and API, escrow refund) and `26c4b1e` (cancel
+  on the project page).
 
 ## Project layout
 
