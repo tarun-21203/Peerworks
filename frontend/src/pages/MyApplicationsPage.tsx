@@ -12,10 +12,12 @@ import {
   Typography,
 } from '@mui/material';
 import Layout from '../components/Layout';
+import PayoutForm from '../components/PayoutForm';
 import { apiErrorMessage } from '../lib/api';
 import { applicationService } from '../services/applicationService';
 import { paymentService } from '../services/paymentService';
-import type { Application, Payment } from '../types';
+import { payoutService } from '../services/payoutService';
+import type { Application, Payment, PayoutDetails } from '../types';
 import { formatRelativeTime } from '../utils/formatters';
 
 const cardSx = { border: '1px solid #E5E7EB', borderRadius: '12px', backgroundColor: '#FFFFFF' };
@@ -47,6 +49,14 @@ export default function MyApplicationsPage() {
   const [error, setError] = useState('');
   const [reloadKey, setReloadKey] = useState(0);
   const [paymentStatuses, setPaymentStatuses] = useState<Record<number, Payment>>({});
+  // US-40: payout setup state. hasDetails null means unknown (status load
+  // failed); the section stays hidden rather than breaking the page.
+  const [payoutState, setPayoutState] = useState<{
+    hasDetails: boolean | null;
+    details: PayoutDetails | null;
+  }>({ hasDetails: null, details: null });
+  const [payoutFormOpen, setPayoutFormOpen] = useState(false);
+  const [payoutReloadKey, setPayoutReloadKey] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -99,6 +109,42 @@ export default function MyApplicationsPage() {
     setError('');
     setLoading(true);
     setReloadKey((current) => current + 1);
+  };
+
+  const hasAccepted = applications.some((application) => application.status === 'ACCEPTED');
+
+  // US-40: load the payout status once an accepted application exists, and
+  // the masked details when they are set up. A failed load leaves the
+  // section hidden instead of breaking the page.
+  useEffect(() => {
+    if (!hasAccepted) return;
+    let active = true;
+    (async () => {
+      try {
+        const status = await payoutService.getPayoutStatus();
+        if (!active) return;
+        if (!status?.hasDetails) {
+          setPayoutState({ hasDetails: false, details: null });
+          return;
+        }
+        try {
+          const details = await payoutService.getPayoutDetails();
+          if (active) setPayoutState({ hasDetails: true, details });
+        } catch {
+          if (active) setPayoutState({ hasDetails: true, details: null });
+        }
+      } catch {
+        if (active) setPayoutState({ hasDetails: null, details: null });
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [hasAccepted, payoutReloadKey]);
+
+  const handlePayoutSaved = () => {
+    setPayoutFormOpen(false);
+    setPayoutReloadKey((current) => current + 1);
   };
 
   return (
@@ -156,6 +202,74 @@ export default function MyApplicationsPage() {
 
         {!loading && !error && applications.length > 0 && (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {/* US-40: payout setup, shown only with an accepted application. */}
+            {hasAccepted && payoutState.hasDetails === false && (
+              <Card elevation={0} sx={cardSx}>
+                <CardContent
+                  sx={{
+                    display: 'flex',
+                    flexDirection: { xs: 'column', sm: 'row' },
+                    alignItems: { xs: 'flex-start', sm: 'center' },
+                    justifyContent: 'space-between',
+                    gap: 2,
+                    p: { xs: 2.5, md: 3 },
+                    '&:last-child': { pb: { xs: 2.5, md: 3 } },
+                  }}
+                >
+                  <Box>
+                    <Typography sx={{ fontWeight: 700, color: '#111827', mb: 0.5 }}>
+                      Set up payout details
+                    </Typography>
+                    <Typography sx={{ color: '#6B7280', fontSize: '0.875rem' }}>
+                      Add a bank account so you can be paid for an accepted booking.
+                    </Typography>
+                  </Box>
+                  <Button
+                    variant="contained"
+                    disableElevation
+                    onClick={() => setPayoutFormOpen(true)}
+                    sx={{
+                      backgroundColor: '#1B4D3E',
+                      '&:hover': { backgroundColor: '#163F33' },
+                      flexShrink: 0,
+                    }}
+                  >
+                    Set up payout details
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+            {hasAccepted && payoutState.hasDetails === true && (
+              <Card elevation={0} sx={cardSx}>
+                <CardContent
+                  sx={{
+                    display: 'flex',
+                    flexDirection: { xs: 'column', sm: 'row' },
+                    alignItems: { xs: 'flex-start', sm: 'center' },
+                    justifyContent: 'space-between',
+                    gap: 2,
+                    p: { xs: 2.5, md: 3 },
+                    '&:last-child': { pb: { xs: 2.5, md: 3 } },
+                  }}
+                >
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+                    <Chip
+                      label="Payout details set up"
+                      color="success"
+                      sx={{ '& .MuiChip-label': { color: '#FFFFFF !important' } }}
+                    />
+                    {payoutState.details && (
+                      <Typography sx={{ color: '#4B5563', fontSize: '0.875rem' }}>
+                        Account ending in {payoutState.details.accountLast4}
+                      </Typography>
+                    )}
+                  </Box>
+                  <Button variant="outlined" onClick={() => setPayoutFormOpen(true)} sx={{ flexShrink: 0 }}>
+                    Update
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
             {applications.map((application) => (
               <ApplicationCard
                 key={application.id}
@@ -166,6 +280,12 @@ export default function MyApplicationsPage() {
           </Box>
         )}
       </Box>
+      <PayoutForm
+        open={payoutFormOpen}
+        existing={payoutState.details}
+        onClose={() => setPayoutFormOpen(false)}
+        onSaved={handlePayoutSaved}
+      />
     </Layout>
   );
 }
