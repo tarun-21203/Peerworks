@@ -90,6 +90,11 @@ public class Payment {
         return status;
     }
 
+    /** US-41: the poster marks the project complete and the held amount is released. */
+    public void release() {
+        this.status = PaymentStatus.RELEASED;
+    }
+
     public String getGatewayReference() {
         return gatewayReference;
     }
