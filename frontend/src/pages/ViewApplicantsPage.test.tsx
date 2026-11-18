@@ -315,6 +315,7 @@ describe('ApplicantsPage payments (US-41)', () => {
     renderPage();
 
     const card = within(await cardFor('John Doe'));
+    expect(await card.findByText('Payment held')).toBeInTheDocument();
     await user.click(card.getByRole('button', { name: 'Mark project complete' }));
 
     expect(payment.markComplete).toHaveBeenCalledWith(8);
@@ -337,6 +338,7 @@ describe('ApplicantsPage payments (US-41)', () => {
     renderPage();
 
     const card = within(await cardFor('John Doe'));
+    expect(await card.findByText('Payment held')).toBeInTheDocument();
     await user.click(card.getByRole('button', { name: 'Mark project complete' }));
 
     expect(await screen.findByText('Applicant has not set up payout details yet.')).toBeInTheDocument();
