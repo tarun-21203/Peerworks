@@ -1,0 +1,389 @@
+package ca.dal.peerwork.payment;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import ca.dal.peerwork.application.Application;
+import ca.dal.peerwork.application.ApplicationRepository;
+import ca.dal.peerwork.application.ApplicationStatus;
+import ca.dal.peerwork.notification.Notification;
+import ca.dal.peerwork.notification.NotificationRepository;
+import ca.dal.peerwork.posting.CommitmentType;
+import ca.dal.peerwork.posting.Posting;
+import ca.dal.peerwork.posting.PostingRepository;
+import ca.dal.peerwork.profile.ProfileRepository;
+import ca.dal.peerwork.security.JwtService;
+import ca.dal.peerwork.tag.InterestRepository;
+import ca.dal.peerwork.tag.SkillRepository;
+import ca.dal.peerwork.tag.UserInterestRepository;
+import ca.dal.peerwork.tag.UserSkillRepository;
+import ca.dal.peerwork.user.PasswordResetTokenRepository;
+import ca.dal.peerwork.user.Role;
+import ca.dal.peerwork.user.User;
+import ca.dal.peerwork.user.UserRepository;
+import ca.dal.peerwork.user.VerificationTokenRepository;
+import java.math.BigDecimal;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+
+/**
+ * US-41 (TDD, test-first): when the poster marks the project complete, the
+ * held escrow payment is released to the accepted applicant. The release is
+ * the completion action: no separate "project complete" state exists, the
+ * payment's RELEASED status records it. Both parties see 'released' and
+ * both are notified. Payments are simulated: no real money moves.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class PaymentReleaseIntegrationTest {
+
+    private static final String SUCCESS_CARD = "4242424242424242";
+    private static final String PAYMENT_RELEASED = "PAYMENT_RELEASED";
+
+    @Autowired MockMvc mockMvc;
+    @Autowired UserRepository userRepository;
+    @Autowired VerificationTokenRepository verificationTokenRepository;
+    @Autowired PasswordResetTokenRepository passwordResetTokenRepository;
+    @Autowired NotificationRepository notificationRepository;
+    @Autowired ApplicationRepository applicationRepository;
+    @Autowired PostingRepository postingRepository;
+    @Autowired ProfileRepository profileRepository;
+    @Autowired UserInterestRepository userInterestRepository;
+    @Autowired UserSkillRepository userSkillRepository;
+    @Autowired InterestRepository interestRepository;
+    @Autowired SkillRepository skillRepository;
+    @Autowired PaymentRepository paymentRepository;
+    @Autowired PayoutRepository payoutRepository;
+    @Autowired JwtService jwtService;
+    @Autowired PasswordEncoder passwordEncoder;
+
+    @BeforeEach
+    void clean() {
+        // Payout details reference users, so they go first; then the same
+        // FK-order cleanup as PaymentIntegrationTest: the shared test
+        // database holds rows from every test class.
+        payoutRepository.deleteAll();
+        paymentRepository.deleteAll();
+        notificationRepository.deleteAll();
+        applicationRepository.deleteAll();
+        postingRepository.deleteAll();
+        userInterestRepository.deleteAll();
+        userSkillRepository.deleteAll();
+        profileRepository.deleteAll();
+        interestRepository.deleteAll();
+        skillRepository.deleteAll();
+        verificationTokenRepository.deleteAll();
+        passwordResetTokenRepository.deleteAll();
+        userRepository.deleteAll();
+    }
+
+    private User saveUser(String email, Role role) {
+        User user = new User("Test " + role, email, passwordEncoder.encode("Str0ng!Pass1"), role);
+        user.setEmailVerified(true);
+        return userRepository.save(user);
+    }
+
+    private String tokenFor(User user) {
+        return jwtService.generateToken(user).token();
+    }
+
+    private Posting savePosting(User poster, BigDecimal compensation) {
+        Posting posting =
+                new Posting(
+                        poster,
+                        "Tutoring help",
+                        "Description for tutoring help",
+                        "Tutoring",
+                        "Computer Science",
+                        "5 hrs/week",
+                        CommitmentType.PART_TIME,
+                        compensation);
+        return postingRepository.save(posting);
+    }
+
+    private Application saveApplication(Posting posting, User applicant, ApplicationStatus status) {
+        Application application = new Application(posting, applicant, "I would like to apply.");
+        application.setStatus(status);
+        return applicationRepository.save(application);
+    }
+
+    private String payBody(Long applicationId, String cardNumber) {
+        return "{\"applicationId\":"
+                + applicationId
+                + ",\"cardNumber\":\""
+                + cardNumber
+                + "\",\"expiry\":\"12/29\",\"cvc\":\"123\"}";
+    }
+
+    /** Pays the agreed amount so the application has a HELD payment. */
+    private void payHeld(User poster, Application application) throws Exception {
+        mockMvc.perform(
+                        post("/api/v1/payments")
+                                .header("Authorization", "Bearer " + tokenFor(poster))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(payBody(application.getId(), SUCCESS_CARD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("HELD"));
+    }
+
+    /** Gives the applicant payout details so a held payment can be released to them. */
+    private void savePayoutDetails(User applicant) {
+        payoutRepository.save(
+                new PayoutDetails(applicant, "Tarun Chauhan", "Scotiabank", "7890"));
+    }
+
+    private List<Notification> releaseNotificationsFor(User user) {
+        return notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(user.getId()).stream()
+                .filter(n -> PAYMENT_RELEASED.equals(n.getType()))
+                .toList();
+    }
+
+    @Test
+    void posterReleasesHeldPaymentAndBothSeeReleased() throws Exception {
+        // US-41 AC1: marking the project complete releases the held payment.
+        User poster = saveUser("poster@dal.ca", Role.STUDENT);
+        User applicant = saveUser("applicant@dal.ca", Role.STUDENT);
+        Posting posting = savePosting(poster, new BigDecimal("20.00"));
+        Application application = saveApplication(posting, applicant, ApplicationStatus.ACCEPTED);
+        payHeld(poster, application);
+        savePayoutDetails(applicant);
+
+        mockMvc.perform(
+                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                                .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.status").value("RELEASED"))
+                .andExpect(jsonPath("$.data.amount").value(20.00));
+
+        mockMvc.perform(
+                        get("/api/v1/payments/application/" + application.getId())
+                                .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("RELEASED"));
+
+        mockMvc.perform(
+                        get("/api/v1/payments/application/" + application.getId())
+                                .header("Authorization", "Bearer " + tokenFor(applicant)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("RELEASED"));
+    }
+
+    @Test
+    void bothPartiesAreNotifiedOnRelease() throws Exception {
+        // US-41 AC3: both the poster and the applicant are told the payment was released.
+        User poster = saveUser("poster@dal.ca", Role.STUDENT);
+        User applicant = saveUser("applicant@dal.ca", Role.STUDENT);
+        Posting posting = savePosting(poster, new BigDecimal("20.00"));
+        Application application = saveApplication(posting, applicant, ApplicationStatus.ACCEPTED);
+        payHeld(poster, application);
+        savePayoutDetails(applicant);
+
+        mockMvc.perform(
+                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                                .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("RELEASED"));
+
+        List<Notification> posterNotes = releaseNotificationsFor(poster);
+        assertEquals(1, posterNotes.size());
+        assertEquals(application.getId(), posterNotes.get(0).getRelatedId());
+        assertTrue(posterNotes.get(0).getMessage().contains("Tutoring help"));
+        assertTrue(posterNotes.get(0).getMessage().contains("20.00"));
+
+        List<Notification> applicantNotes = releaseNotificationsFor(applicant);
+        assertEquals(1, applicantNotes.size());
+        assertEquals(application.getId(), applicantNotes.get(0).getRelatedId());
+        assertTrue(applicantNotes.get(0).getMessage().contains("Tutoring help"));
+        assertTrue(applicantNotes.get(0).getMessage().contains("20.00"));
+    }
+
+    @Test
+    void onlyThePosterCanMarkComplete() throws Exception {
+        // US-41 AC2: before completion there is no way for anyone else to release the payment.
+        User poster = saveUser("poster@dal.ca", Role.STUDENT);
+        User applicant = saveUser("applicant@dal.ca", Role.STUDENT);
+        User other = saveUser("other@dal.ca", Role.STUDENT);
+        Posting posting = savePosting(poster, new BigDecimal("20.00"));
+        Application application = saveApplication(posting, applicant, ApplicationStatus.ACCEPTED);
+        payHeld(poster, application);
+        savePayoutDetails(applicant);
+
+        mockMvc.perform(
+                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                                .header("Authorization", "Bearer " + tokenFor(applicant)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(
+                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                                .header("Authorization", "Bearer " + tokenFor(other)))
+                .andExpect(status().isForbidden());
+
+        // Nothing was released by the refused attempts.
+        mockMvc.perform(
+                        get("/api/v1/payments/application/" + application.getId())
+                                .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("HELD"));
+        assertEquals(0, releaseNotificationsFor(poster).size());
+        assertEquals(0, releaseNotificationsFor(applicant).size());
+    }
+
+    @Test
+    void pendingApplicationCannotBeMarkedComplete() throws Exception {
+        User poster = saveUser("poster@dal.ca", Role.STUDENT);
+        User applicant = saveUser("applicant@dal.ca", Role.STUDENT);
+        Posting posting = savePosting(poster, new BigDecimal("20.00"));
+        Application application = saveApplication(posting, applicant, ApplicationStatus.PENDING);
+
+        mockMvc.perform(
+                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                                .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void acceptedApplicationWithNoHeldPaymentCannotBeMarkedComplete() throws Exception {
+        // An agreed amount exists but nothing was ever held: nothing to release.
+        User poster = saveUser("poster@dal.ca", Role.STUDENT);
+        User applicant = saveUser("applicant@dal.ca", Role.STUDENT);
+        Posting posting = savePosting(poster, new BigDecimal("20.00"));
+        Application application = saveApplication(posting, applicant, ApplicationStatus.ACCEPTED);
+        savePayoutDetails(applicant);
+
+        mockMvc.perform(
+                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                                .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isConflict());
+
+        assertEquals(0, paymentRepository.count());
+        assertEquals(0, releaseNotificationsFor(poster).size());
+        assertEquals(0, releaseNotificationsFor(applicant).size());
+    }
+
+    @Test
+    void bookingWithNoAgreedAmountNeedsNoRelease() throws Exception {
+        // US-41, like US-39 AC3: no agreed amount means no payment to release.
+        User poster = saveUser("poster@dal.ca", Role.STUDENT);
+        User applicant = saveUser("applicant@dal.ca", Role.STUDENT);
+        Posting posting = savePosting(poster, BigDecimal.ZERO);
+        Application application = saveApplication(posting, applicant, ApplicationStatus.ACCEPTED);
+
+        mockMvc.perform(
+                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                                .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("NO_PAYMENT_REQUIRED"));
+
+        assertEquals(0, paymentRepository.count());
+        assertEquals(0, releaseNotificationsFor(poster).size());
+        assertEquals(0, releaseNotificationsFor(applicant).size());
+    }
+
+    @Test
+    void bookingWithNullCompensationNeedsNoRelease() throws Exception {
+        // Border case: a posting with no compensation at all also needs no release.
+        User poster = saveUser("poster@dal.ca", Role.STUDENT);
+        User applicant = saveUser("applicant@dal.ca", Role.STUDENT);
+        Posting posting = savePosting(poster, null);
+        Application application = saveApplication(posting, applicant, ApplicationStatus.ACCEPTED);
+
+        mockMvc.perform(
+                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                                .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("NO_PAYMENT_REQUIRED"));
+
+        assertEquals(0, paymentRepository.count());
+    }
+
+    @Test
+    void missingPayoutDetailsBlocksReleaseAndNothingChanges() throws Exception {
+        // The applicant has no payout details, so the held payment stays held.
+        User poster = saveUser("poster@dal.ca", Role.STUDENT);
+        User applicant = saveUser("applicant@dal.ca", Role.STUDENT);
+        Posting posting = savePosting(poster, new BigDecimal("20.00"));
+        Application application = saveApplication(posting, applicant, ApplicationStatus.ACCEPTED);
+        payHeld(poster, application);
+
+        mockMvc.perform(
+                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                                .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(
+                        get("/api/v1/payments/application/" + application.getId())
+                                .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("HELD"));
+        assertEquals(1, paymentRepository.count());
+        assertEquals(0, releaseNotificationsFor(poster).size());
+        assertEquals(0, releaseNotificationsFor(applicant).size());
+    }
+
+    @Test
+    void markingCompleteTwiceReleasesOnlyOnce() throws Exception {
+        // Double-complete is idempotent, like pay's double-pay: one release, one notification each.
+        User poster = saveUser("poster@dal.ca", Role.STUDENT);
+        User applicant = saveUser("applicant@dal.ca", Role.STUDENT);
+        Posting posting = savePosting(poster, new BigDecimal("20.00"));
+        Application application = saveApplication(posting, applicant, ApplicationStatus.ACCEPTED);
+        payHeld(poster, application);
+        savePayoutDetails(applicant);
+
+        mockMvc.perform(
+                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                                .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("RELEASED"));
+
+        mockMvc.perform(
+                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                                .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("RELEASED"));
+
+        assertEquals(1, paymentRepository.count());
+        assertEquals(1, releaseNotificationsFor(poster).size());
+        assertEquals(1, releaseNotificationsFor(applicant).size());
+    }
+
+    @Test
+    void unknownApplicationReturnsNotFound() throws Exception {
+        User poster = saveUser("poster@dal.ca", Role.STUDENT);
+
+        mockMvc.perform(
+                        post("/api/v1/payments/application/9999/complete")
+                                .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void anonymousCannotMarkComplete() throws Exception {
+        User poster = saveUser("poster@dal.ca", Role.STUDENT);
+        User applicant = saveUser("applicant@dal.ca", Role.STUDENT);
+        Posting posting = savePosting(poster, new BigDecimal("20.00"));
+        Application application = saveApplication(posting, applicant, ApplicationStatus.ACCEPTED);
+        payHeld(poster, application);
+
+        mockMvc.perform(post("/api/v1/payments/application/" + application.getId() + "/complete"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(
+                        get("/api/v1/payments/application/" + application.getId())
+                                .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("HELD"));
+    }
+}
