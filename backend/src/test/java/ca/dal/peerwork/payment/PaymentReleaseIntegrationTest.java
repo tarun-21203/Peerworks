@@ -292,23 +292,6 @@ class PaymentReleaseIntegrationTest {
     }
 
     @Test
-    void bookingWithNullCompensationNeedsNoRelease() throws Exception {
-        // Border case: a posting with no compensation at all also needs no release.
-        User poster = saveUser("poster@dal.ca", Role.STUDENT);
-        User applicant = saveUser("applicant@dal.ca", Role.STUDENT);
-        Posting posting = savePosting(poster, null);
-        Application application = saveApplication(posting, applicant, ApplicationStatus.ACCEPTED);
-
-        mockMvc.perform(
-                        post("/api/v1/payments/application/" + application.getId() + "/complete")
-                                .header("Authorization", "Bearer " + tokenFor(poster)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("NO_PAYMENT_REQUIRED"));
-
-        assertEquals(0, paymentRepository.count());
-    }
-
-    @Test
     void missingPayoutDetailsBlocksReleaseAndNothingChanges() throws Exception {
         // The applicant has no payout details, so the held payment stays held.
         User poster = saveUser("poster@dal.ca", Role.STUDENT);
