@@ -197,16 +197,30 @@ class PaymentReleaseIntegrationTest {
                 .andExpect(jsonPath("$.data.status").value("RELEASED"));
 
         List<Notification> posterNotes = releaseNotificationsFor(poster);
-        assertEquals(1, posterNotes.size());
-        assertEquals(application.getId(), posterNotes.get(0).getRelatedId());
-        assertTrue(posterNotes.get(0).getMessage().contains("Tutoring help"));
-        assertTrue(posterNotes.get(0).getMessage().contains("20.00"));
+        assertEquals(1, posterNotes.size(), "The poster must get one release notification");
+        assertEquals(
+                application.getId(),
+                posterNotes.get(0).getRelatedId(),
+                "The poster notification must link to the application");
+        assertTrue(
+                posterNotes.get(0).getMessage().contains("Tutoring help"),
+                "The poster notification must name the posting");
+        assertTrue(
+                posterNotes.get(0).getMessage().contains("20.00"),
+                "The poster notification must name the amount");
 
         List<Notification> applicantNotes = releaseNotificationsFor(applicant);
-        assertEquals(1, applicantNotes.size());
-        assertEquals(application.getId(), applicantNotes.get(0).getRelatedId());
-        assertTrue(applicantNotes.get(0).getMessage().contains("Tutoring help"));
-        assertTrue(applicantNotes.get(0).getMessage().contains("20.00"));
+        assertEquals(1, applicantNotes.size(), "The applicant must get one release notification");
+        assertEquals(
+                application.getId(),
+                applicantNotes.get(0).getRelatedId(),
+                "The applicant notification must link to the application");
+        assertTrue(
+                applicantNotes.get(0).getMessage().contains("Tutoring help"),
+                "The applicant notification must name the posting");
+        assertTrue(
+                applicantNotes.get(0).getMessage().contains("20.00"),
+                "The applicant notification must name the amount");
     }
 
     @Test
@@ -236,8 +250,8 @@ class PaymentReleaseIntegrationTest {
                                 .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("HELD"));
-        assertEquals(0, releaseNotificationsFor(poster).size());
-        assertEquals(0, releaseNotificationsFor(applicant).size());
+        assertEquals(0, releaseNotificationsFor(poster).size(), "A refused attempt must not notify the poster");
+        assertEquals(0, releaseNotificationsFor(applicant).size(), "A refused attempt must not notify the applicant");
     }
 
     @Test
@@ -267,9 +281,9 @@ class PaymentReleaseIntegrationTest {
                                 .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isConflict());
 
-        assertEquals(0, paymentRepository.count());
-        assertEquals(0, releaseNotificationsFor(poster).size());
-        assertEquals(0, releaseNotificationsFor(applicant).size());
+        assertEquals(0, paymentRepository.count(), "Nothing is held when there was no held payment");
+        assertEquals(0, releaseNotificationsFor(poster).size(), "No release notification for the poster");
+        assertEquals(0, releaseNotificationsFor(applicant).size(), "No release notification for the applicant");
     }
 
     @Test
@@ -286,9 +300,9 @@ class PaymentReleaseIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("NO_PAYMENT_REQUIRED"));
 
-        assertEquals(0, paymentRepository.count());
-        assertEquals(0, releaseNotificationsFor(poster).size());
-        assertEquals(0, releaseNotificationsFor(applicant).size());
+        assertEquals(0, paymentRepository.count(), "No payment is held when no amount was agreed");
+        assertEquals(0, releaseNotificationsFor(poster).size(), "No release notification for the poster");
+        assertEquals(0, releaseNotificationsFor(applicant).size(), "No release notification for the applicant");
     }
 
     @Test
@@ -310,9 +324,9 @@ class PaymentReleaseIntegrationTest {
                                 .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("HELD"));
-        assertEquals(1, paymentRepository.count());
-        assertEquals(0, releaseNotificationsFor(poster).size());
-        assertEquals(0, releaseNotificationsFor(applicant).size());
+        assertEquals(1, paymentRepository.count(), "The held payment stays held");
+        assertEquals(0, releaseNotificationsFor(poster).size(), "No release notification for the poster");
+        assertEquals(0, releaseNotificationsFor(applicant).size(), "No release notification for the applicant");
     }
 
     @Test
@@ -337,9 +351,9 @@ class PaymentReleaseIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("RELEASED"));
 
-        assertEquals(1, paymentRepository.count());
-        assertEquals(1, releaseNotificationsFor(poster).size());
-        assertEquals(1, releaseNotificationsFor(applicant).size());
+        assertEquals(1, paymentRepository.count(), "One payment row is held and released");
+        assertEquals(1, releaseNotificationsFor(poster).size(), "The poster is notified once");
+        assertEquals(1, releaseNotificationsFor(applicant).size(), "The applicant is notified once");
     }
 
     @Test
