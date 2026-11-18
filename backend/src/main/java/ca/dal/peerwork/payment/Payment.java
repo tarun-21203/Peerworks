@@ -44,7 +44,7 @@ public class Payment {
     @Column(name = "gateway_reference", nullable = false)
     private String gatewayReference;
 
-    @Column(name = "card_last4", nullable = false, length = 4)
+    @Column(name = "card_last4", nullable = false, length = 4, columnDefinition = "CHAR(4)")
     private String cardLast4;
 
     @Column(name = "created_at", nullable = false, updatable = false)
