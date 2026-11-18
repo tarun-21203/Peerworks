@@ -32,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class PaymentService {
 
     /** Notification type for a released payment; the related id is the application. */
-    public static final String PAYMENT_RELEASED = "PAYMENT_RELEASED";
+    private static final String PAYMENT_RELEASED = "PAYMENT_RELEASED";
 
     private final ApplicationRepository applicationRepository;
     private final PaymentRepository paymentRepository;
@@ -124,7 +124,8 @@ public class PaymentService {
         }
         Payment payment =
                 existing.orElseThrow(() -> new NoHeldPaymentException(application.getId()));
-        payoutService.requirePayoutDetailsForBooking(application.getApplicant().getId(), amount);
+        User applicant = application.getApplicant();
+        payoutService.requirePayoutDetailsForBooking(applicant.getId(), amount);
         payment.release();
         Payment released = paymentRepository.save(payment);
         notifyRelease(application, released);
@@ -137,26 +138,23 @@ public class PaymentService {
         User poster = posting.getPoster();
         User applicant = application.getApplicant();
         String amount = payment.getAmount().toPlainString();
+        String applicantMessage = releasedMessage(amount, posting.getTitle(), "you");
+        String posterMessage = releasedMessage(amount, posting.getTitle(), applicant.getName());
         notificationService.createNotification(
-                applicant,
-                PAYMENT_RELEASED,
-                "Payment of "
-                        + amount
-                        + " for \""
-                        + posting.getTitle()
-                        + "\" has been released to you.",
-                application.getId());
+                applicant, PAYMENT_RELEASED, applicantMessage, application.getId());
         notificationService.createNotification(
-                poster,
-                PAYMENT_RELEASED,
-                "Payment of "
-                        + amount
-                        + " for \""
-                        + posting.getTitle()
-                        + "\" has been released to "
-                        + applicant.getName()
-                        + ".",
-                application.getId());
+                poster, PAYMENT_RELEASED, posterMessage, application.getId());
+    }
+
+    /** Builds the "payment released" message; the ending names who received it. */
+    private String releasedMessage(String amount, String title, String recipient) {
+        return "Payment of "
+                + amount
+                + " for \""
+                + title
+                + "\" has been released to "
+                + recipient
+                + ".";
     }
 
     private Application findApplication(Long applicationId) {
