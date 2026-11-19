@@ -22,7 +22,13 @@ api.interceptors.request.use((config) => {
 /** US-46: the error code the backend sends for a suspended account. */
 export const ACCOUNT_SUSPENDED = 'ACCOUNT_SUSPENDED';
 
-type AccountSuspendedListener = (adminEmails: string[]) => void;
+/** US-46: what a suspended user is told: who to contact, and the administrator's reason. */
+export interface SuspendedNotice {
+  adminEmails: string[];
+  reason: string | null;
+}
+
+type AccountSuspendedListener = (notice: SuspendedNotice) => void;
 
 let accountSuspendedListener: AccountSuspendedListener | null = null;
 
@@ -34,12 +40,15 @@ export function onAccountSuspended(listener: AccountSuspendedListener | null): v
   accountSuspendedListener = listener;
 }
 
-/** US-46: the admin emails in a suspended-account error, or null for any other error. */
-export function accountSuspendedEmails(error: unknown): string[] | null {
+/** US-46: the admin emails and reason in a suspended-account error, or null for any other error. */
+export function accountSuspendedNotice(error: unknown): SuspendedNotice | null {
   if (!axios.isAxiosError(error)) return null;
   const data = error.response?.data;
   if (error.response?.status !== 403 || data?.code !== ACCOUNT_SUSPENDED) return null;
-  return Array.isArray(data.adminEmails) ? data.adminEmails : [];
+  return {
+    adminEmails: Array.isArray(data.adminEmails) ? data.adminEmails : [],
+    reason: typeof data.reason === 'string' && data.reason.trim() !== '' ? data.reason : null,
+  };
 }
 
 // If the backend rejects the token, drop it so the app falls back to login.
@@ -50,10 +59,10 @@ api.interceptors.response.use(
     if (error.response?.status === 401) {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
     }
-    const adminEmails = accountSuspendedEmails(error);
+    const notice = accountSuspendedNotice(error);
     // The login page shows its own popup for a suspended login.
-    if (adminEmails && error.config?.url !== '/auth/login') {
-      accountSuspendedListener?.(adminEmails);
+    if (notice && error.config?.url !== '/auth/login') {
+      accountSuspendedListener?.(notice);
     }
     return Promise.reject(error);
   },

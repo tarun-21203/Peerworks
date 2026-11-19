@@ -10,10 +10,10 @@ import { useAuth } from './AuthContext';
  * that blocks the rest of the screen. OK logs the session out.
  */
 export default function SuspendedSessionGuard() {
-  const { user, suspendedAdminEmails, logout } = useAuth();
+  const { user, suspendedNotice, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const suspended = suspendedAdminEmails !== null;
+  const suspended = suspendedNotice !== null;
   const signedIn = user !== null;
 
   useEffect(() => {
@@ -22,7 +22,7 @@ export default function SuspendedSessionGuard() {
     }
   }, [suspended, signedIn, pathname, navigate]);
 
-  if (!suspendedAdminEmails) return null;
+  if (!suspendedNotice) return null;
 
   const handleOk = async () => {
     try {
@@ -32,5 +32,12 @@ export default function SuspendedSessionGuard() {
     }
   };
 
-  return <AccountSuspendedDialog open adminEmails={suspendedAdminEmails} onClose={handleOk} />;
+  return (
+    <AccountSuspendedDialog
+      open
+      adminEmails={suspendedNotice.adminEmails}
+      reason={suspendedNotice.reason}
+      onClose={handleOk}
+    />
+  );
 }

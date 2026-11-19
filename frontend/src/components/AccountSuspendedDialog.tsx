@@ -13,6 +13,8 @@ import {
 type AccountSuspendedDialogProps = {
   open: boolean;
   adminEmails: string[];
+  /** The administrator's reason for the suspension; the line is left out when null. */
+  reason?: string | null;
   /** Called only from OK; the popup cannot be dismissed any other way. */
   onClose: () => void;
 };
@@ -23,7 +25,12 @@ type AccountSuspendedDialogProps = {
  * with no Dialog onClose, Escape and backdrop clicks do nothing, so OK is
  * the only way out.
  */
-export default function AccountSuspendedDialog({ open, adminEmails, onClose }: AccountSuspendedDialogProps) {
+export default function AccountSuspendedDialog({
+  open,
+  adminEmails,
+  reason = null,
+  onClose,
+}: AccountSuspendedDialogProps) {
   return (
     <Dialog
       open={open}
@@ -39,6 +46,11 @@ export default function AccountSuspendedDialog({ open, adminEmails, onClose }: A
         <Typography id="account-suspended-message" sx={{ color: '#374151' }}>
           Your account has been suspended. Please contact admin.
         </Typography>
+        {reason && (
+          <Typography sx={{ mt: 1.5, color: '#374151', overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>
+            <strong>Reason:</strong> {reason}
+          </Typography>
+        )}
         {adminEmails.length > 0 && (
           <List dense aria-label="Administrator emails" sx={{ mt: 1 }}>
             {adminEmails.map((email) => (

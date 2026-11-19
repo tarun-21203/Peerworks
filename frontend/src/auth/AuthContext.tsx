@@ -9,12 +9,13 @@ import {
 } from 'react';
 import {
   TOKEN_STORAGE_KEY,
-  accountSuspendedEmails,
+  accountSuspendedNotice,
   fetchCurrentUser,
   login as apiLogin,
   logout as apiLogout,
   onAccountSuspended,
   register as apiRegister,
+  type SuspendedNotice,
   type UserDto,
 } from '../lib/api';
 
@@ -23,9 +24,10 @@ interface AuthContextValue {
   loading: boolean;
   /**
    * US-46: set once the backend reports this session's account as
-   * suspended; lists the administrators to contact. Null while active.
+   * suspended; lists the administrators to contact and the reason.
+   * Null while active.
    */
-  suspendedAdminEmails: string[] | null;
+  suspendedNotice: SuspendedNotice | null;
   login: (email: string, password: string) => Promise<UserDto>;
   register: (name: string, email: string, password: string) => Promise<string>;
   logout: () => Promise<void>;
@@ -41,11 +43,11 @@ const SESSION_CHECK_INTERVAL_MS = 5000;
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserDto | null>(null);
   const [loading, setLoading] = useState(true);
-  const [suspendedAdminEmails, setSuspendedAdminEmails] = useState<string[] | null>(null);
+  const [suspendedNotice, setSuspendedNotice] = useState<SuspendedNotice | null>(null);
 
   // US-46: any request can find the session suspended.
   useEffect(() => {
-    onAccountSuspended(setSuspendedAdminEmails);
+    onAccountSuspended(setSuspendedNotice);
     return () => onAccountSuspended(null);
   }, []);
 
@@ -62,9 +64,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .catch((error: unknown) => {
         // US-46: a suspended session keeps its token so the popup's OK can
         // still log it out on the server.
-        const adminEmails = accountSuspendedEmails(error);
-        if (adminEmails) {
-          setSuspendedAdminEmails(adminEmails);
+        const notice = accountSuspendedNotice(error);
+        if (notice) {
+          setSuspendedNotice(notice);
         } else {
           localStorage.removeItem(TOKEN_STORAGE_KEY);
         }
@@ -78,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // The response interceptor reports a suspension; other errors are left
   // to the screens that need them.
   const signedIn = user !== null;
-  const suspended = suspendedAdminEmails !== null;
+  const suspended = suspendedNotice !== null;
   useEffect(() => {
     if (!signedIn || suspended) return;
     const timer = window.setInterval(() => {
@@ -103,7 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await apiLogout();
     } finally {
       setUser(null);
-      setSuspendedAdminEmails(null);
+      setSuspendedNotice(null);
     }
   }, []);
 
@@ -114,8 +116,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, suspendedAdminEmails, login, register, logout, refreshUser }),
-    [user, loading, suspendedAdminEmails, login, register, logout, refreshUser],
+    () => ({ user, loading, suspendedNotice, login, register, logout, refreshUser }),
+    [user, loading, suspendedNotice, login, register, logout, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

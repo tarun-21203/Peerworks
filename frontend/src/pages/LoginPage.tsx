@@ -3,7 +3,7 @@ import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import { Alert, Box, Button, Link, TextField, Typography } from '@mui/material';
 import { useAuth } from '../auth/AuthContext';
 import { afterLoginPath } from '../auth/redirect';
-import { accountSuspendedEmails, apiErrorMessage } from '../lib/api';
+import { accountSuspendedNotice, apiErrorMessage, type SuspendedNotice } from '../lib/api';
 import AccountSuspendedDialog from '../components/AccountSuspendedDialog';
 import AuthLayout from '../components/AuthLayout';
 import PasswordField from '../components/PasswordField';
@@ -16,8 +16,8 @@ export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
-  // US-46 AC2: a suspended account gets a popup listing every admin instead.
-  const [suspendedAdminEmails, setSuspendedAdminEmails] = useState<string[] | null>(null);
+  // US-46 AC2: a suspended account gets a popup with the reason and every admin instead.
+  const [suspendedNotice, setSuspendedNotice] = useState<SuspendedNotice | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
@@ -28,9 +28,9 @@ export default function LoginPage() {
       const user = await login(email.trim(), password);
       navigate(afterLoginPath(state, user.role), { replace: true });
     } catch (err) {
-      const adminEmails = accountSuspendedEmails(err);
-      if (adminEmails) {
-        setSuspendedAdminEmails(adminEmails);
+      const notice = accountSuspendedNotice(err);
+      if (notice) {
+        setSuspendedNotice(notice);
       } else {
         setError(apiErrorMessage(err, 'Log in failed. Please try again.'));
       }
@@ -76,9 +76,10 @@ export default function LoginPage() {
         New to PeerWork? <Link component={RouterLink} to="/signup">Sign up with your Dal email</Link>
       </Typography>
       <AccountSuspendedDialog
-        open={suspendedAdminEmails !== null}
-        adminEmails={suspendedAdminEmails ?? []}
-        onClose={() => setSuspendedAdminEmails(null)}
+        open={suspendedNotice !== null}
+        adminEmails={suspendedNotice?.adminEmails ?? []}
+        reason={suspendedNotice?.reason ?? null}
+        onClose={() => setSuspendedNotice(null)}
       />
     </AuthLayout>
   );
