@@ -5,12 +5,17 @@ import ca.dal.peerwork.admin.dto.AdminOverviewDto;
 import ca.dal.peerwork.admin.dto.AdminUserDto;
 import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.application.ApplicationStatus;
+import ca.dal.peerwork.exception.DomainExceptions.AccountSuspendedException;
+import ca.dal.peerwork.exception.DomainExceptions.CannotSuspendAdminException;
+import ca.dal.peerwork.exception.DomainExceptions.UserAlreadySuspendedException;
 import ca.dal.peerwork.exception.DomainExceptions.UserNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.UserNotSuspendedException;
 import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingRepository;
 import ca.dal.peerwork.posting.dto.PostingSummaryDto;
 import ca.dal.peerwork.profile.Profile;
 import ca.dal.peerwork.profile.ProfileRepository;
+import ca.dal.peerwork.user.Role;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
 import java.util.List;
@@ -21,7 +26,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Backs the admin area (US-25 to US-28). Every endpoint here is reached only
+ * Backs the admin area (US-25 to US-28, US-46). Every endpoint here is reached only
  * through {@code /api/v1/admin/**}, which SecurityConfig restricts to
  * administrators.
  */
@@ -29,20 +34,28 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class AdminService {
 
+    static final String ACCOUNT_SUSPENDED = "ACCOUNT_SUSPENDED";
+    static final String ACCOUNT_REINSTATED = "ACCOUNT_REINSTATED";
+    static final String REINSTATED_MESSAGE =
+            "Your account has been reinstated. You can use PeerWork again.";
+
     private final UserRepository userRepository;
     private final PostingRepository postingRepository;
     private final ProfileRepository profileRepository;
     private final ApplicationRepository applicationRepository;
+    private final NotificationService notificationService;
 
     public AdminService(
             UserRepository userRepository,
             PostingRepository postingRepository,
             ProfileRepository profileRepository,
-            ApplicationRepository applicationRepository) {
+            ApplicationRepository applicationRepository,
+            NotificationService notificationService) {
         this.userRepository = userRepository;
         this.postingRepository = postingRepository;
         this.profileRepository = profileRepository;
         this.applicationRepository = applicationRepository;
+        this.notificationService = notificationService;
     }
 
     /** US-25 AC1: identity of the signed-in administrator, for the access check. */
@@ -62,8 +75,7 @@ public class AdminService {
 
     /** US-26 AC2: all postings created by one user, in every status, newest first. */
     public List<PostingSummaryDto> listUserPostings(Long userId) {
-        User user =
-                userRepository.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
+        User user = findUser(userId);
         String department =
                 profileRepository
                         .findByUserId(userId)
@@ -94,6 +106,42 @@ public class AdminService {
         return postings.stream()
                 .map(p -> mapToSummary(p, p.getPoster(), departments.getOrDefault(p.getPoster().getId(), "Student")))
                 .toList();
+    }
+
+    /**
+     * US-46 AC1: suspend a student with the administrator's reason and tell
+     * them in their notifications. Administrators, including the one asking,
+     * cannot be suspended.
+     */
+    @Transactional
+    public AdminUserDto suspendUser(Long userId, String reason) {
+        User user = findUser(userId);
+        if (user.getRole() == Role.ADMIN) {
+            throw new CannotSuspendAdminException();
+        }
+        if (user.isSuspended()) {
+            throw new UserAlreadySuspendedException(userId);
+        }
+        user.suspend(reason.trim());
+        notificationService.createNotification(
+                user, ACCOUNT_SUSPENDED, AccountSuspendedException.MESSAGE, null);
+        return AdminUserDto.from(user);
+    }
+
+    /** US-46 AC3: reinstate a suspended user and tell them in their notifications. */
+    @Transactional
+    public AdminUserDto reinstateUser(Long userId) {
+        User user = findUser(userId);
+        if (!user.isSuspended()) {
+            throw new UserNotSuspendedException(userId);
+        }
+        user.reinstate();
+        notificationService.createNotification(user, ACCOUNT_REINSTATED, REINSTATED_MESSAGE, null);
+        return AdminUserDto.from(user);
+    }
+
+    private User findUser(Long userId) {
+        return userRepository.findById(userId).orElseThrow(() -> new UserNotFoundException(userId));
     }
 
     /** US-28: live counts of users, posts and matches (matches = ACCEPTED applications). */
