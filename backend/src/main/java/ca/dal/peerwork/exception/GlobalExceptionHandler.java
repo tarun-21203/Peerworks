@@ -15,6 +15,7 @@ import ca.dal.peerwork.exception.DomainExceptions.PayoutDetailsNotFoundException
 import ca.dal.peerwork.exception.DomainExceptions.PayoutDetailsRequiredException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -141,6 +142,38 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleBadResetToken(
             RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    /** US-46 AC2: tell a suspended user which administrators to contact. */
+    @ExceptionHandler(DomainExceptions.AccountSuspendedException.class)
+    public ResponseEntity<AccountSuspendedError> handleAccountSuspended(
+            DomainExceptions.AccountSuspendedException ex, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.FORBIDDEN;
+        return ResponseEntity.status(status)
+                .body(
+                        new AccountSuspendedError(
+                                Instant.now(),
+                                status.value(),
+                                status.getReasonPhrase(),
+                                ex.getMessage(),
+                                request.getRequestURI(),
+                                DomainExceptions.AccountSuspendedException.CODE,
+                                ex.getAdminEmails()));
+    }
+
+    @ExceptionHandler(DomainExceptions.CannotSuspendAdminException.class)
+    public ResponseEntity<ApiError> handleCannotSuspendAdmin(
+            RuntimeException ex, HttpServletRequest request) {
+        return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler({
+        DomainExceptions.UserAlreadySuspendedException.class,
+        DomainExceptions.UserNotSuspendedException.class
+    })
+    public ResponseEntity<ApiError> handleSuspensionConflict(
+            RuntimeException ex, HttpServletRequest request) {
+        return error(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
     /** A query or path value of the wrong type, e.g. matchInterests=maybe, is the caller's mistake. */
