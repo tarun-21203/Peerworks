@@ -1,7 +1,11 @@
 import api from '../lib/api';
 import type { PostingSummary } from '../types';
 
-/** One row of the admin users list (US-26). Mirrors the backend AdminUserDto. */
+/**
+ * One row of the admin users list (US-26), with the suspension state (US-46).
+ * Mirrors the backend AdminUserDto; suspendedAt and suspensionReason are only
+ * present while the user is suspended.
+ */
 export interface AdminUser {
   id: number;
   name: string;
@@ -9,6 +13,9 @@ export interface AdminUser {
   role: 'STUDENT' | 'ADMIN';
   emailVerified: boolean;
   createdAt: string;
+  suspended: boolean;
+  suspendedAt?: string;
+  suspensionReason?: string;
 }
 
 /** Overview counts (US-28). Mirrors the backend AdminOverviewDto. */
@@ -26,6 +33,18 @@ export const adminService = {
 
   async getUserPostings(userId: number | string): Promise<PostingSummary[]> {
     const res = await api.get<PostingSummary[]>(`/admin/users/${userId}/postings`);
+    return res.data;
+  },
+
+  /** US-46 AC1: suspend a user with a short reason. */
+  async suspendUser(userId: number, reason: string): Promise<AdminUser> {
+    const res = await api.post<AdminUser>(`/admin/users/${userId}/suspend`, { reason });
+    return res.data;
+  },
+
+  /** US-46 AC3: reinstate a suspended user. */
+  async reinstateUser(userId: number): Promise<AdminUser> {
+    const res = await api.post<AdminUser>(`/admin/users/${userId}/reinstate`);
     return res.data;
   },
 
