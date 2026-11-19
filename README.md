@@ -281,6 +281,49 @@ first, then the implementation commit, then this record.
   (test-only dialog-close wait fix). Smell fixes `10eaead` (last-four
   constant), `16b0d65` (agreed-amount check), `540bcd6` (split getMine
   statement), `3fecdd6` (assertion messages in the confirm test).
+- US-46 (Suspend or reinstate a user): test-first commit `aa70220`
+  (`AdminSuspensionIntegrationTest`, 18 tests: an admin suspends a student
+  with a reason and the users list shows it, a blank or 501-character reason
+  returns 400, a suspended login returns 403 with code `ACCOUNT_SUSPENDED`
+  and every admin's email while a wrong password still returns 401, a
+  session suspended mid-use gets 403 on its next request but can still read
+  notifications and log out, the suspended poster's open postings leave the
+  feed and search, an admin cannot suspend another admin or themselves, a
+  student gets 403 and an anonymous caller 401, an unknown user returns 404,
+  suspending twice or reinstating an active user returns 409, a reinstated
+  user can log in again with their postings back in the feed, and both the
+  suspended and reinstated notifications are sent; 16 of the 18 failed
+  before implementation, the student and anonymous cases already passed
+  through the admin route guard). Further test-first commit `bc7116b`
+  (`SuspendUserDialog.test.tsx`, 4 tests: trimmed reason, blank and
+  over-500 reasons rejected before the service is called, error shown on
+  failure; `AdminUserPostingsPage.test.tsx`, 4 tests: suspend with a reason,
+  reinstate, no action for an admin, reinstate error;
+  `AccountSuspendedDialog.test.tsx`, 2 tests: message with every admin email
+  as a mailto link, only OK closes it; `LoginPage.test.tsx`, 2 tests:
+  suspended login shows the popup, a wrong password keeps the usual alert;
+  `SuspendedSessionGuard.test.tsx`, 3 tests: a suspended session is sent to
+  notifications behind the popup, OK logs out and opens the login page,
+  nothing happens while active; `AuthContext.test.tsx`, 4 tests: a
+  suspension from any request is recorded, a reload keeps the suspended
+  token, the session is checked every 5 seconds, logout clears the
+  suspension; `api.test.ts`, 4 tests: the interceptor reports a suspension,
+  ignores other 403s and leaves login to the login page). Implementation
+  commits `e2213c2` (V13 suspension columns), `3fd4933` (`User.suspend` and
+  `reinstate`), `9515701` (admin email lookup), `a389908` (request DTO and
+  `AdminUserDto` fields), `d64be12` (exceptions), `daf1298` (handler with
+  admin emails), `6e09d21` (login refusal), `2e2bc7b` (session block in the
+  JWT filter), `33b7b1b` (feed filter), `c10aee8` (`AdminService` suspend
+  and reinstate with notifications), `1b44fad` (endpoints), `2aa3f63`
+  (admin API client), `9fd831a` (`SuspendUserDialog`), `babd01d` (user page
+  actions), `17ec8b0` (users list status), `7d8aa49`
+  (`AccountSuspendedDialog`), `394abd9` (suspension interceptor), `32e7cf3`
+  (`AuthContext` suspension state), `f5440bd` (`SuspendedSessionGuard`),
+  `0612ab5` (5-second session check), `b764aac` (login popup). Test-only
+  fixes `86d393a` (wait for the dialog to close) and `0f3ec77` (guard test
+  logout signs out like the real one). Fixes `a40312e` (MUI 9 has no
+  `disableEscapeKeyDown`) and `ceacd5b` (reset the suspend form on close
+  instead of in an effect).
 
 ## Design principles
 
