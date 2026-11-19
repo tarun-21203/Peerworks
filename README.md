@@ -352,7 +352,17 @@ first, then the implementation commit, then this record.
   fixes `86d393a` (wait for the dialog to close) and `0f3ec77` (guard test
   logout signs out like the real one). Fixes `a40312e` (MUI 9 has no
   `disableEscapeKeyDown`) and `ceacd5b` (reset the suspend form on close
-  instead of in an effect).
+  instead of in an effect). Follow-up, the suspended user sees the reason:
+  test-first commit `9be63ca` (`AdminSuspensionIntegrationTest`: the
+  suspended login and mid-session 403s carry the reason, a wrong password
+  does not, the suspended notification ends with the reason;
+  `AccountSuspendedDialog.test.tsx`: the popup shows the reason and leaves
+  the line out without one; `LoginPage.test.tsx`,
+  `SuspendedSessionGuard.test.tsx`, `AuthContext.test.tsx` and
+  `api.test.ts`: the reason reaches the popup on login and for a suspended
+  session; 3 backend and 10 frontend tests failed before implementation).
+  Implementation commits `e76268c` (reason in the suspended error and
+  notification) and `a4638a0` (reason in the suspended popup).
 
 ## Design principles
 
