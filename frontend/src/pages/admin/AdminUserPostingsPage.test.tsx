@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -64,10 +64,11 @@ describe('AdminUserPostingsPage suspension', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Suspend' }));
 
     expect(service.suspendUser).toHaveBeenCalledWith(2, 'Spam postings');
-    expect(await screen.findByText('Suspended')).toBeInTheDocument();
+    // The page stays hidden from assistive tech until the dialog has closed.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByText('Suspended')).toBeInTheDocument();
     expect(screen.getByText('Reason: Spam postings')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Reinstate user' })).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   // US-46 AC3: a suspended user can be reinstated.
