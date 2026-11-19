@@ -355,6 +355,14 @@ function ApplicationCard({ application, payment }: { application: Application; p
                 sx={{ '& .MuiChip-label': { color: '#FFFFFF !important' } }}
               />
             )}
+            {/* US-41: the applicant sees the payment status 'released' once the poster marks the project complete. */}
+            {application.status === 'ACCEPTED' && payment?.status === 'RELEASED' && (
+              <Chip
+                label="Payment released"
+                color="success"
+                sx={{ '& .MuiChip-label': { color: '#FFFFFF !important' } }}
+              />
+            )}
             <Typography
               aria-live="polite"
               sx={{

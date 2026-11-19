@@ -61,6 +61,13 @@ public final class DomainExceptions {
         }
     }
 
+    /** US-41: a payment can only be released once it has been held. */
+    public static class NoHeldPaymentException extends RuntimeException {
+        public NoHeldPaymentException(Long id) {
+            super("No held payment exists for application with id: " + id);
+        }
+    }
+
     /** US-40 AC2: a paid booking cannot be confirmed without payout details. */
     public static class PayoutDetailsRequiredException extends RuntimeException {
         public PayoutDetailsRequiredException() {

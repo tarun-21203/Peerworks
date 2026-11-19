@@ -119,7 +119,7 @@ export interface Payment {
   id: number | null;
   applicationId: number;
   amount: number | null;
-  status: 'HELD' | 'NONE' | 'NO_PAYMENT_REQUIRED';
+  status: 'HELD' | 'NONE' | 'NO_PAYMENT_REQUIRED' | 'RELEASED';
   gatewayReference: string | null;
   cardLast4: string | null;
   createdAt: string | null;

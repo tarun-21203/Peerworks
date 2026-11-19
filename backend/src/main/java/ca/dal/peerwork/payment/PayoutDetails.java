@@ -37,7 +37,7 @@ public class PayoutDetails {
     @Column(name = "bank_name", nullable = false, length = 100)
     private String bankName;
 
-    @Column(name = "account_last4", nullable = false, length = 4)
+    @Column(name = "account_last4", nullable = false, length = 4, columnDefinition = "CHAR(4)")
     private String accountLast4;
 
     @Column(name = "created_at", nullable = false, updatable = false)

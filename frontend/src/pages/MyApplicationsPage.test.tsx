@@ -69,6 +69,18 @@ function heldPayment(applicationId: number): Payment {
   };
 }
 
+function releasedPayment(applicationId: number): Payment {
+  return {
+    id: 1,
+    applicationId,
+    amount: 20,
+    status: 'RELEASED',
+    gatewayReference: 'sim-123',
+    cardLast4: '4242',
+    createdAt: new Date().toISOString(),
+  };
+}
+
 function application(overrides: Record<string, unknown>): Application {
   return {
     id: 1,
@@ -293,5 +305,43 @@ describe('MyApplicationsPage payout section (US-40)', () => {
     await waitForElementToBeRemoved(() => screen.queryByRole('dialog'));
     expect(screen.getByText('Payout details set up')).toBeInTheDocument();
     expect(screen.getByText('Account ending in 1234')).toBeInTheDocument();
+  });
+});
+
+describe('MyApplicationsPage payments (US-41)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    payout.getPayoutStatus.mockResolvedValue({ hasDetails: false });
+    service.getMyApplications.mockResolvedValue([
+      application({ id: 1, postingId: 11, postingTitle: 'Pending job', status: 'PENDING' }),
+      application({
+        id: 2,
+        postingId: 12,
+        postingTitle: 'Accepted job',
+        status: 'ACCEPTED',
+        posterName: 'Sarah Chen',
+        posterEmail: 'sarah@dal.ca',
+      }),
+    ]);
+  });
+
+  // US-41 AC1/AC3: the applicant sees the payment status 'released'.
+  it('shows the released payment on an accepted application', async () => {
+    payment.getPaymentStatus.mockResolvedValue(releasedPayment(2));
+
+    renderPage();
+
+    const card = await cardFor('Accepted job');
+    expect(await within(card).findByText('Payment released')).toBeInTheDocument();
+  });
+
+  it('shows no released payment while the payment is still held', async () => {
+    payment.getPaymentStatus.mockResolvedValue(heldPayment(2));
+
+    renderPage();
+
+    const card = await cardFor('Accepted job');
+    expect(await within(card).findByText('Payment held')).toBeInTheDocument();
+    expect(within(card).queryByText('Payment released')).toBeNull();
   });
 });

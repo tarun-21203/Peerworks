@@ -9,6 +9,7 @@ import ca.dal.peerwork.exception.DomainExceptions.EmailNotVerifiedException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidCredentialsException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidPasswordResetTokenException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidVerificationTokenException;
+import ca.dal.peerwork.exception.DomainExceptions.NoHeldPaymentException;
 import ca.dal.peerwork.exception.DomainExceptions.PaymentDeclinedException;
 import ca.dal.peerwork.exception.DomainExceptions.PaymentNotAllowedException;
 import ca.dal.peerwork.exception.DomainExceptions.PayoutDetailsNotFoundException;
@@ -101,6 +102,7 @@ public class GlobalExceptionHandler {
         ApplicationAcceptanceConflictException.class,
         ApplicationNotPendingException.class,
         ApplicationNotAcceptedException.class,
+        NoHeldPaymentException.class,
         PayoutDetailsRequiredException.class
     })
     public ResponseEntity<ApiError> handleApplicationAcceptanceConflict(

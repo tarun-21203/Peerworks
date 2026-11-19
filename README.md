@@ -281,6 +281,35 @@ first, then the implementation commit, then this record.
   (test-only dialog-close wait fix). Smell fixes `10eaead` (last-four
   constant), `16b0d65` (agreed-amount check), `540bcd6` (split getMine
   statement), `3fecdd6` (assertion messages in the confirm test).
+- US-41 (Release payment on completion): test-first commit `886675e`
+  (`PaymentReleaseIntegrationTest`, 10 tests: the poster marks the project
+  complete and the held payment is released and both parties see RELEASED,
+  both parties are notified, only the poster can mark complete and a refused
+  attempt releases nothing, a pending application cannot be marked complete,
+  an accepted application with no held payment cannot be marked complete, a
+  booking with no agreed amount needs no release, missing payout details
+  blocks the release and nothing changes, marking complete twice releases
+  only once, an unknown application returns 404, an anonymous caller gets
+  401; the tests were committed before any implementation). Further
+  test-first commit `0f3b11a` (`paymentService.test.ts`, 1 test: marking the
+  project complete returns the released payment; `MyApplicationsPage` release
+  tests, 2 tests: the released payment is shown on an accepted application,
+  no released payment is shown while the payment is still held;
+  `ViewApplicantsPage` release tests, 6 tests: the complete button is shown
+  when the payment is held, no complete button when no payment is held yet
+  or none is required, the released chip replaces the complete button once
+  released, releasing shows the released chip, a failed release shows the
+  error plainly). Implementation commits `957a201` (RELEASED payment
+  status), `05098b6` (`Payment.release()`), `a96fa21`
+  (`NoHeldPaymentException`), `6145aad` (exception to 409 mapping),
+  `859c960` (release held payment on completion with notifications),
+  `e205656` (POST complete endpoint), `78eefcc` (RELEASED in `PaymentDto`
+  status javadoc), `cdecbc5` (RELEASED payment type), `d979fcd` (mark
+  complete API client), `913876c` (poster marks project complete to release
+  payment), `a0c69dc` (released chip on my applications), `cff1bd4`
+  (test-only drop of the null-compensation release case). Smell fixes
+  `fa48b4b` (private release constant, named applicant local, split release
+  messages) and `337ed7f` (assertion messages in the release test).
 - US-46 (Suspend or reinstate a user): test-first commit `aa70220`
   (`AdminSuspensionIntegrationTest`, 18 tests: an admin suspends a student
   with a reason and the users list shows it, a blank or 501-character reason
@@ -339,7 +368,13 @@ does more than one thing and should split). For US-40, run 2026-11-17:
 `PayoutRepository` -1.0 (an interface with no methods, so LCOM does not
 apply). `PayoutDetails` only carries one user's stored payout record,
 `PayoutService` only runs the save, read and booking guard, and
-`PayoutController` only maps HTTP to the service.
+`PayoutController` only maps HTTP to the service. For US-41, run
+2026-11-18: `Payment` 0.31, `PaymentService` 0.0, `PaymentController` 0.0,
+`PaymentStatus` -1.0 (an enum with no methods, so LCOM does not apply),
+`NoHeldPaymentException` -1.0 (an exception with no methods, so LCOM does
+not apply). `Payment` only carries the escrow record and its release,
+`PaymentService` only runs the pay, status read and release, and
+`PaymentController` only maps HTTP to the service.
 
 - Single Responsibility: one class per job above; the gateway, the service and
   the controller never take each other's work.
@@ -377,7 +412,20 @@ apply). `PayoutDetails` only carries one user's stored payout record,
   fixed by splitting one behaviour across tests. The other remaining
   findings are justified in the CSV (tool false positives such as MockMvc
   assertions the detector does not count, and the established
-  controller-service-domain layering the architecture smells report).
+  controller-service-domain layering the architecture smells report). The
+  same review was run for US-41 (the release changes, `PaymentService`, the
+  release exception and its handler mapping). The report is
+  `docs/quality/US-41-release-smells.csv`: each reported smell has a
+  disposition and a justification. Fixed during the review: the public
+  release constant, the Law of Demeter chain and the long notification
+  statements in the service (`fa48b4b`). Assertion messages were added to
+  the release test (`337ed7f`) so a failure names the property it checks;
+  the tool still reports those tests as assertion roulette, and that finding
+  is justified in the CSV rather than fixed by splitting one behaviour
+  across tests. The other remaining findings are justified in the CSV (tool
+  false positives such as MockMvc assertions the detector does not count,
+  and the established controller-service-domain layering the architecture
+  smells report).
 
 ## Project layout
 

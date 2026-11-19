@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AxiosError, AxiosHeaders } from 'axios';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ApplicantsPage from './ViewApplicantsPage';
@@ -24,6 +25,7 @@ vi.mock('../services/paymentService', () => ({
   paymentService: {
     pay: vi.fn(),
     getPaymentStatus: vi.fn(),
+    markComplete: vi.fn(),
   },
 }));
 
@@ -52,6 +54,40 @@ function heldPayment(applicationId: number): Payment {
     cardLast4: '4242',
     createdAt: new Date().toISOString(),
   };
+}
+
+function noPaymentRequired(applicationId: number): Payment {
+  return {
+    id: null,
+    applicationId,
+    amount: null,
+    status: 'NO_PAYMENT_REQUIRED',
+    gatewayReference: null,
+    cardLast4: null,
+    createdAt: null,
+  };
+}
+
+function releasedPayment(applicationId: number): Payment {
+  return {
+    id: 1,
+    applicationId,
+    amount: 20,
+    status: 'RELEASED',
+    gatewayReference: 'sim-123',
+    cardLast4: '4242',
+    createdAt: new Date().toISOString(),
+  };
+}
+
+function apiError(status: number, data: object) {
+  return new AxiosError('Request failed', String(status), undefined, undefined, {
+    status,
+    statusText: '',
+    headers: {},
+    config: { headers: new AxiosHeaders() },
+    data,
+  });
 }
 
 function applicant(overrides: Partial<Application>): Application {
@@ -204,5 +240,108 @@ describe('ApplicantsPage payments (US-39)', () => {
     renderPage();
 
     expect(screen.queryByRole('button', { name: 'Pay into escrow' })).toBeNull();
+  });
+});
+
+describe('ApplicantsPage payments (US-41)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    payment.getPaymentStatus.mockResolvedValue(noPayment(8));
+  });
+
+  // US-41 AC1: the poster releases the held payment by marking the project complete.
+  it('shows the complete button when the payment is held', async () => {
+    service.getPostingApplications.mockResolvedValue([
+      applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
+    ]);
+    payment.getPaymentStatus.mockResolvedValue(heldPayment(8));
+
+    renderPage();
+
+    const card = within(await cardFor('John Doe'));
+    expect(await card.findByText('Payment held')).toBeInTheDocument();
+    expect(card.getByRole('button', { name: 'Mark project complete' })).toBeInTheDocument();
+    expect(card.queryByRole('button', { name: 'Pay into escrow' })).toBeNull();
+  });
+
+  // US-41 AC2: no release path exists before completion.
+  it('shows no complete button when no payment is held yet', async () => {
+    service.getPostingApplications.mockResolvedValue([
+      applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
+    ]);
+
+    renderPage();
+
+    const card = within(await cardFor('John Doe'));
+    expect(await card.findByRole('button', { name: 'Pay into escrow' })).toBeInTheDocument();
+    expect(card.queryByRole('button', { name: 'Mark project complete' })).toBeNull();
+  });
+
+  it('shows no complete button when no payment is required', async () => {
+    service.getPostingApplications.mockResolvedValue([
+      applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
+    ]);
+    payment.getPaymentStatus.mockResolvedValue(noPaymentRequired(8));
+
+    renderPage();
+
+    const card = within(await cardFor('John Doe'));
+    await card.findByRole('button', { name: 'Pay into escrow' });
+    expect(card.queryByRole('button', { name: 'Mark project complete' })).toBeNull();
+  });
+
+  it('shows the released chip instead of the complete button when already released', async () => {
+    service.getPostingApplications.mockResolvedValue([
+      applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
+    ]);
+    payment.getPaymentStatus.mockResolvedValue(releasedPayment(8));
+
+    renderPage();
+
+    const card = within(await cardFor('John Doe'));
+    expect(await card.findByText('Payment released')).toBeInTheDocument();
+    expect(card.queryByRole('button', { name: 'Mark project complete' })).toBeNull();
+    expect(card.queryByRole('button', { name: 'Pay into escrow' })).toBeNull();
+  });
+
+  it('releases the payment and shows the released chip', async () => {
+    service.getPostingApplications.mockResolvedValue([
+      applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
+    ]);
+    payment.getPaymentStatus.mockResolvedValue(heldPayment(8));
+    payment.markComplete.mockResolvedValue(releasedPayment(8));
+    const user = userEvent.setup();
+
+    renderPage();
+
+    const card = within(await cardFor('John Doe'));
+    expect(await card.findByText('Payment held')).toBeInTheDocument();
+    await user.click(card.getByRole('button', { name: 'Mark project complete' }));
+
+    expect(payment.markComplete).toHaveBeenCalledWith(8);
+    expect(await screen.findByText('Payment released')).toBeInTheDocument();
+    expect(
+      within(await cardFor('John Doe')).queryByRole('button', { name: 'Mark project complete' }),
+    ).toBeNull();
+  });
+
+  it('shows the error plainly when release fails', async () => {
+    service.getPostingApplications.mockResolvedValue([
+      applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
+    ]);
+    payment.getPaymentStatus.mockResolvedValue(heldPayment(8));
+    payment.markComplete.mockRejectedValue(
+      apiError(409, { message: 'Applicant has not set up payout details yet.' }),
+    );
+    const user = userEvent.setup();
+
+    renderPage();
+
+    const card = within(await cardFor('John Doe'));
+    expect(await card.findByText('Payment held')).toBeInTheDocument();
+    await user.click(card.getByRole('button', { name: 'Mark project complete' }));
+
+    expect(await screen.findByText('Applicant has not set up payout details yet.')).toBeInTheDocument();
+    expect(screen.queryByText('Payment released')).toBeNull();
   });
 });

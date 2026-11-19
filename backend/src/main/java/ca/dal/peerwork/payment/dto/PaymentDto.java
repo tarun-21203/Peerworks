@@ -5,9 +5,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 
 /**
- * An escrow payment as the poster and the applicant see it (US-39). The
- * status is HELD once the amount is held, NONE when nothing is held, and
- * NO_PAYMENT_REQUIRED when the booking has no agreed amount.
+ * An escrow payment as the poster and the applicant see it (US-39, US-41). The status is HELD
+ * once the amount is held, RELEASED once the poster marks the project complete, NONE when
+ * nothing is held, and NO_PAYMENT_REQUIRED when the booking has no agreed amount.
  */
 public record PaymentDto(
         Long id,
