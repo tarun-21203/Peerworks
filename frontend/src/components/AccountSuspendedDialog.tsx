@@ -19,14 +19,14 @@ type AccountSuspendedDialogProps = {
 
 /**
  * US-46 AC2: tells a suspended user their account is suspended and lists
- * every administrator to contact. It blocks the rest of the screen and
- * ignores Escape and backdrop clicks, so OK is the only way out.
+ * every administrator to contact. It blocks the rest of the screen, and
+ * with no Dialog onClose, Escape and backdrop clicks do nothing, so OK is
+ * the only way out.
  */
 export default function AccountSuspendedDialog({ open, adminEmails, onClose }: AccountSuspendedDialogProps) {
   return (
     <Dialog
       open={open}
-      disableEscapeKeyDown
       fullWidth
       maxWidth="xs"
       aria-labelledby="account-suspended-title"
