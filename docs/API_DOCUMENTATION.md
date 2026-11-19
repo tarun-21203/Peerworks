@@ -491,6 +491,34 @@ Accepting notifies the applicant that they were accepted, and every other applic
 pending on that posting that they were not selected. Declining notifies the applicant that
 they were not selected (see Notification APIs).
 
+### Complete a Project and Review a Participant
+
+```http
+POST /api/v1/applications/{applicationId}/complete
+POST /api/v1/payments/application/{applicationId}/complete
+GET  /api/v1/reviews/applications/{applicationId}
+POST /api/v1/reviews/applications/{applicationId}
+GET  /api/v1/reviews/users/{userId}
+```
+
+Only the posting owner can mark an accepted project complete. The applications completion endpoint
+records `completedAt` without changing payment state. The existing payments completion endpoint
+continues to release a held payment and records the project completion. Application responses
+include `completedAt`, which is `null` until completion.
+
+The poster and accepted applicant can each submit one review after completion. A review request
+requires an integer `rating` from 1 to 5; `comment` is optional and limited to 2000 characters.
+Submitting before completion, as a non-participant, or a second time is rejected. The application
+review status endpoint is participant-only and returns `completedAt`, `canReview`, and
+`hasReviewed`. The user reviews endpoint returns the review list, count, and average rating.
+
+```json
+{
+  "rating": 5,
+  "comment": "Excellent collaboration."
+}
+```
+
 ### Messages About an Application (US-29)
 
 ```http
@@ -702,9 +730,18 @@ Example dashboard response data:
 │   ├── GET /my
 │   ├── POST /{id}/accept
 │   ├── POST /{id}/decline
+│   ├── POST /{id}/complete
 │   └── /{id}/messages
 │       ├── GET /
 │       └── POST /
+│
+├── payments
+│   └── POST /application/{applicationId}/complete
+│
+├── reviews
+│   ├── GET /applications/{applicationId}
+│   ├── POST /applications/{applicationId}
+│   └── GET /users/{userId}
 │
 ├── conversations
 │   └── GET /

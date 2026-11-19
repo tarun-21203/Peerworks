@@ -20,6 +20,7 @@ import {
 import ArrowBackOutlinedIcon from '@mui/icons-material/ArrowBackOutlined';
 import Layout from '../components/Layout';
 import PaymentForm from '../components/PaymentForm';
+import ReviewForm from '../components/ReviewForm';
 import { applicationService } from '../services/applicationService';
 import { paymentService } from '../services/paymentService';
 import { apiErrorMessage } from '../lib/api';
@@ -167,14 +168,37 @@ export default function ApplicantsPage() {
     }
   };
 
-  // US-41: the poster marks the project complete, releasing the held payment.
+  // US-41: completion is independent of payment; held payments still release through their existing flow.
   const handleMarkComplete = async (applicationId: number) => {
     setCompletingId(applicationId);
     setCompleteError('');
 
     try {
-      const payment = await paymentService.markComplete(applicationId);
-      setPaymentStatuses((current) => ({ ...current, [applicationId]: payment }));
+      const paymentStatus = paymentStatuses[applicationId]?.status;
+      let completedAt: string;
+      if (paymentStatus === 'HELD') {
+        const payment = await paymentService.markComplete(applicationId);
+        setPaymentStatuses((current) => ({ ...current, [applicationId]: payment }));
+        completedAt = new Date().toISOString();
+      } else {
+        const application = await applicationService.markProjectComplete(applicationId);
+        if (!application.completedAt) {
+          throw new Error('The server did not confirm project completion.');
+        }
+        completedAt = application.completedAt;
+      }
+      setResult((current) =>
+        !current || current.postingId !== id
+          ? current
+          : {
+              ...current,
+              applicants: current.applicants.map((applicant) =>
+                applicant.id === applicationId
+                  ? { ...applicant, completedAt }
+                  : applicant,
+              ),
+            },
+      );
     } catch (requestError: unknown) {
       setCompleteError(
         apiErrorMessage(requestError, 'Could not release the payment. Please try again.'),
@@ -377,14 +401,35 @@ export default function ApplicantsPage() {
                             size="small"
                             sx={{ '& .MuiChip-label': { color: '#FFFFFF !important' } }}
                           />
+                        ) : applicant.completedAt ? (
+                          <Chip
+                            label="Project complete"
+                            color="success"
+                            size="small"
+                            sx={{ '& .MuiChip-label': { color: '#FFFFFF !important' } }}
+                          />
                         ) : (
-                          <Button
-                            variant="outlined"
-                            onClick={() => setPayingApplicant(applicant)}
-                            sx={{ whiteSpace: 'nowrap' }}
-                          >
-                            Pay into escrow
-                          </Button>
+                          <>
+                            <Button
+                              variant="outlined"
+                              onClick={() => setPayingApplicant(applicant)}
+                              sx={{ whiteSpace: 'nowrap' }}
+                            >
+                              Pay into escrow
+                            </Button>
+                            <Button
+                              variant="outlined"
+                              disabled={completingId !== null}
+                              onClick={() => void handleMarkComplete(applicant.id)}
+                              sx={{ whiteSpace: 'nowrap' }}
+                            >
+                              {completingId === applicant.id ? (
+                                <CircularProgress size={20} color="inherit" />
+                              ) : (
+                                'Mark project complete'
+                              )}
+                            </Button>
+                          </>
                         ))}
                     </Stack>
                     {/* US-29: the poster can message any applicant; a decided one opens read-only */}
@@ -405,6 +450,14 @@ export default function ApplicantsPage() {
                     </Button>
                   </Stack>
                 </CardContent>
+                {applicant.status === 'ACCEPTED' && applicant.completedAt && (
+                  <CardContent sx={{ pt: 0 }}>
+                    <ReviewForm
+                      applicationId={applicant.id}
+                      revieweeName={applicant.applicantName}
+                    />
+                  </CardContent>
+                )}
               </Card>
             ))}
           </Box>

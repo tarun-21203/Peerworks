@@ -104,10 +104,41 @@ class ReviewIntegrationTest {
     }
 
     private void completeAs(User poster, Application application) throws Exception {
-        mockMvc.perform(post("/api/v1/payments/application/" + application.getId() + "/complete")
+        mockMvc.perform(post("/api/v1/applications/" + application.getId() + "/complete")
                         .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("NO_PAYMENT_REQUIRED"));
+                .andExpect(jsonPath("$.data.completedAt").isNotEmpty());
+    }
+
+    @Test
+    void projectCompletionIsIndependentOfPaymentAndOnlyThePosterCanDoIt() throws Exception {
+        User poster = saveUser("poster@dal.ca");
+        User applicant = saveUser("applicant@dal.ca");
+        Application application = saveApplication(poster, applicant, ApplicationStatus.ACCEPTED);
+
+        mockMvc.perform(post("/api/v1/applications/" + application.getId() + "/complete")
+                        .header("Authorization", "Bearer " + tokenFor(applicant)))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/applications/" + application.getId() + "/complete")
+                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.completedAt").isNotEmpty());
+
+        Application pending = saveApplication(poster, saveUser("pending@dal.ca"), ApplicationStatus.PENDING);
+        mockMvc.perform(post("/api/v1/applications/" + pending.getId() + "/complete")
+                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isConflict());
+
+        var completedAt = applicationRepository.findById(application.getId())
+                .orElseThrow()
+                .getCompletedAt();
+        mockMvc.perform(post("/api/v1/applications/" + application.getId() + "/complete")
+                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.completedAt").value(completedAt.toString()));
+
+        assertEquals(0, paymentRepository.count(), "Project completion must not create or alter payments");
     }
 
     private void submitReview(User reviewer, Long applicationId, int rating, String comment)

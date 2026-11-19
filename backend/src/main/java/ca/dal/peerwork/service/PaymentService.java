@@ -98,11 +98,10 @@ public class PaymentService {
     }
 
     /**
-     * US-41 AC1: the poster marks the project complete and the held payment is released to the
-     * applicant. The release is the completion action: no separate "project complete" state
-     * exists, the payment's RELEASED status records it. Only the poster can release, and only
-     * once the applicant can be paid out; marking complete twice returns the released payment
-     * without notifying again.
+     * US-41: the poster releases a held payment to the applicant. This existing payment action
+     * also records project completion; project completion without payment is handled separately
+     * by ApplicationService. Only the poster can release, and only once the applicant can be
+     * paid out; repeating the release returns the existing result without notifying again.
      */
     public PaymentDto complete(Long userId, Long applicationId) {
         Application application = findApplication(applicationId);
@@ -113,6 +112,8 @@ public class PaymentService {
         }
         Optional<Payment> existing = paymentRepository.findByApplicationId(application.getId());
         if (existing.isPresent() && existing.get().getStatus() == PaymentStatus.RELEASED) {
+            application.markCompleted();
+            applicationRepository.save(application);
             return PaymentDto.from(existing.get());
         }
         if (application.getStatus() != ApplicationStatus.ACCEPTED) {
@@ -120,6 +121,8 @@ public class PaymentService {
         }
         BigDecimal amount = posting.getCompensation();
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            application.markCompleted();
+            applicationRepository.save(application);
             return PaymentDto.noPaymentRequired(application.getId());
         }
         Payment payment =
@@ -128,6 +131,8 @@ public class PaymentService {
         payoutService.requirePayoutDetailsForBooking(applicant.getId(), amount);
         payment.release();
         Payment released = paymentRepository.save(payment);
+        application.markCompleted();
+        applicationRepository.save(application);
         notifyRelease(application, released);
         return PaymentDto.from(released);
     }

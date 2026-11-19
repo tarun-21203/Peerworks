@@ -1,0 +1,115 @@
+package ca.dal.peerwork.review;
+
+import ca.dal.peerwork.application.Application;
+import ca.dal.peerwork.application.ApplicationRepository;
+import ca.dal.peerwork.application.ApplicationStatus;
+import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.DuplicateReviewException;
+import ca.dal.peerwork.exception.DomainExceptions.ProjectNotCompletedException;
+import ca.dal.peerwork.exception.DomainExceptions.ReviewNotAllowedException;
+import ca.dal.peerwork.exception.DomainExceptions.UserNotFoundException;
+import ca.dal.peerwork.review.dto.ApplicationReviewStatusDto;
+import ca.dal.peerwork.review.dto.CreateReviewRequest;
+import ca.dal.peerwork.review.dto.ReviewDto;
+import ca.dal.peerwork.review.dto.ReviewSummaryDto;
+import ca.dal.peerwork.user.User;
+import ca.dal.peerwork.user.UserRepository;
+import java.util.List;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional
+public class ReviewService {
+
+    private final ApplicationRepository applicationRepository;
+    private final ReviewRepository reviewRepository;
+    private final UserRepository userRepository;
+
+    public ReviewService(
+            ApplicationRepository applicationRepository,
+            ReviewRepository reviewRepository,
+            UserRepository userRepository) {
+        this.applicationRepository = applicationRepository;
+        this.reviewRepository = reviewRepository;
+        this.userRepository = userRepository;
+    }
+
+    public ReviewDto createReview(Long reviewerId, Long applicationId, CreateReviewRequest request) {
+        Application application = applicationRepository.findByIdForUpdate(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        User poster = application.getPosting().getPoster();
+        User applicant = application.getApplicant();
+
+        User reviewer;
+        User reviewee;
+        if (applicant.getId().equals(reviewerId)) {
+            reviewer = applicant;
+            reviewee = poster;
+        } else if (poster.getId().equals(reviewerId)) {
+            reviewer = poster;
+            reviewee = applicant;
+        } else {
+            throw new ReviewNotAllowedException();
+        }
+
+        if (application.getStatus() != ApplicationStatus.ACCEPTED) {
+            throw new ReviewNotAllowedException();
+        }
+        if (application.getCompletedAt() == null) {
+            throw new ProjectNotCompletedException();
+        }
+        if (reviewRepository.existsByApplicationIdAndReviewerId(applicationId, reviewerId)) {
+            throw new DuplicateReviewException();
+        }
+
+        Review review = new Review(application, reviewer, reviewee, request.rating(), request.comment());
+        return toDto(reviewRepository.saveAndFlush(review));
+    }
+
+    @Transactional(readOnly = true)
+    public ApplicationReviewStatusDto applicationReviewStatus(Long userId, Long applicationId) {
+        Application application = applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        boolean isParticipant = application.getPosting().getPoster().getId().equals(userId)
+                || application.getApplicant().getId().equals(userId);
+        if (!isParticipant) {
+            throw new ReviewNotAllowedException();
+        }
+
+        boolean completed = application.getStatus() == ApplicationStatus.ACCEPTED
+                && application.getCompletedAt() != null;
+        boolean hasReviewed = completed
+                && reviewRepository.existsByApplicationIdAndReviewerId(applicationId, userId);
+        return new ApplicationReviewStatusDto(
+                applicationId, application.getCompletedAt(), completed && !hasReviewed, hasReviewed);
+    }
+
+    @Transactional(readOnly = true)
+    public ReviewSummaryDto userReviews(Long userId) {
+        if (!userRepository.existsById(userId)) {
+            throw new UserNotFoundException(userId);
+        }
+        List<ReviewDto> reviews = reviewRepository.findForReviewee(userId).stream()
+                .map(this::toDto)
+                .toList();
+        Double average = reviewRepository.averageRatingForReviewee(userId);
+        return new ReviewSummaryDto(userId, average == null ? 0.0 : average, reviews.size(), reviews);
+    }
+
+    private ReviewDto toDto(Review review) {
+        Application application = review.getApplication();
+        return new ReviewDto(
+                review.getId(),
+                application.getId(),
+                application.getPosting().getId(),
+                application.getPosting().getTitle(),
+                review.getReviewer().getId(),
+                review.getReviewer().getName(),
+                review.getReviewee().getId(),
+                review.getReviewee().getName(),
+                review.getRating(),
+                review.getComment(),
+                review.getCreatedAt());
+    }
+}

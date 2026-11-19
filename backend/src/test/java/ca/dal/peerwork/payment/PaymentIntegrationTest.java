@@ -198,12 +198,6 @@ class PaymentIntegrationTest {
         Application application = saveApplication(posting, applicant, ApplicationStatus.ACCEPTED);
 
         mockMvc.perform(
-                        get("/api/v1/payments/application/" + application.getId())
-                                .header("Authorization", "Bearer " + tokenFor(poster)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("NO_PAYMENT_REQUIRED"));
-
-        mockMvc.perform(
                         post("/api/v1/payments")
                                 .header("Authorization", "Bearer " + tokenFor(poster))
                                 .contentType(MediaType.APPLICATION_JSON)
@@ -215,7 +209,7 @@ class PaymentIntegrationTest {
                         get("/api/v1/payments/application/" + application.getId())
                                 .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("NO_PAYMENT_REQUIRED"));
+                .andExpect(jsonPath("$.data.status").value("NONE"));
     }
 
     @Test

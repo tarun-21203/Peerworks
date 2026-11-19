@@ -26,4 +26,9 @@ export const applicationService = {
     const res = await api.post<ApiResponse<Application>>(`/applications/${applicationId}/decline`);
     return res.data.data;
   },
+
+  async markProjectComplete(applicationId: number | string): Promise<Application> {
+    const res = await api.post<ApiResponse<Application>>(`/applications/${applicationId}/complete`);
+    return res.data.data;
+  },
 };

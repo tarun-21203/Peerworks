@@ -6,6 +6,7 @@ import ca.dal.peerwork.application.dto.ApplicationDto;
 import ca.dal.peerwork.application.dto.ApplyPostingRequest;
 import ca.dal.peerwork.exception.DomainExceptions.AlreadyAppliedException;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationAcceptanceConflictException;
+import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotAcceptedException;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotPendingException;
 import ca.dal.peerwork.exception.DomainExceptions.CannotApplyToOwnPostingException;
@@ -169,6 +170,20 @@ public class ApplicationService {
         return toDto(saved);
     }
 
+    public ApplicationDto completeProject(Long applicationId, Long posterId) {
+        Application application = applicationRepository.findByIdForUpdate(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        if (!application.getPosting().getPoster().getId().equals(posterId)) {
+            throw new UnauthorizedPostingAccessException();
+        }
+        if (application.getStatus() != ApplicationStatus.ACCEPTED) {
+            throw new ApplicationNotAcceptedException(applicationId);
+        }
+
+        application.markCompleted();
+        return toDto(applicationRepository.save(application));
+    }
+
     /** US-22: tells the applicant how the poster decided, linking to the posting. */
     private void notifyOutcome(Application application, Posting posting, String type, String outcome) {
         notificationService.createNotification(
@@ -207,6 +222,7 @@ public class ApplicationService {
                 application.getStatus().name(),
                 showPosterContact ? poster.getName() : null,
                 showPosterContact ? poster.getEmail() : null,
-                application.getCreatedAt());
+                application.getCreatedAt(),
+                application.getCompletedAt());
     }
 }

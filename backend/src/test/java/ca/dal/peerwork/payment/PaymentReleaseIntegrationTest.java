@@ -38,11 +38,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * US-41 (TDD, test-first): when the poster marks the project complete, the
- * held escrow payment is released to the accepted applicant. The release is
- * the completion action: no separate "project complete" state exists, the
- * payment's RELEASED status records it. Both parties see 'released' and
- * both are notified. Payments are simulated: no real money moves.
+ * US-41: when the poster completes a paid project, the held escrow payment
+ * is released to the accepted applicant. This payment flow also records
+ * project completion; completion without payment uses the applications API.
+ * Both parties see 'released' and both are notified. Payments are simulated.
  */
 @SpringBootTest
 @AutoConfigureMockMvc

@@ -47,6 +47,24 @@ public final class DomainExceptions {
         }
     }
 
+    public static class ProjectNotCompletedException extends RuntimeException {
+        public ProjectNotCompletedException() {
+            super("The project must be completed before it can be reviewed.");
+        }
+    }
+
+    public static class DuplicateReviewException extends RuntimeException {
+        public DuplicateReviewException() {
+            super("You have already reviewed this person for this project.");
+        }
+    }
+
+    public static class ReviewNotAllowedException extends RuntimeException {
+        public ReviewNotAllowedException() {
+            super("Only the poster and accepted applicant can review this project.");
+        }
+    }
+
     public static class PaymentDeclinedException extends RuntimeException {
         public PaymentDeclinedException() {
             super("Payment declined.");
