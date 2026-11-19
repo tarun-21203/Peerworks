@@ -150,21 +150,28 @@ public final class DomainExceptions {
 
     /**
      * US-46 AC2: a suspended user tried to log in. Carries every
-     * administrator's email so the user knows who to contact.
+     * administrator's email so the user knows who to contact, and the
+     * reason the administrator gave.
      */
     public static class AccountSuspendedException extends RuntimeException {
         public static final String CODE = "ACCOUNT_SUSPENDED";
         public static final String MESSAGE = "Your account has been suspended. Please contact admin.";
 
         private final List<String> adminEmails;
+        private final String reason;
 
-        public AccountSuspendedException(List<String> adminEmails) {
+        public AccountSuspendedException(List<String> adminEmails, String reason) {
             super(MESSAGE);
             this.adminEmails = List.copyOf(adminEmails);
+            this.reason = reason;
         }
 
         public List<String> getAdminEmails() {
             return adminEmails;
+        }
+
+        public String getReason() {
+            return reason;
         }
     }
 

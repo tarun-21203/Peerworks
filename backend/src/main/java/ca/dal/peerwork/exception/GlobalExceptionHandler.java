@@ -160,7 +160,8 @@ public class GlobalExceptionHandler {
                                 ex.getMessage(),
                                 request.getRequestURI(),
                                 DomainExceptions.AccountSuspendedException.CODE,
-                                ex.getAdminEmails()));
+                                ex.getAdminEmails(),
+                                ex.getReason()));
     }
 
     @ExceptionHandler(DomainExceptions.CannotSuspendAdminException.class)

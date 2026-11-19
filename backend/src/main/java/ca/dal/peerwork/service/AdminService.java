@@ -124,7 +124,10 @@ public class AdminService {
         }
         user.suspend(reason.trim());
         notificationService.createNotification(
-                user, ACCOUNT_SUSPENDED, AccountSuspendedException.MESSAGE, null);
+                user,
+                ACCOUNT_SUSPENDED,
+                AccountSuspendedException.MESSAGE + " Reason: " + user.getSuspensionReason(),
+                null);
         return AdminUserDto.from(user);
     }
 

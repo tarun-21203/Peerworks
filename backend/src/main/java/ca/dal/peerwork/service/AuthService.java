@@ -143,9 +143,10 @@ public class AuthService {
             throw new EmailNotVerifiedException();
         }
         // US-46 AC2: checked after the password, so only the account owner
-        // learns that it is suspended and who to contact.
+        // learns that it is suspended, why, and who to contact.
         if (user.isSuspended()) {
-            throw new AccountSuspendedException(userRepository.findEmailsByRole(Role.ADMIN));
+            throw new AccountSuspendedException(
+                    userRepository.findEmailsByRole(Role.ADMIN), user.getSuspensionReason());
         }
         String token = jwtService.generateToken(user).token();
         return AuthResponse.bearer(token, UserDto.from(user, profileService.isActive(user.getId())));

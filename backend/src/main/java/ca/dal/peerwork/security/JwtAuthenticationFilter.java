@@ -120,7 +120,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         // US-46: a user suspended while logged in loses access on their next
         // request, not when their token expires.
         if (user.get().isSuspended() && !isSuspendedAllowed(path)) {
-            writeSuspended(response, path);
+            writeSuspended(response, path, user.get().getSuspensionReason());
             return;
         }
 
@@ -142,7 +142,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         return SUSPENDED_ALLOWED_PATTERNS.stream().anyMatch(p -> pathMatcher.match(p, path));
     }
 
-    private void writeSuspended(HttpServletResponse response, String path) throws IOException {
+    private void writeSuspended(HttpServletResponse response, String path, String reason)
+            throws IOException {
         HttpStatus status = HttpStatus.FORBIDDEN;
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
@@ -155,7 +156,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         AccountSuspendedException.MESSAGE,
                         path,
                         AccountSuspendedException.CODE,
-                        userRepository.findEmailsByRole(Role.ADMIN)));
+                        userRepository.findEmailsByRole(Role.ADMIN),
+                        reason));
     }
 
     private void writeError(HttpServletResponse response, HttpStatus status, String message)
