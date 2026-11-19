@@ -35,6 +35,9 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/** US-46: how often a signed-in session is checked for a suspension. */
+const SESSION_CHECK_INTERVAL_MS = 5000;
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -69,6 +72,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  // US-46: a suspension should show as soon as possible, even on an idle
+  // screen, so the session is checked every few seconds while signed in.
+  // The response interceptor reports a suspension; other errors are left
+  // to the screens that need them.
+  const signedIn = user !== null;
+  const suspended = suspendedAdminEmails !== null;
+  useEffect(() => {
+    if (!signedIn || suspended) return;
+    const timer = window.setInterval(() => {
+      fetchCurrentUser().catch(() => undefined);
+    }, SESSION_CHECK_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [signedIn, suspended]);
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await apiLogin(email, password);
