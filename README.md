@@ -447,7 +447,7 @@ not apply). `Payment` only carries the escrow record and its release,
   to compile before implementation). Further test-first commit `6d5fca7`
   (`ProjectPage.test.tsx`, 8 tests, plus "Open project" links in My
   Applications and View Applicants and booking notification links).
-  Implementation commits `1fe1eb0` (V12 bookings table, booking and project
+  Implementation commits `1fe1eb0` (bookings table, now V14, booking and project
   API) and `12e5417` (project page and links).
 
 ## Project layout
