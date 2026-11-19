@@ -2,7 +2,7 @@ import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider, useAuth } from './AuthContext';
-import { TOKEN_STORAGE_KEY, fetchCurrentUser, logout, onAccountSuspended } from '../lib/api';
+import { TOKEN_STORAGE_KEY, fetchCurrentUser, logout, onAccountSuspended, type SuspendedNotice } from '../lib/api';
 import { suspendedError } from '../test/apiErrors';
 
 vi.mock('../lib/api', async (importOriginal) => ({
@@ -22,11 +22,14 @@ const student = {
 };
 
 function Probe() {
-  const { user, suspendedAdminEmails, logout: signOut } = useAuth();
+  const { user, suspendedNotice, logout: signOut } = useAuth();
   return (
     <>
       <p>User: {user?.email ?? 'none'}</p>
-      <p>Suspended: {suspendedAdminEmails ? suspendedAdminEmails.join(', ') : 'no'}</p>
+      <p>
+        Suspended:{' '}
+        {suspendedNotice ? `${suspendedNotice.adminEmails.join(', ')} (${suspendedNotice.reason})` : 'no'}
+      </p>
       <button type="button" onClick={() => void signOut()}>
         Log out
       </button>
@@ -45,8 +48,10 @@ function renderProvider() {
 /** The listener AuthProvider registered for suspensions found by any request. */
 function suspensionListener() {
   const calls = vi.mocked(onAccountSuspended).mock.calls.filter(([listener]) => listener !== null);
-  return calls[calls.length - 1][0] as (adminEmails: string[]) => void;
+  return calls[calls.length - 1][0] as (notice: SuspendedNotice) => void;
 }
+
+const SUSPENDED: SuspendedNotice = { adminEmails: ['tarun@dal.ca'], reason: 'Spam postings' };
 
 describe('AuthProvider suspension', () => {
   beforeEach(() => {
@@ -66,9 +71,9 @@ describe('AuthProvider suspension', () => {
     renderProvider();
     expect(await screen.findByText('User: sam@dal.ca')).toBeInTheDocument();
 
-    act(() => suspensionListener()(['tarun@dal.ca']));
+    act(() => suspensionListener()(SUSPENDED));
 
-    expect(screen.getByText('Suspended: tarun@dal.ca')).toBeInTheDocument();
+    expect(screen.getByText('Suspended: tarun@dal.ca (Spam postings)')).toBeInTheDocument();
   });
 
   // Reloading the page with a suspended session keeps the token so the
@@ -77,7 +82,7 @@ describe('AuthProvider suspension', () => {
     vi.mocked(fetchCurrentUser).mockRejectedValue(suspendedError(['tarun@dal.ca']));
     renderProvider();
 
-    expect(await screen.findByText('Suspended: tarun@dal.ca')).toBeInTheDocument();
+    expect(await screen.findByText('Suspended: tarun@dal.ca (Spam postings)')).toBeInTheDocument();
     expect(localStorage.getItem(TOKEN_STORAGE_KEY)).toBe('token');
   });
 
@@ -100,7 +105,7 @@ describe('AuthProvider suspension', () => {
     vi.mocked(fetchCurrentUser).mockResolvedValue(student);
     renderProvider();
     expect(await screen.findByText('User: sam@dal.ca')).toBeInTheDocument();
-    act(() => suspensionListener()(['tarun@dal.ca']));
+    act(() => suspensionListener()(SUSPENDED));
 
     await userEvent.click(screen.getByRole('button', { name: 'Log out' }));
 

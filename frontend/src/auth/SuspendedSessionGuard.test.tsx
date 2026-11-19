@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SuspendedSessionGuard from './SuspendedSessionGuard';
 import { useAuth } from './AuthContext';
+import type { SuspendedNotice } from '../lib/api';
 
 vi.mock('./AuthContext', () => ({ useAuth: vi.fn() }));
 
@@ -17,20 +18,22 @@ const student = {
   profileComplete: true,
 };
 
-function signedIn(suspendedAdminEmails: string[] | null) {
+function signedIn(suspendedNotice: SuspendedNotice | null) {
   vi.mocked(useAuth).mockReturnValue({
     user: student,
-    suspendedAdminEmails,
+    suspendedNotice,
     logout,
   } as unknown as ReturnType<typeof useAuth>);
 }
+
+const SUSPENDED: SuspendedNotice = { adminEmails: ['tarun@dal.ca'], reason: 'Spam postings' };
 
 /** Like the real logout, which clears the user and the suspension. */
 function signOutOnLogout() {
   logout.mockImplementation(async () => {
     vi.mocked(useAuth).mockReturnValue({
       user: null,
-      suspendedAdminEmails: null,
+      suspendedNotice: null,
       logout,
     } as unknown as ReturnType<typeof useAuth>);
   });
@@ -60,15 +63,17 @@ describe('SuspendedSessionGuard', () => {
   // US-46: a user suspended while logged in lands on their notifications
   // behind a popup telling them to contact an admin.
   it('sends a suspended session to notifications with the popup', async () => {
-    signedIn(['tarun@dal.ca']);
+    signedIn(SUSPENDED);
     renderAt('/postings');
 
     expect(await screen.findByText('Now at /notifications')).toBeInTheDocument();
-    expect(screen.getByRole('dialog', { name: 'Account suspended' })).toHaveTextContent('tarun@dal.ca');
+    const dialog = screen.getByRole('dialog', { name: 'Account suspended' });
+    expect(dialog).toHaveTextContent('tarun@dal.ca');
+    expect(dialog).toHaveTextContent('Reason: Spam postings');
   });
 
   it('logs out and goes to the login page when OK is pressed', async () => {
-    signedIn(['tarun@dal.ca']);
+    signedIn(SUSPENDED);
     signOutOnLogout();
     renderAt('/postings');
 

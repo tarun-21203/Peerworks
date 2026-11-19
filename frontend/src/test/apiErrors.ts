@@ -7,7 +7,11 @@ export function apiError(status: number, data: unknown, config?: InternalAxiosRe
 }
 
 /** US-46: the 403 body the backend returns for a suspended account. */
-export function suspendedError(adminEmails: string[], config?: InternalAxiosRequestConfig): AxiosError {
+export function suspendedError(
+  adminEmails: string[],
+  config?: InternalAxiosRequestConfig,
+  reason: string | null = 'Spam postings',
+): AxiosError {
   return apiError(
     403,
     {
@@ -15,6 +19,7 @@ export function suspendedError(adminEmails: string[], config?: InternalAxiosRequ
       code: 'ACCOUNT_SUSPENDED',
       message: 'Your account has been suspended. Please contact admin.',
       adminEmails,
+      reason,
     },
     config,
   );

@@ -39,6 +39,7 @@ describe('LoginPage', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Account suspended' });
     expect(dialog).toHaveTextContent('Your account has been suspended. Please contact admin.');
+    expect(dialog).toHaveTextContent('Reason: Spam postings');
     expect(screen.getByRole('link', { name: 'chauhan@dal.ca' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'tarun@dal.ca' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

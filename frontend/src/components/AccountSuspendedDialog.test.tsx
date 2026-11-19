@@ -17,6 +17,19 @@ describe('AccountSuspendedDialog', () => {
     }
   });
 
+  // The suspended user sees the reason the administrator gave.
+  it('shows the reason for the suspension', () => {
+    render(<AccountSuspendedDialog open adminEmails={ADMINS} reason="Spam postings" onClose={vi.fn()} />);
+
+    expect(screen.getByRole('dialog', { name: 'Account suspended' })).toHaveTextContent('Reason: Spam postings');
+  });
+
+  it('leaves out the reason line when there is no reason', () => {
+    render(<AccountSuspendedDialog open adminEmails={ADMINS} reason={null} onClose={vi.fn()} />);
+
+    expect(screen.getByRole('dialog', { name: 'Account suspended' })).not.toHaveTextContent('Reason:');
+  });
+
   // The popup blocks the rest of the screen: Escape does not close it, only OK does.
   it('closes only through OK', async () => {
     const onClose = vi.fn();

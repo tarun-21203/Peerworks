@@ -185,6 +185,7 @@ class AdminSuspensionIntegrationTest {
                 .andExpect(jsonPath("$.message").value(SUSPENDED_MESSAGE))
                 .andExpect(jsonPath("$.adminEmails", hasSize(2)))
                 .andExpect(jsonPath("$.adminEmails", hasItems("admin@dal.ca", "second.admin@dal.ca")))
+                .andExpect(jsonPath("$.reason").value("Spam postings"))
                 .andExpect(jsonPath("$.accessToken").doesNotExist());
     }
 
@@ -198,7 +199,8 @@ class AdminSuspensionIntegrationTest {
         login("student@dal.ca", "Wr0ng!Pass1")
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").doesNotExist())
-                .andExpect(jsonPath("$.adminEmails").doesNotExist());
+                .andExpect(jsonPath("$.adminEmails").doesNotExist())
+                .andExpect(jsonPath("$.reason").doesNotExist());
     }
 
     @Test
@@ -213,7 +215,8 @@ class AdminSuspensionIntegrationTest {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"))
                 .andExpect(jsonPath("$.message").value(SUSPENDED_MESSAGE))
-                .andExpect(jsonPath("$.adminEmails", hasItem("admin@dal.ca")));
+                .andExpect(jsonPath("$.adminEmails", hasItem("admin@dal.ca")))
+                .andExpect(jsonPath("$.reason").value("Spam postings"));
         mockMvc.perform(get("/api/v1/auth/me").header("Authorization", studentToken))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
@@ -232,7 +235,7 @@ class AdminSuspensionIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data", hasSize(1)))
                 .andExpect(jsonPath("$.data[0].type").value("ACCOUNT_SUSPENDED"))
-                .andExpect(jsonPath("$.data[0].message").value(SUSPENDED_MESSAGE));
+                .andExpect(jsonPath("$.data[0].message").value(SUSPENDED_MESSAGE + " Reason: Spam postings"));
         mockMvc.perform(get("/api/v1/notifications/unread-count").header("Authorization", studentToken))
                 .andExpect(status().isOk());
         mockMvc.perform(put("/api/v1/notifications/read-all").header("Authorization", studentToken))
