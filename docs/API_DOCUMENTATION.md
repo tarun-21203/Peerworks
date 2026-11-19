@@ -133,7 +133,8 @@ and at least one interest, see Profile APIs).
 A suspended account (US-46) gets `403 Forbidden` once the password is
 correct; a wrong password still gets the usual `401`, so suspension is never
 revealed to someone without the password. `adminEmails` lists every
-administrator to contact:
+administrator to contact, and `reason` is the reason the administrator gave
+when suspending:
 
 ```json
 {
@@ -143,7 +144,8 @@ administrator to contact:
   "message": "Your account has been suspended. Please contact admin.",
   "path": "/api/v1/auth/login",
   "code": "ACCOUNT_SUSPENDED",
-  "adminEmails": ["chauhan@dal.ca", "tarun@dal.ca"]
+  "adminEmails": ["chauhan@dal.ca", "tarun@dal.ca"],
+  "reason": "Spam postings"
 }
 ```
 
@@ -727,12 +729,14 @@ No request body. Response: the updated user row with `"suspended": false`.
 
 While a user is suspended:
 
-- Login returns `403` with `code: ACCOUNT_SUSPENDED` and every admin's email (see Login).
+- Login returns `403` with `code: ACCOUNT_SUSPENDED`, every admin's email and the reason (see Login).
 - Their existing session is refused on its next request with the same body,
   except for the Notification APIs and logout (see Suspended Accounts).
 - Their open postings leave `GET /api/v1/postings`, including search, filters
   and the interest feed. Reinstating brings them back.
-- They get an `ACCOUNT_SUSPENDED` notification; reinstating sends `ACCOUNT_REINSTATED`.
+- They get an `ACCOUNT_SUSPENDED` notification that includes the reason
+  ("Your account has been suspended. Please contact admin. Reason: Spam postings");
+  reinstating sends `ACCOUNT_REINSTATED`.
 
 | Case | Status |
 |---|---|
