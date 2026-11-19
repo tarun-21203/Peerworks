@@ -5,40 +5,52 @@ import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.application.ApplicationStatus;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotAcceptedException;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.NoHeldPaymentException;
 import ca.dal.peerwork.exception.DomainExceptions.PaymentDeclinedException;
 import ca.dal.peerwork.exception.DomainExceptions.PaymentNotAllowedException;
 import ca.dal.peerwork.payment.Payment;
 import ca.dal.peerwork.payment.PaymentGateway;
 import ca.dal.peerwork.payment.PaymentRepository;
+import ca.dal.peerwork.payment.PaymentStatus;
 import ca.dal.peerwork.payment.dto.PayRequest;
 import ca.dal.peerwork.payment.dto.PaymentDto;
+import ca.dal.peerwork.user.User;
 import java.math.BigDecimal;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Backs escrow payments (US-39). The poster pays the posting's compensation
- * up front and PeerWork holds it; the booking is the ACCEPTED application.
- * Payments are simulated: no real money moves and no external service is
- * called. A declined payment holds nothing, and paying twice returns the
- * existing held payment instead of charging again.
+ * Backs escrow payments (US-39, US-41). The poster pays the posting's compensation up front and
+ * PeerWork holds it; the booking is the ACCEPTED application. When the poster marks the project
+ * complete, the held payment is released to the applicant (US-41). Payments are simulated: no real
+ * money moves and no external service is called. A declined payment holds nothing, and paying
+ * twice returns the existing held payment instead of charging again.
  */
 @Service
 @Transactional
 public class PaymentService {
 
+    /** Notification type for a released payment; the related id is the application. */
+    private static final String PAYMENT_RELEASED = "PAYMENT_RELEASED";
+
     private final ApplicationRepository applicationRepository;
     private final PaymentRepository paymentRepository;
     private final PaymentGateway paymentGateway;
+    private final NotificationService notificationService;
+    private final PayoutService payoutService;
 
     public PaymentService(
             ApplicationRepository applicationRepository,
             PaymentRepository paymentRepository,
-            PaymentGateway paymentGateway) {
+            PaymentGateway paymentGateway,
+            NotificationService notificationService,
+            PayoutService payoutService) {
         this.applicationRepository = applicationRepository;
         this.paymentRepository = paymentRepository;
         this.paymentGateway = paymentGateway;
+        this.notificationService = notificationService;
+        this.payoutService = payoutService;
     }
 
     /** US-39 AC1: pay on a confirmed booking and hold the agreed amount. */
@@ -83,6 +95,66 @@ public class PaymentService {
         }
         Optional<Payment> payment = paymentRepository.findByApplicationId(applicationId);
         return payment.map(PaymentDto::from).orElseGet(() -> PaymentDto.none(applicationId));
+    }
+
+    /**
+     * US-41 AC1: the poster marks the project complete and the held payment is released to the
+     * applicant. The release is the completion action: no separate "project complete" state
+     * exists, the payment's RELEASED status records it. Only the poster can release, and only
+     * once the applicant can be paid out; marking complete twice returns the released payment
+     * without notifying again.
+     */
+    public PaymentDto complete(Long userId, Long applicationId) {
+        Application application = findApplication(applicationId);
+        var posting = application.getPosting();
+        var poster = posting.getPoster();
+        if (!poster.getId().equals(userId)) {
+            throw new PaymentNotAllowedException();
+        }
+        Optional<Payment> existing = paymentRepository.findByApplicationId(application.getId());
+        if (existing.isPresent() && existing.get().getStatus() == PaymentStatus.RELEASED) {
+            return PaymentDto.from(existing.get());
+        }
+        if (application.getStatus() != ApplicationStatus.ACCEPTED) {
+            throw new ApplicationNotAcceptedException(application.getId());
+        }
+        BigDecimal amount = posting.getCompensation();
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            return PaymentDto.noPaymentRequired(application.getId());
+        }
+        Payment payment =
+                existing.orElseThrow(() -> new NoHeldPaymentException(application.getId()));
+        User applicant = application.getApplicant();
+        payoutService.requirePayoutDetailsForBooking(applicant.getId(), amount);
+        payment.release();
+        Payment released = paymentRepository.save(payment);
+        notifyRelease(application, released);
+        return PaymentDto.from(released);
+    }
+
+    /** US-41 AC3: both the poster and the applicant are told the payment was released. */
+    private void notifyRelease(Application application, Payment payment) {
+        var posting = application.getPosting();
+        User poster = posting.getPoster();
+        User applicant = application.getApplicant();
+        String amount = payment.getAmount().toPlainString();
+        String applicantMessage = releasedMessage(amount, posting.getTitle(), "you");
+        String posterMessage = releasedMessage(amount, posting.getTitle(), applicant.getName());
+        notificationService.createNotification(
+                applicant, PAYMENT_RELEASED, applicantMessage, application.getId());
+        notificationService.createNotification(
+                poster, PAYMENT_RELEASED, posterMessage, application.getId());
+    }
+
+    /** Builds the "payment released" message; the ending names who received it. */
+    private String releasedMessage(String amount, String title, String recipient) {
+        return "Payment of "
+                + amount
+                + " for \""
+                + title
+                + "\" has been released to "
+                + recipient
+                + ".";
     }
 
     private Application findApplication(Long applicationId) {

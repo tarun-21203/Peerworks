@@ -253,6 +253,116 @@ first, then the implementation commit, then this record.
   types), `e3c6cb3` (payment API client), `ea3df3f` (`PaymentForm`),
   `c7d76f5` (pay from applicant review), `1abd53b` (held status on my
   applications).
+- US-40 (Set up payout details): test-first commit `d07afb0`
+  (`PayoutIntegrationTest`, 20 tests: an active-profile save returns masked
+  fields with no full account number in the JSON, saving again replaces the
+  details with still 1 row, no or incomplete profile returns 403, a 6- or
+  13-digit account number, letters, a blank holder and a blank bank return
+  400, 7- and 12-digit borders return 200 with the correct last four, GET
+  /status reads false then true, `requirePayoutDetailsForBooking` throws at
+  20.00 with no details and passes for a null amount, a zero amount and
+  existing details, GET returns masked values only, a second user and an
+  admin each get their own 404, an anonymous caller gets 401; the tests were
+  committed before any implementation). Further test-first commit `ae4248d`
+  (`PayoutForm.test.tsx`, 5 tests: saving valid details shows the masked
+  account ending and calls onSaved, a 6-digit account number is rejected
+  before the service is called, a service failure shows the error, existing
+  details show the masked ending, a blank holder is rejected;
+  `MyApplicationsPage` payout tests, 5 tests: the nudge is shown when an
+  ACCEPTED application exists and no details are set, the chip and masked
+  ending are shown when details are set, no payout section appears with no
+  ACCEPTED applications, opening the form, save-refresh wiring).
+  Implementation commits `a04c54e` (V12 payout details table), `dd19718`
+  (`PayoutDetails` entity), `089b611` (repository), `1854381` (request and
+  response DTOs), `d0b8e95` (payout exceptions), `6cabb1d`
+  (`PayoutService`), `cc6395d` (`PayoutController`), `0de6708` (handler
+  wrap), `0af1712` (payout types), `f7907c1` (payout API client), `b159d46`
+  (`PayoutForm`), `d4623c3` (payout section on my applications), `23014db`
+  (test-only dialog-close wait fix). Smell fixes `10eaead` (last-four
+  constant), `16b0d65` (agreed-amount check), `540bcd6` (split getMine
+  statement), `3fecdd6` (assertion messages in the confirm test).
+- US-41 (Release payment on completion): test-first commit `886675e`
+  (`PaymentReleaseIntegrationTest`, 10 tests: the poster marks the project
+  complete and the held payment is released and both parties see RELEASED,
+  both parties are notified, only the poster can mark complete and a refused
+  attempt releases nothing, a pending application cannot be marked complete,
+  an accepted application with no held payment cannot be marked complete, a
+  booking with no agreed amount needs no release, missing payout details
+  blocks the release and nothing changes, marking complete twice releases
+  only once, an unknown application returns 404, an anonymous caller gets
+  401; the tests were committed before any implementation). Further
+  test-first commit `0f3b11a` (`paymentService.test.ts`, 1 test: marking the
+  project complete returns the released payment; `MyApplicationsPage` release
+  tests, 2 tests: the released payment is shown on an accepted application,
+  no released payment is shown while the payment is still held;
+  `ViewApplicantsPage` release tests, 6 tests: the complete button is shown
+  when the payment is held, no complete button when no payment is held yet
+  or none is required, the released chip replaces the complete button once
+  released, releasing shows the released chip, a failed release shows the
+  error plainly). Implementation commits `957a201` (RELEASED payment
+  status), `05098b6` (`Payment.release()`), `a96fa21`
+  (`NoHeldPaymentException`), `6145aad` (exception to 409 mapping),
+  `859c960` (release held payment on completion with notifications),
+  `e205656` (POST complete endpoint), `78eefcc` (RELEASED in `PaymentDto`
+  status javadoc), `cdecbc5` (RELEASED payment type), `d979fcd` (mark
+  complete API client), `913876c` (poster marks project complete to release
+  payment), `a0c69dc` (released chip on my applications), `cff1bd4`
+  (test-only drop of the null-compensation release case). Smell fixes
+  `fa48b4b` (private release constant, named applicant local, split release
+  messages) and `337ed7f` (assertion messages in the release test).
+- US-46 (Suspend or reinstate a user): test-first commit `aa70220`
+  (`AdminSuspensionIntegrationTest`, 18 tests: an admin suspends a student
+  with a reason and the users list shows it, a blank or 501-character reason
+  returns 400, a suspended login returns 403 with code `ACCOUNT_SUSPENDED`
+  and every admin's email while a wrong password still returns 401, a
+  session suspended mid-use gets 403 on its next request but can still read
+  notifications and log out, the suspended poster's open postings leave the
+  feed and search, an admin cannot suspend another admin or themselves, a
+  student gets 403 and an anonymous caller 401, an unknown user returns 404,
+  suspending twice or reinstating an active user returns 409, a reinstated
+  user can log in again with their postings back in the feed, and both the
+  suspended and reinstated notifications are sent; 16 of the 18 failed
+  before implementation, the student and anonymous cases already passed
+  through the admin route guard). Further test-first commit `bc7116b`
+  (`SuspendUserDialog.test.tsx`, 4 tests: trimmed reason, blank and
+  over-500 reasons rejected before the service is called, error shown on
+  failure; `AdminUserPostingsPage.test.tsx`, 4 tests: suspend with a reason,
+  reinstate, no action for an admin, reinstate error;
+  `AccountSuspendedDialog.test.tsx`, 2 tests: message with every admin email
+  as a mailto link, only OK closes it; `LoginPage.test.tsx`, 2 tests:
+  suspended login shows the popup, a wrong password keeps the usual alert;
+  `SuspendedSessionGuard.test.tsx`, 3 tests: a suspended session is sent to
+  notifications behind the popup, OK logs out and opens the login page,
+  nothing happens while active; `AuthContext.test.tsx`, 4 tests: a
+  suspension from any request is recorded, a reload keeps the suspended
+  token, the session is checked every 5 seconds, logout clears the
+  suspension; `api.test.ts`, 4 tests: the interceptor reports a suspension,
+  ignores other 403s and leaves login to the login page). Implementation
+  commits `e2213c2` (V13 suspension columns), `3fd4933` (`User.suspend` and
+  `reinstate`), `9515701` (admin email lookup), `a389908` (request DTO and
+  `AdminUserDto` fields), `d64be12` (exceptions), `daf1298` (handler with
+  admin emails), `6e09d21` (login refusal), `2e2bc7b` (session block in the
+  JWT filter), `33b7b1b` (feed filter), `c10aee8` (`AdminService` suspend
+  and reinstate with notifications), `1b44fad` (endpoints), `2aa3f63`
+  (admin API client), `9fd831a` (`SuspendUserDialog`), `babd01d` (user page
+  actions), `17ec8b0` (users list status), `7d8aa49`
+  (`AccountSuspendedDialog`), `394abd9` (suspension interceptor), `32e7cf3`
+  (`AuthContext` suspension state), `f5440bd` (`SuspendedSessionGuard`),
+  `0612ab5` (5-second session check), `b764aac` (login popup). Test-only
+  fixes `86d393a` (wait for the dialog to close) and `0f3ec77` (guard test
+  logout signs out like the real one). Fixes `a40312e` (MUI 9 has no
+  `disableEscapeKeyDown`) and `ceacd5b` (reset the suspend form on close
+  instead of in an effect). Follow-up, the suspended user sees the reason:
+  test-first commit `9be63ca` (`AdminSuspensionIntegrationTest`: the
+  suspended login and mid-session 403s carry the reason, a wrong password
+  does not, the suspended notification ends with the reason;
+  `AccountSuspendedDialog.test.tsx`: the popup shows the reason and leaves
+  the line out without one; `LoginPage.test.tsx`,
+  `SuspendedSessionGuard.test.tsx`, `AuthContext.test.tsx` and
+  `api.test.ts`: the reason reaches the popup on login and for a suspended
+  session; 3 backend and 10 frontend tests failed before implementation).
+  Implementation commits `e76268c` (reason in the suspended error and
+  notification) and `a4638a0` (reason in the suspended popup).
 
 ## Design principles
 
@@ -263,7 +373,18 @@ and `Payment` only carries the held escrow record. Cohesion is measured with
 LCOM (Lack of Cohesion of Methods) from DesigniteJava 2.9.1, run 2026-11-12:
 `Payment` 0.33, `PaymentService` 0.0, `SimulatedPaymentGateway` 0.0,
 `PaymentController` 0.0 (0 is cohesive; a value near 1 would mean the class
-does more than one thing and should split).
+does more than one thing and should split). For US-40, run 2026-11-17:
+`PayoutDetails` 0.33, `PayoutService` 0.0, `PayoutController` 0.0,
+`PayoutRepository` -1.0 (an interface with no methods, so LCOM does not
+apply). `PayoutDetails` only carries one user's stored payout record,
+`PayoutService` only runs the save, read and booking guard, and
+`PayoutController` only maps HTTP to the service. For US-41, run
+2026-11-18: `Payment` 0.31, `PaymentService` 0.0, `PaymentController` 0.0,
+`PaymentStatus` -1.0 (an enum with no methods, so LCOM does not apply),
+`NoHeldPaymentException` -1.0 (an exception with no methods, so LCOM does
+not apply). `Payment` only carries the escrow record and its release,
+`PaymentService` only runs the pay, status read and release, and
+`PaymentController` only maps HTTP to the service.
 
 - Single Responsibility: one class per job above; the gateway, the service and
   the controller never take each other's work.
@@ -289,7 +410,32 @@ does more than one thing and should split).
   other remaining findings are justified in the CSV (tool false positives
   such as MockMvc assertions the detector does not count, and the
   established controller-service-domain layering the architecture smells
-  report).
+  report). The same review was run for US-40 (the payout classes,
+  `PayoutService`, the payout exceptions and their handler mappings). The
+  report is `docs/quality/US-40-payout-smells.csv`: each reported smell has
+  a disposition and a justification. Fixed during the review: the magic
+  number in the service (`10eaead`), the complex conditional in the booking
+  guard (`16b0d65`), and the long statement in the controller (`540bcd6`).
+  Assertion messages were added to the confirm test (`3fecdd6`) so a
+  failure names the input it checks; the tool still reports that test as
+  assertion roulette, and that finding is justified in the CSV rather than
+  fixed by splitting one behaviour across tests. The other remaining
+  findings are justified in the CSV (tool false positives such as MockMvc
+  assertions the detector does not count, and the established
+  controller-service-domain layering the architecture smells report). The
+  same review was run for US-41 (the release changes, `PaymentService`, the
+  release exception and its handler mapping). The report is
+  `docs/quality/US-41-release-smells.csv`: each reported smell has a
+  disposition and a justification. Fixed during the review: the public
+  release constant, the Law of Demeter chain and the long notification
+  statements in the service (`fa48b4b`). Assertion messages were added to
+  the release test (`337ed7f`) so a failure names the property it checks;
+  the tool still reports those tests as assertion roulette, and that finding
+  is justified in the CSV rather than fixed by splitting one behaviour
+  across tests. The other remaining findings are justified in the CSV (tool
+  false positives such as MockMvc assertions the detector does not count,
+  and the established controller-service-domain layering the architecture
+  smells report).
 - US-32 (Confirm a booking): test-first commit `2970af5`
   (`BookingIntegrationTest`, 15 tests: the poster proposes a booking with or
   without an amount and the applicant is notified, scope and due date are
@@ -301,7 +447,7 @@ does more than one thing and should split).
   to compile before implementation). Further test-first commit `6d5fca7`
   (`ProjectPage.test.tsx`, 8 tests, plus "Open project" links in My
   Applications and View Applicants and booking notification links).
-  Implementation commits `1fe1eb0` (V12 bookings table, booking and project
+  Implementation commits `1fe1eb0` (bookings table, now V14, booking and project
   API) and `12e5417` (project page and links).
 - US-33 (Set milestones): test-first commit `fa7f05a`
   (`MilestoneIntegrationTest`, 11 tests: either person adds a milestone and
@@ -311,7 +457,7 @@ does more than one thing and should split).
   is no longer to do cannot be changed; outsiders 403, unknown milestone 404.
   The tests failed to compile before implementation). Further test-first
   commit `f68cf6f` (`ProjectPage.test.tsx`, 6 milestone tests). Implementation
-  commits `2ae0dc1` (V13 milestones table and API) and `57a757a` (milestones
+  commits `2ae0dc1` (milestones table, now V15, and API) and `57a757a` (milestones
   on the project page).
 - US-34 (Mark a milestone done): test-first commit `db0c468`
   (`MilestoneDoneIntegrationTest`, 6 tests: the accepted applicant marks a

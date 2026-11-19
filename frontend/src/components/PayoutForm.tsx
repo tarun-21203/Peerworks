@@ -1,0 +1,163 @@
+import { useEffect, useState } from 'react';
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { apiErrorMessage } from '../lib/api';
+import { payoutService } from '../services/payoutService';
+import type { PayoutDetails } from '../types';
+
+type PayoutFormProps = {
+  open: boolean;
+  existing: PayoutDetails | null;
+  onClose: () => void;
+  onSaved: (details: PayoutDetails) => void;
+};
+
+/** Set up (or update) the bank account a confirmed booking is paid out to (US-40). */
+export default function PayoutForm({ open, existing, onClose, onSaved }: PayoutFormProps) {
+  const [accountHolderName, setAccountHolderName] = useState('');
+  const [bankName, setBankName] = useState('');
+  const [accountNumber, setAccountNumber] = useState('');
+  const [holderError, setHolderError] = useState('');
+  const [bankError, setBankError] = useState('');
+  const [accountError, setAccountError] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [saved, setSaved] = useState<PayoutDetails | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // Prefill holder/bank when updating existing details; the account number
+  // is always re-entered, never shown back.
+  useEffect(() => {
+    if (open) {
+      setAccountHolderName(existing?.accountHolderName ?? '');
+      setBankName(existing?.bankName ?? '');
+      setAccountNumber('');
+      setHolderError('');
+      setBankError('');
+      setAccountError('');
+      setSaveError('');
+      setSaved(null);
+    }
+  }, [open, existing]);
+
+  const handleSave = async () => {
+    let valid = true;
+    if (accountHolderName.trim() === '') {
+      setHolderError('Enter the account holder name');
+      valid = false;
+    } else {
+      setHolderError('');
+    }
+    if (bankName.trim() === '') {
+      setBankError('Enter the bank name');
+      valid = false;
+    } else {
+      setBankError('');
+    }
+    if (!/^\d{7,12}$/.test(accountNumber.trim())) {
+      setAccountError('Enter an account number of 7 to 12 digits');
+      valid = false;
+    } else {
+      setAccountError('');
+    }
+    if (!valid) return;
+
+    setSaving(true);
+    setSaveError('');
+    try {
+      const details = await payoutService.savePayoutDetails({
+        accountHolderName: accountHolderName.trim(),
+        bankName: bankName.trim(),
+        accountNumber: accountNumber.trim(),
+      });
+      setSaved(details);
+      onSaved(details);
+    } catch (requestError: unknown) {
+      setSaveError(apiErrorMessage(requestError, 'Could not save payout details. Please try again.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="payout-title">
+      <DialogTitle id="payout-title" sx={{ fontWeight: 700 }}>
+        {existing ? 'Update payout details' : 'Set up payout details'}
+      </DialogTitle>
+      <DialogContent dividers>
+        {saved && (
+          <Alert severity="success" sx={{ mb: 2 }}>
+            <Typography sx={{ fontWeight: 700 }}>Payout details saved</Typography>
+            <Typography sx={{ fontSize: '0.875rem' }}>
+              Account ending in {saved.accountLast4}
+            </Typography>
+          </Alert>
+        )}
+        {!saved && existing && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            <Typography sx={{ fontSize: '0.875rem' }}>
+              Account ending in {existing.accountLast4}
+            </Typography>
+          </Alert>
+        )}
+        {saveError && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {saveError}
+          </Alert>
+        )}
+        {!saved && (
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+            <TextField
+              label="Account holder name"
+              value={accountHolderName}
+              onChange={(event) => setAccountHolderName(event.target.value)}
+              error={holderError !== ''}
+              helperText={holderError}
+              fullWidth
+            />
+            <TextField
+              label="Bank name"
+              value={bankName}
+              onChange={(event) => setBankName(event.target.value)}
+              error={bankError !== ''}
+              helperText={bankError}
+              fullWidth
+            />
+            <TextField
+              label="Account number"
+              value={accountNumber}
+              onChange={(event) => setAccountNumber(event.target.value)}
+              error={accountError !== ''}
+              helperText={accountError || '7 to 12 digits. Only the last 4 digits are kept.'}
+              slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 12 } }}
+              fullWidth
+            />
+          </Box>
+        )}
+      </DialogContent>
+      <DialogActions sx={{ px: 3, py: 2 }}>
+        <Button onClick={onClose}>{saved ? 'Close' : 'Cancel'}</Button>
+        {!saved && (
+          <Button
+            variant="contained"
+            onClick={() => void handleSave()}
+            disabled={saving}
+            disableElevation
+            sx={{ backgroundColor: '#1B4D3E', '&:hover': { backgroundColor: '#163F33' } }}
+          >
+            {saving ? <CircularProgress size={20} color="inherit" /> : 'Save payout details'}
+          </Button>
+        )}
+      </DialogActions>
+    </Dialog>
+  );
+}

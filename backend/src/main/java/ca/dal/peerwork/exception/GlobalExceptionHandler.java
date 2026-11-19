@@ -9,10 +9,14 @@ import ca.dal.peerwork.exception.DomainExceptions.EmailNotVerifiedException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidCredentialsException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidPasswordResetTokenException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidVerificationTokenException;
+import ca.dal.peerwork.exception.DomainExceptions.NoHeldPaymentException;
 import ca.dal.peerwork.exception.DomainExceptions.PaymentDeclinedException;
 import ca.dal.peerwork.exception.DomainExceptions.PaymentNotAllowedException;
+import ca.dal.peerwork.exception.DomainExceptions.PayoutDetailsNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.PayoutDetailsRequiredException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -76,7 +80,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler({
         DomainExceptions.PostingNotFoundException.class,
-        DomainExceptions.UserNotFoundException.class
+        DomainExceptions.UserNotFoundException.class,
+        PayoutDetailsNotFoundException.class
     })
     public ResponseEntity<ApiError> handleNotFound(RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.NOT_FOUND, ex.getMessage(), request);
@@ -93,7 +98,13 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
-    @ExceptionHandler({ApplicationAcceptanceConflictException.class, ApplicationNotPendingException.class, ApplicationNotAcceptedException.class})
+    @ExceptionHandler({
+        ApplicationAcceptanceConflictException.class,
+        ApplicationNotPendingException.class,
+        ApplicationNotAcceptedException.class,
+        NoHeldPaymentException.class,
+        PayoutDetailsRequiredException.class
+    })
     public ResponseEntity<ApiError> handleApplicationAcceptanceConflict(
             RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.CONFLICT, ex.getMessage(), request);
@@ -154,6 +165,39 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleBadResetToken(
             RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.BAD_REQUEST, ex.getMessage(), request);
+    }
+
+    /** US-46 AC2: tell a suspended user which administrators to contact. */
+    @ExceptionHandler(DomainExceptions.AccountSuspendedException.class)
+    public ResponseEntity<AccountSuspendedError> handleAccountSuspended(
+            DomainExceptions.AccountSuspendedException ex, HttpServletRequest request) {
+        HttpStatus status = HttpStatus.FORBIDDEN;
+        return ResponseEntity.status(status)
+                .body(
+                        new AccountSuspendedError(
+                                Instant.now(),
+                                status.value(),
+                                status.getReasonPhrase(),
+                                ex.getMessage(),
+                                request.getRequestURI(),
+                                DomainExceptions.AccountSuspendedException.CODE,
+                                ex.getAdminEmails(),
+                                ex.getReason()));
+    }
+
+    @ExceptionHandler(DomainExceptions.CannotSuspendAdminException.class)
+    public ResponseEntity<ApiError> handleCannotSuspendAdmin(
+            RuntimeException ex, HttpServletRequest request) {
+        return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
+
+    @ExceptionHandler({
+        DomainExceptions.UserAlreadySuspendedException.class,
+        DomainExceptions.UserNotSuspendedException.class
+    })
+    public ResponseEntity<ApiError> handleSuspensionConflict(
+            RuntimeException ex, HttpServletRequest request) {
+        return error(HttpStatus.CONFLICT, ex.getMessage(), request);
     }
 
     /** A query or path value of the wrong type, e.g. matchInterests=maybe, is the caller's mistake. */

@@ -46,6 +46,8 @@ export default function ApplicantsPage() {
   const [declineSuccess, setDeclineSuccess] = useState('');
   const [paymentStatuses, setPaymentStatuses] = useState<Record<number, Payment>>({});
   const [payingApplicant, setPayingApplicant] = useState<Application | null>(null);
+  const [completingId, setCompletingId] = useState<number | null>(null);
+  const [completeError, setCompleteError] = useState('');
 
   useEffect(() => {
     if (invalidPostingId || !id) return;
@@ -165,6 +167,23 @@ export default function ApplicantsPage() {
     }
   };
 
+  // US-41: the poster marks the project complete, releasing the held payment.
+  const handleMarkComplete = async (applicationId: number) => {
+    setCompletingId(applicationId);
+    setCompleteError('');
+
+    try {
+      const payment = await paymentService.markComplete(applicationId);
+      setPaymentStatuses((current) => ({ ...current, [applicationId]: payment }));
+    } catch (requestError: unknown) {
+      setCompleteError(
+        apiErrorMessage(requestError, 'Could not release the payment. Please try again.'),
+      );
+    } finally {
+      setCompletingId(null);
+    }
+  };
+
   return (
     <Layout>
       <Box sx={{ maxWidth: 960 }}>
@@ -224,6 +243,11 @@ export default function ApplicantsPage() {
         {!loading && declineSuccess && (
           <Alert severity="success" sx={{ mb: 2 }} onClose={() => setDeclineSuccess('')}>
             {declineSuccess}
+          </Alert>
+        )}
+        {!loading && completeError && (
+          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setCompleteError('')}>
+            {completeError}
           </Alert>
         )}
 
@@ -323,10 +347,32 @@ export default function ApplicantsPage() {
                         />
                       )}
                       {/* US-39: the poster pays the agreed amount into escrow for the accepted applicant. */}
+                      {/* US-41: once held, the poster releases it by marking the project complete. */}
                       {applicant.status === 'ACCEPTED' &&
                         (paymentStatuses[applicant.id]?.status === 'HELD' ? (
+                          <>
+                            <Chip
+                              label="Payment held"
+                              color="success"
+                              size="small"
+                              sx={{ '& .MuiChip-label': { color: '#FFFFFF !important' } }}
+                            />
+                            <Button
+                              variant="outlined"
+                              disabled={completingId !== null}
+                              onClick={() => void handleMarkComplete(applicant.id)}
+                              sx={{ whiteSpace: 'nowrap' }}
+                            >
+                              {completingId === applicant.id ? (
+                                <CircularProgress size={20} color="inherit" />
+                              ) : (
+                                'Mark project complete'
+                              )}
+                            </Button>
+                          </>
+                        ) : paymentStatuses[applicant.id]?.status === 'RELEASED' ? (
                           <Chip
-                            label="Payment held"
+                            label="Payment released"
                             color="success"
                             size="small"
                             sx={{ '& .MuiChip-label': { color: '#FFFFFF !important' } }}
