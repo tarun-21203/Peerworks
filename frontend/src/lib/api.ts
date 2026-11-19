@@ -19,12 +19,41 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+/** US-46: the error code the backend sends for a suspended account. */
+export const ACCOUNT_SUSPENDED = 'ACCOUNT_SUSPENDED';
+
+type AccountSuspendedListener = (adminEmails: string[]) => void;
+
+let accountSuspendedListener: AccountSuspendedListener | null = null;
+
+/**
+ * US-46: AuthProvider listens here so that any request from a session
+ * suspended while logged in raises the suspended popup. Pass null to stop.
+ */
+export function onAccountSuspended(listener: AccountSuspendedListener | null): void {
+  accountSuspendedListener = listener;
+}
+
+/** US-46: the admin emails in a suspended-account error, or null for any other error. */
+export function accountSuspendedEmails(error: unknown): string[] | null {
+  if (!axios.isAxiosError(error)) return null;
+  const data = error.response?.data;
+  if (error.response?.status !== 403 || data?.code !== ACCOUNT_SUSPENDED) return null;
+  return Array.isArray(data.adminEmails) ? data.adminEmails : [];
+}
+
 // If the backend rejects the token, drop it so the app falls back to login.
+// A suspended session keeps its token until the popup's OK logs it out.
 api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem(TOKEN_STORAGE_KEY);
+    }
+    const adminEmails = accountSuspendedEmails(error);
+    // The login page shows its own popup for a suspended login.
+    if (adminEmails && error.config?.url !== '/auth/login') {
+      accountSuspendedListener?.(adminEmails);
     }
     return Promise.reject(error);
   },
