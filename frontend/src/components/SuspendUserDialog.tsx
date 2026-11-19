@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Alert,
   Button,
@@ -29,13 +29,12 @@ export default function SuspendUserDialog({ open, userName, onCancel, onConfirm 
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (open) {
-      setReason('');
-      setReasonError('');
-      setSubmitError('');
-    }
-  }, [open]);
+  // Start empty next time: cleared once the closing animation has finished.
+  const resetForm = () => {
+    setReason('');
+    setReasonError('');
+    setSubmitError('');
+  };
 
   const handleSuspend = async () => {
     const trimmed = reason.trim();
@@ -60,7 +59,14 @@ export default function SuspendUserDialog({ open, userName, onCancel, onConfirm 
   };
 
   return (
-    <Dialog open={open} onClose={onCancel} fullWidth maxWidth="sm" aria-labelledby="suspend-user-title">
+    <Dialog
+      open={open}
+      onClose={onCancel}
+      fullWidth
+      maxWidth="sm"
+      aria-labelledby="suspend-user-title"
+      slotProps={{ transition: { onExited: resetForm } }}
+    >
       <DialogTitle id="suspend-user-title" sx={{ fontWeight: 700 }}>
         Suspend {userName}?
       </DialogTitle>
