@@ -1,5 +1,7 @@
 package ca.dal.peerwork.exception;
 
+import java.util.List;
+
 /** Application exceptions mapped to HTTP statuses by {@link GlobalExceptionHandler}. */
 public final class DomainExceptions {
 
@@ -136,6 +138,45 @@ public final class DomainExceptions {
     public static class InvalidPasswordResetTokenException extends RuntimeException {
         public InvalidPasswordResetTokenException(String message) {
             super(message);
+        }
+    }
+
+    /**
+     * US-46 AC2: a suspended user tried to log in. Carries every
+     * administrator's email so the user knows who to contact.
+     */
+    public static class AccountSuspendedException extends RuntimeException {
+        public static final String CODE = "ACCOUNT_SUSPENDED";
+        public static final String MESSAGE = "Your account has been suspended. Please contact admin.";
+
+        private final List<String> adminEmails;
+
+        public AccountSuspendedException(List<String> adminEmails) {
+            super(MESSAGE);
+            this.adminEmails = List.copyOf(adminEmails);
+        }
+
+        public List<String> getAdminEmails() {
+            return adminEmails;
+        }
+    }
+
+    /** US-46: administrators, including the one asking, cannot be suspended. */
+    public static class CannotSuspendAdminException extends RuntimeException {
+        public CannotSuspendAdminException() {
+            super("Administrators cannot be suspended.");
+        }
+    }
+
+    public static class UserAlreadySuspendedException extends RuntimeException {
+        public UserAlreadySuspendedException(Long id) {
+            super("User is already suspended with id: " + id);
+        }
+    }
+
+    public static class UserNotSuspendedException extends RuntimeException {
+        public UserNotSuspendedException(Long id) {
+            super("User is not suspended with id: " + id);
         }
     }
 }
