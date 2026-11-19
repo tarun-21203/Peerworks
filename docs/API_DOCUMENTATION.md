@@ -130,6 +130,25 @@ Response:
 `profileComplete` is `true` once the user has an active profile (department
 and at least one interest, see Profile APIs).
 
+A suspended account (US-46) gets `403 Forbidden` once the password is
+correct; a wrong password still gets the usual `401`, so suspension is never
+revealed to someone without the password. `adminEmails` lists every
+administrator to contact, and `reason` is the reason the administrator gave
+when suspending:
+
+```json
+{
+  "timestamp": "2026-11-18T22:00:00Z",
+  "status": 403,
+  "error": "Forbidden",
+  "message": "Your account has been suspended. Please contact admin.",
+  "path": "/api/v1/auth/login",
+  "code": "ACCOUNT_SUSPENDED",
+  "adminEmails": ["chauhan@dal.ca", "tarun@dal.ca"],
+  "reason": "Spam postings"
+}
+```
+
 ### Current User
 
 ```http
@@ -679,6 +698,8 @@ Each notification has a `type`, and `relatedId` points to the item it is about:
 | `APPLICATION_ACCEPTED` | The poster accepts the recipient's application (US-22) | Posting id |
 | `APPLICATION_NOT_SELECTED` | The poster declines the recipient's application, or accepts another applicant while it is still pending (US-22) | Posting id |
 | `NEW_MESSAGE` | The other person in a conversation sends the recipient a message (US-31) | Application id |
+| `ACCOUNT_SUSPENDED` | An administrator suspends the recipient's account (US-46) | None |
+| `ACCOUNT_REINSTATED` | An administrator reinstates the recipient's account (US-46) | None |
 
 ### New-Message Notifications (US-31)
 
@@ -740,6 +761,8 @@ ROLE_ADMIN
 | `GET` | `/api/v1/admin/users` | View all users |
 | `GET` | `/api/v1/admin/postings` | View all postings |
 | `GET` | `/api/v1/admin/dashboard` | Dashboard statistics |
+| `POST` | `/api/v1/admin/users/{userId}/suspend` | Suspend a user with a short reason (US-46) |
+| `POST` | `/api/v1/admin/users/{userId}/reinstate` | Reinstate a suspended user (US-46) |
 
 Example dashboard response data:
 
@@ -752,6 +775,62 @@ Example dashboard response data:
   "totalMatches": 35
 }
 ```
+
+### Suspend and Reinstate a User (US-46)
+
+```http
+POST /api/v1/admin/users/{userId}/suspend
+```
+
+Request (`reason` is required, at most 500 characters):
+
+```json
+{
+  "reason": "Spam postings"
+}
+```
+
+Response: the updated user row, as in `GET /api/v1/admin/users`.
+`suspendedAt` and `suspensionReason` are only present while suspended:
+
+```json
+{
+  "id": 7,
+  "name": "Student Name",
+  "email": "student@dal.ca",
+  "role": "STUDENT",
+  "emailVerified": true,
+  "createdAt": "2026-10-14T12:00:00Z",
+  "suspended": true,
+  "suspendedAt": "2026-11-18T22:00:00Z",
+  "suspensionReason": "Spam postings"
+}
+```
+
+```http
+POST /api/v1/admin/users/{userId}/reinstate
+```
+
+No request body. Response: the updated user row with `"suspended": false`.
+
+While a user is suspended:
+
+- Login returns `403` with `code: ACCOUNT_SUSPENDED`, every admin's email and the reason (see Login).
+- Their existing session is refused on its next request with the same body,
+  except for the Notification APIs and logout (see Suspended Accounts).
+- Their open postings leave `GET /api/v1/postings`, including search, filters
+  and the interest feed. Reinstating brings them back.
+- They get an `ACCOUNT_SUSPENDED` notification that includes the reason
+  ("Your account has been suspended. Please contact admin. Reason: Spam postings");
+  reinstating sends `ACCOUNT_REINSTATED`.
+
+| Case | Status |
+|---|---|
+| Blank reason, or longer than 500 characters | `400` |
+| The user is an administrator, including the one asking | `403` |
+| Student or anonymous caller | `403` / `401` |
+| No such user | `404` |
+| Suspending a suspended user, or reinstating an active one | `409` |
 
 ## 12. Complete API Map
 
@@ -814,6 +893,8 @@ Example dashboard response data:
 │
 └── admin
     ├── GET /users
+    ├── POST /users/{id}/suspend
+    ├── POST /users/{id}/reinstate
     ├── GET /postings
     └── GET /dashboard
 ```
@@ -872,6 +953,24 @@ ROLE_ADMIN?
  ├── YES → Allow
  └── NO  → 403 Forbidden
 ```
+
+### Suspended Accounts (US-46)
+
+A session is checked on every request, so a user suspended while logged in
+loses access straight away rather than when the token expires:
+
+```text
+Request with a valid token
+ ↓
+Account suspended?
+ ├── NO  → Allow
+ └── YES → Notification APIs or POST /auth/logout?
+           ├── YES → Allow (to read the suspension notice and log out)
+           └── NO  → 403 with code ACCOUNT_SUSPENDED and adminEmails
+```
+
+The frontend checks `GET /api/v1/auth/me` every 5 seconds while signed in,
+so the suspended popup appears even on an idle screen.
 
 ## 15. Standard Response Format
 

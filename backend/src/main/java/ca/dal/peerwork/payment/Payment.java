@@ -44,7 +44,7 @@ public class Payment {
     @Column(name = "gateway_reference", nullable = false)
     private String gatewayReference;
 
-    @Column(name = "card_last4", nullable = false, length = 4)
+    @Column(name = "card_last4", nullable = false, length = 4, columnDefinition = "CHAR(4)")
     private String cardLast4;
 
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -88,6 +88,11 @@ public class Payment {
 
     public PaymentStatus getStatus() {
         return status;
+    }
+
+    /** US-41: the poster marks the project complete and the held amount is released. */
+    public void release() {
+        this.status = PaymentStatus.RELEASED;
     }
 
     public String getGatewayReference() {

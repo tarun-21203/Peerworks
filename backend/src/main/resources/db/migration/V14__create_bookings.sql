@@ -1,7 +1,6 @@
--- Migration V12 (US-32): the work a poster and their accepted applicant agree on.
+-- Migration V14 (US-32): the work a poster and their accepted applicant agree on.
 -- One row per proposal, so a declined booking stays on record when the poster sends
 -- a new one. amount is null when they are not paying through PeerWork.
--- (V11 is taken by the US-39 payments branch.)
 
 CREATE TABLE bookings (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,

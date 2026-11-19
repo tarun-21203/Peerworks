@@ -19,7 +19,10 @@ import {
 import { adminService, type AdminUser } from '../../services/adminService';
 import { apiErrorMessage } from '../../lib/api';
 
-/** US-26 AC1: administrators see every registered user; opening a row opens that user. */
+/**
+ * US-26 AC1: administrators see every registered user; opening a row opens that user.
+ * US-46: suspended users are marked so they are easy to find and reinstate.
+ */
 export default function AdminUsersPage() {
   const navigate = useNavigate();
   const theme = useTheme();
@@ -100,6 +103,21 @@ export default function AdminUsersPage() {
                   >
                     {user.emailVerified ? 'Verified' : 'Not verified'}
                   </Box>
+                  {user.suspended && (
+                    <Box
+                      sx={{
+                        px: 1.5,
+                        py: 0.35,
+                        borderRadius: '9999px',
+                        backgroundColor: '#FEE2E2',
+                        color: '#991B1B',
+                        fontSize: '0.785rem',
+                        fontWeight: 600,
+                      }}
+                    >
+                      Suspended
+                    </Box>
+                  )}
                   <Typography sx={{ color: '#6B7280', fontSize: '0.85rem', alignSelf: 'center' }}>
                     Joined {new Date(user.createdAt).toLocaleDateString()}
                   </Typography>
@@ -117,6 +135,7 @@ export default function AdminUsersPage() {
                 <TableCell sx={{ fontWeight: 600 }}>Email</TableCell>
                 <TableCell sx={{ fontWeight: 600 }}>Role</TableCell>
                 <TableCell sx={{ fontWeight: 600 }}>Verified</TableCell>
+                <TableCell sx={{ fontWeight: 600 }}>Status</TableCell>
                 <TableCell sx={{ fontWeight: 600 }}>Joined</TableCell>
               </TableRow>
             </TableHead>
@@ -132,6 +151,9 @@ export default function AdminUsersPage() {
                   <TableCell>{user.email}</TableCell>
                   <TableCell>{user.role === 'ADMIN' ? 'Admin' : 'Student'}</TableCell>
                   <TableCell>{user.emailVerified ? 'Yes' : 'No'}</TableCell>
+                  <TableCell sx={user.suspended ? { color: '#991B1B', fontWeight: 600 } : undefined}>
+                    {user.suspended ? 'Suspended' : 'Active'}
+                  </TableCell>
                   <TableCell>{new Date(user.createdAt).toLocaleDateString()}</TableCell>
                 </TableRow>
               ))}

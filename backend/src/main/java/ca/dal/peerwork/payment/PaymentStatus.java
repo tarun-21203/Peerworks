@@ -1,6 +1,10 @@
 package ca.dal.peerwork.payment;
 
-/** Status of a held escrow payment. Only HELD is stored; NONE and NO_PAYMENT_REQUIRED are API outcomes. */
+/**
+ * Status of an escrow payment. HELD while the amount is held, RELEASED once the poster marks the
+ * project complete (US-41); NONE and NO_PAYMENT_REQUIRED are API outcomes.
+ */
 public enum PaymentStatus {
-    HELD
+    HELD,
+    RELEASED
 }

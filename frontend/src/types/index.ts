@@ -163,7 +163,7 @@ export interface Payment {
   id: number | null;
   applicationId: number;
   amount: number | null;
-  status: 'HELD' | 'NONE' | 'NO_PAYMENT_REQUIRED';
+  status: 'HELD' | 'NONE' | 'NO_PAYMENT_REQUIRED' | 'RELEASED';
   gatewayReference: string | null;
   cardLast4: string | null;
   createdAt: string | null;
@@ -173,6 +173,25 @@ export interface PayPaymentInput {
   cardNumber: string;
   expiry: string;
   cvc: string;
+}
+
+// US-40: payout details as the owner sees them. Masked: only the last four
+// account digits are ever returned, never the full account number.
+export interface PayoutDetails {
+  accountHolderName: string;
+  bankName: string;
+  accountLast4: string;
+  updatedAt: string;
+}
+
+export interface SavePayoutDetailsInput {
+  accountHolderName: string;
+  bankName: string;
+  accountNumber: string;
+}
+
+export interface PayoutStatus {
+  hasDetails: boolean;
 }
 
 export interface NotificationItem {
