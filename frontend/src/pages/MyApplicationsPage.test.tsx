@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitForElementToBeRemoved, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MyApplicationsPage from './MyApplicationsPage';
 import { applicationService } from '../services/applicationService';
 import { paymentService } from '../services/paymentService';
-import type { Application, Payment } from '../types';
+import { payoutService } from '../services/payoutService';
+import type { Application, Payment, PayoutDetails } from '../types';
 
 vi.mock('../components/Layout', () => ({
   default: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -23,8 +24,26 @@ vi.mock('../services/paymentService', () => ({
   },
 }));
 
+vi.mock('../services/payoutService', () => ({
+  payoutService: {
+    savePayoutDetails: vi.fn(),
+    getPayoutDetails: vi.fn(),
+    getPayoutStatus: vi.fn(),
+  },
+}));
+
 const service = vi.mocked(applicationService);
 const payment = vi.mocked(paymentService);
+const payout = vi.mocked(payoutService);
+
+function payoutDetails(): PayoutDetails {
+  return {
+    accountHolderName: 'Jane Doe',
+    bankName: 'Scotiabank',
+    accountLast4: '1234',
+    updatedAt: new Date().toISOString(),
+  };
+}
 
 function noPayment(applicationId: number): Payment {
   return {
@@ -44,6 +63,18 @@ function heldPayment(applicationId: number): Payment {
     applicationId,
     amount: 20,
     status: 'HELD',
+    gatewayReference: 'sim-123',
+    cardLast4: '4242',
+    createdAt: new Date().toISOString(),
+  };
+}
+
+function releasedPayment(applicationId: number): Payment {
+  return {
+    id: 1,
+    applicationId,
+    amount: 20,
+    status: 'RELEASED',
     gatewayReference: 'sim-123',
     cardLast4: '4242',
     createdAt: new Date().toISOString(),
@@ -94,6 +125,7 @@ describe('MyApplicationsPage (US-15)', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     payment.getPaymentStatus.mockResolvedValue(noPayment(2));
+    payout.getPayoutStatus.mockResolvedValue({ hasDetails: false });
     service.getMyApplications.mockResolvedValue([
       application({ id: 1, postingId: 11, postingTitle: 'Pending job', status: 'PENDING' }),
       application({
@@ -176,6 +208,7 @@ describe('MyApplicationsPage (US-15)', () => {
 describe('MyApplicationsPage payments (US-39)', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    payout.getPayoutStatus.mockResolvedValue({ hasDetails: false });
     service.getMyApplications.mockResolvedValue([
       application({ id: 1, postingId: 11, postingTitle: 'Pending job', status: 'PENDING' }),
       application({
@@ -206,5 +239,120 @@ describe('MyApplicationsPage payments (US-39)', () => {
 
     const card = await cardFor('Accepted job');
     expect(within(card).queryByText('Payment held')).toBeNull();
+  });
+});
+
+describe('MyApplicationsPage payout section (US-40)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    payment.getPaymentStatus.mockResolvedValue(noPayment(2));
+    payout.getPayoutStatus.mockResolvedValue({ hasDetails: false });
+    payout.getPayoutDetails.mockResolvedValue(payoutDetails());
+    service.getMyApplications.mockResolvedValue([
+      application({ id: 1, postingId: 11, postingTitle: 'Pending job', status: 'PENDING' }),
+      application({
+        id: 2,
+        postingId: 12,
+        postingTitle: 'Accepted job',
+        status: 'ACCEPTED',
+        posterName: 'Sarah Chen',
+        posterEmail: 'sarah@dal.ca',
+      }),
+    ]);
+  });
+
+  // US-40 AC2: with an accepted booking and no payout details, the student is nudged to set them up.
+  it('shows the set-up nudge when an accepted application has no payout details', async () => {
+    renderPage();
+
+    expect(await screen.findByRole('button', { name: 'Set up payout details' })).toBeInTheDocument();
+  });
+
+  it('shows the set-up chip and masked ending when payout details exist', async () => {
+    payout.getPayoutStatus.mockResolvedValue({ hasDetails: true });
+
+    renderPage();
+
+    expect(await screen.findByText('Payout details set up')).toBeInTheDocument();
+    expect(screen.getByText('Account ending in 1234')).toBeInTheDocument();
+  });
+
+  it('shows no payout section without an accepted application', async () => {
+    service.getMyApplications.mockResolvedValue([
+      application({ id: 1, postingId: 11, postingTitle: 'Pending job', status: 'PENDING' }),
+    ]);
+    renderPage();
+
+    await screen.findByText('Pending job');
+    expect(screen.queryByText('Set up payout details')).toBeNull();
+    expect(screen.queryByText('Payout details set up')).toBeNull();
+  });
+
+  it('opens the payout form from the nudge', async () => {
+    renderPage();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Set up payout details' }));
+
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByLabelText('Account holder name')).toBeInTheDocument();
+  });
+
+  it('refreshes the section after saving payout details', async () => {
+    payout.getPayoutStatus
+      .mockResolvedValueOnce({ hasDetails: false })
+      .mockResolvedValue({ hasDetails: true });
+    payout.savePayoutDetails.mockResolvedValue(payoutDetails());
+
+    renderPage();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Set up payout details' }));
+    await user.type(screen.getByLabelText('Account holder name'), 'Jane Doe');
+    await user.type(screen.getByLabelText('Bank name'), 'Scotiabank');
+    await user.type(screen.getByLabelText('Account number'), '1231234');
+    await user.click(screen.getByRole('button', { name: 'Save payout details' }));
+
+    // Saving closes the dialog (its exit transition keeps the masked ending
+    // mounted briefly, so wait it out before asserting the page section).
+    await waitForElementToBeRemoved(() => screen.queryByRole('dialog'));
+    expect(screen.getByText('Payout details set up')).toBeInTheDocument();
+    expect(screen.getByText('Account ending in 1234')).toBeInTheDocument();
+  });
+});
+
+describe('MyApplicationsPage payments (US-41)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    payout.getPayoutStatus.mockResolvedValue({ hasDetails: false });
+    service.getMyApplications.mockResolvedValue([
+      application({ id: 1, postingId: 11, postingTitle: 'Pending job', status: 'PENDING' }),
+      application({
+        id: 2,
+        postingId: 12,
+        postingTitle: 'Accepted job',
+        status: 'ACCEPTED',
+        posterName: 'Sarah Chen',
+        posterEmail: 'sarah@dal.ca',
+      }),
+    ]);
+  });
+
+  // US-41 AC1/AC3: the applicant sees the payment status 'released'.
+  it('shows the released payment on an accepted application', async () => {
+    payment.getPaymentStatus.mockResolvedValue(releasedPayment(2));
+
+    renderPage();
+
+    const card = await cardFor('Accepted job');
+    expect(await within(card).findByText('Payment released')).toBeInTheDocument();
+  });
+
+  it('shows no released payment while the payment is still held', async () => {
+    payment.getPaymentStatus.mockResolvedValue(heldPayment(2));
+
+    renderPage();
+
+    const card = await cardFor('Accepted job');
+    expect(await within(card).findByText('Payment held')).toBeInTheDocument();
+    expect(within(card).queryByText('Payment released')).toBeNull();
   });
 });

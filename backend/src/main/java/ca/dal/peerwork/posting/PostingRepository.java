@@ -24,10 +24,12 @@ public interface PostingRepository extends JpaRepository<Posting, Long> {
     /**
      * Open-feed query. US-13: unless {@code anyDomain} is set, only postings whose domain is in
      * {@code domains} (lower-case) are returned. JPQL needs a non-empty IN list, so callers pass
-     * a placeholder list when {@code anyDomain} is true.
+     * a placeholder list when {@code anyDomain} is true. US-46: postings by a suspended poster
+     * are left out until the poster is reinstated.
      */
     @Query(
             "SELECT p FROM Posting p JOIN FETCH p.poster WHERE p.status = :status "
+            + "AND p.poster.suspendedAt IS NULL "
             + "AND (:domain IS NULL OR LOWER(p.domain) = LOWER(:domain)) "
             + "AND (:anyDomain = true OR LOWER(p.domain) IN :domains) "
             + "AND (:commitmentType IS NULL OR p.commitmentType = :commitmentType) "

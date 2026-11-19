@@ -4,6 +4,7 @@ import ca.dal.peerwork.auth.dto.AuthResponse;
 import ca.dal.peerwork.auth.dto.LoginRequest;
 import ca.dal.peerwork.auth.dto.RegisterRequest;
 import ca.dal.peerwork.auth.dto.UserDto;
+import ca.dal.peerwork.exception.DomainExceptions.AccountSuspendedException;
 import ca.dal.peerwork.exception.DomainExceptions.EmailAlreadyRegisteredException;
 import ca.dal.peerwork.exception.DomainExceptions.EmailNotVerifiedException;
 import ca.dal.peerwork.exception.DomainExceptions.InvalidCredentialsException;
@@ -140,6 +141,12 @@ public class AuthService {
         }
         if (!user.isEmailVerified()) {
             throw new EmailNotVerifiedException();
+        }
+        // US-46 AC2: checked after the password, so only the account owner
+        // learns that it is suspended, why, and who to contact.
+        if (user.isSuspended()) {
+            throw new AccountSuspendedException(
+                    userRepository.findEmailsByRole(Role.ADMIN), user.getSuspensionReason());
         }
         String token = jwtService.generateToken(user).token();
         return AuthResponse.bearer(token, UserDto.from(user, profileService.isActive(user.getId())));

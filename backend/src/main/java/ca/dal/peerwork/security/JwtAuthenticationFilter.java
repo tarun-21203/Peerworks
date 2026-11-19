@@ -1,5 +1,8 @@
 package ca.dal.peerwork.security;
 
+import ca.dal.peerwork.exception.AccountSuspendedError;
+import ca.dal.peerwork.exception.DomainExceptions.AccountSuspendedException;
+import ca.dal.peerwork.user.Role;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -26,7 +29,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * Authenticates requests carrying a {@code Bearer} JWT. Public auth endpoints
  * are skipped; every other request must present a valid, non-revoked token
- * belonging to a verified user (US-02 AC2 / US-03 AC2).
+ * belonging to a verified user (US-02 AC2 / US-03 AC2) who is not
+ * suspended (US-46).
  */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -40,6 +44,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     "/api/v1/auth/forgot-password",
                     "/api/v1/auth/reset-password",
                     "/error");
+
+    /**
+     * US-46: all a suspended session may still do is read its notifications
+     * (where the suspension notice is) and log out.
+     */
+    private static final List<String> SUSPENDED_ALLOWED_PATTERNS =
+            List.of("/api/v1/auth/logout", "/api/v1/notifications", "/api/v1/notifications/**");
 
     private final AntPathMatcher pathMatcher = new AntPathMatcher();
     private final JwtService jwtService;
@@ -106,6 +117,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
+        // US-46: a user suspended while logged in loses access on their next
+        // request, not when their token expires.
+        if (user.get().isSuspended() && !isSuspendedAllowed(path)) {
+            writeSuspended(response, path, user.get().getSuspensionReason());
+            return;
+        }
+
         var authentication =
                 new UsernamePasswordAuthenticationToken(
                         user.get().getId(),
@@ -118,6 +136,28 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private boolean isPublic(String path) {
         return PUBLIC_PATTERNS.stream().anyMatch(p -> pathMatcher.match(p, path));
+    }
+
+    private boolean isSuspendedAllowed(String path) {
+        return SUSPENDED_ALLOWED_PATTERNS.stream().anyMatch(p -> pathMatcher.match(p, path));
+    }
+
+    private void writeSuspended(HttpServletResponse response, String path, String reason)
+            throws IOException {
+        HttpStatus status = HttpStatus.FORBIDDEN;
+        response.setStatus(status.value());
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        objectMapper.writeValue(
+                response.getWriter(),
+                new AccountSuspendedError(
+                        Instant.now(),
+                        status.value(),
+                        status.getReasonPhrase(),
+                        AccountSuspendedException.MESSAGE,
+                        path,
+                        AccountSuspendedException.CODE,
+                        userRepository.findEmailsByRole(Role.ADMIN),
+                        reason));
     }
 
     private void writeError(HttpServletResponse response, HttpStatus status, String message)
