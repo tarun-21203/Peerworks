@@ -51,6 +51,14 @@ public class User {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    /** US-46: when an administrator suspended the account; null while active. */
+    @Column(name = "suspended_at")
+    private Instant suspendedAt;
+
+    /** US-46: the administrator's short reason; null while active. */
+    @Column(name = "suspension_reason", length = 500)
+    private String suspensionReason;
+
     protected User() {
         // JPA
     }
@@ -119,5 +127,29 @@ public class User {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    /** US-46 AC1: suspend the account with the administrator's reason. */
+    public void suspend(String reason) {
+        this.suspendedAt = Instant.now();
+        this.suspensionReason = reason;
+    }
+
+    /** US-46 AC3: reinstate the account; the reason is not kept. */
+    public void reinstate() {
+        this.suspendedAt = null;
+        this.suspensionReason = null;
+    }
+
+    public boolean isSuspended() {
+        return suspendedAt != null;
+    }
+
+    public Instant getSuspendedAt() {
+        return suspendedAt;
+    }
+
+    public String getSuspensionReason() {
+        return suspensionReason;
     }
 }
