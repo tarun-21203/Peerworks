@@ -4,6 +4,7 @@ import { Box } from '@mui/material';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import AdminRoute from './auth/AdminRoute';
 import ProtectedRoute from './auth/ProtectedRoute';
+import SuspendedSessionGuard from './auth/SuspendedSessionGuard';
 import { afterLoginPath } from './auth/redirect';
 import Layout from './components/Layout';
 import AdminHomePage from './pages/admin/AdminHomePage';
@@ -65,6 +66,8 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        {/* US-46: takes over the screen if the account is suspended mid-session */}
+        <SuspendedSessionGuard />
         <Routes>
           {/* Public: landing + auth screens */}
           <Route path="/" element={<RootRoute />} />
