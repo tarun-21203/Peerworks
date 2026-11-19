@@ -25,6 +25,17 @@ function signedIn(suspendedAdminEmails: string[] | null) {
   } as unknown as ReturnType<typeof useAuth>);
 }
 
+/** Like the real logout, which clears the user and the suspension. */
+function signOutOnLogout() {
+  logout.mockImplementation(async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: null,
+      suspendedAdminEmails: null,
+      logout,
+    } as unknown as ReturnType<typeof useAuth>);
+  });
+}
+
 function CurrentPath() {
   return <p>Now at {useLocation().pathname}</p>;
 }
@@ -58,6 +69,7 @@ describe('SuspendedSessionGuard', () => {
 
   it('logs out and goes to the login page when OK is pressed', async () => {
     signedIn(['tarun@dal.ca']);
+    signOutOnLogout();
     renderAt('/postings');
 
     await userEvent.click(await screen.findByRole('button', { name: 'OK' }));
