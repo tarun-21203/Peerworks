@@ -457,7 +457,7 @@ not apply). `Payment` only carries the escrow record and its release,
   is no longer to do cannot be changed; outsiders 403, unknown milestone 404.
   The tests failed to compile before implementation). Further test-first
   commit `f68cf6f` (`ProjectPage.test.tsx`, 6 milestone tests). Implementation
-  commits `2ae0dc1` (V13 milestones table and API) and `57a757a` (milestones
+  commits `2ae0dc1` (milestones table, now V15, and API) and `57a757a` (milestones
   on the project page).
 
 ## Project layout

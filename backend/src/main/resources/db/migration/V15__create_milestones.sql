@@ -1,4 +1,4 @@
--- Migration V13 (US-33): the steps a confirmed booking is broken into, each with a due date.
+-- Migration V15 (US-33): the steps a confirmed booking is broken into, each with a due date.
 -- status is TO_DO until the accepted applicant marks it done (AWAITING_CONFIRMATION, US-34).
 
 CREATE TABLE milestones (
