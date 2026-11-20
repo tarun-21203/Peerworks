@@ -540,7 +540,12 @@ flow, and `ProjectController` only maps HTTP to the service.
   notification links; "nothing to cancel before the booking is confirmed"
   already held and is kept as a guard). Implementation commits `07a55a7`
   (V16 cancellation columns and API, escrow refund) and `d707e6a` (cancel
-  on the project page).
+  on the project page). Further test-first commit `0c9bce6`
+  (`PaymentTransitionTest`, 2 tests, and 3 more in `CancelBookingIntegrationTest`:
+  a held payment is released or refunded once, never both; a refunded payment
+  cannot then be released, and a project whose payment was released cannot be
+  cancelled, whether or not a request is already open. 5 tests failed before
+  the fix). Implementation commit `7db8530` (escrow guards).
 
 ## Project layout
 

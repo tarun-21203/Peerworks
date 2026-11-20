@@ -798,13 +798,16 @@ the request:
 
 `reason` is required and at most 500 characters (`fieldErrors.reason`). A project that is not in
 progress (no confirmed booking, completed or cancelled) gets `409`, as does a second request while
-one is open.
+one is open, or a project whose escrow payment was already released.
 
 The other person answers. `agree` sets the booking to `CANCELLED` (project status `CANCELLED`),
 marks any `HELD` escrow payment for the application `REFUNDED`, and sends the requester a
 `PROJECT_CANCELLED` notification. `decline` clears the request, keeps the project in progress and
 sends the requester a `CANCELLATION_DECLINED` notification. The requester answering their own
-request, or anyone not on the project, gets `403`; answering when no request is open gets `409`.
+request, or anyone not on the project, gets `403`; answering when no request is open gets `409`,
+and so does agreeing once the payment has been released.
+A held payment ends exactly once: after a refund, `POST /api/v1/payments/application/{id}/complete`
+returns `409` instead of releasing it.
 All three return the project view.
 
 A completed or cancelled project is closed: its milestones can no longer be edited, removed or
