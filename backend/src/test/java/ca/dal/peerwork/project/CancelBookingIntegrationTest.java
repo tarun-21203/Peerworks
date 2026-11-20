@@ -19,6 +19,8 @@ import ca.dal.peerwork.notification.NotificationRepository;
 import ca.dal.peerwork.payment.Payment;
 import ca.dal.peerwork.payment.PaymentRepository;
 import ca.dal.peerwork.payment.PaymentStatus;
+import ca.dal.peerwork.payment.PayoutDetails;
+import ca.dal.peerwork.payment.PayoutRepository;
 import ca.dal.peerwork.posting.CommitmentType;
 import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingRepository;
@@ -56,6 +58,7 @@ class CancelBookingIntegrationTest {
     @Autowired BookingRepository bookingRepository;
     @Autowired MilestoneRepository milestoneRepository;
     @Autowired PaymentRepository paymentRepository;
+    @Autowired PayoutRepository payoutRepository;
     @Autowired JwtService jwtService;
 
     private User poster;
@@ -96,6 +99,7 @@ class CancelBookingIntegrationTest {
         bookingRepository.deleteAll();
         paymentRepository.deleteAll();
         notificationRepository.deleteAll();
+        payoutRepository.deleteAll();
         applicationRepository.deleteAll();
         postingRepository.deleteAll();
         userRepository.deleteAll();
@@ -287,7 +291,50 @@ class CancelBookingIntegrationTest {
         assertEquals(1, bookingRepository.count());
     }
 
+    // Escrow stays consistent: a refunded payment is never released, and a released one is never refunded.
+
+    @Test
+    void refundedPayment_cannotThenBeReleased() throws Exception {
+        paymentRepository.save(new Payment(accepted, new BigDecimal("80.00"), "sim-test", "4242"));
+        requestCancel(poster, "Plans changed.").andExpect(status().isOk());
+        agree(applicant).andExpect(status().isOk());
+        // Payout details are on file, so only the refund can stop the release.
+        payoutRepository.save(new PayoutDetails(applicant, "John Doe", "Scotiabank", "7890"));
+
+        mockMvc.perform(post("/api/v1/payments/application/" + accepted.getId() + "/complete")
+                        .header("Authorization", "Bearer " + tokenFor(poster)))
+                .andExpect(status().isConflict());
+        assertEquals(PaymentStatus.REFUNDED, paymentStatus());
+    }
+
+    @Test
+    void releasedPayment_projectCannotThenBeCancelled() throws Exception {
+        Payment payment = new Payment(accepted, new BigDecimal("80.00"), "sim-test", "4242");
+        payment.release();
+        paymentRepository.save(payment);
+
+        requestCancel(poster, "Plans changed.").andExpect(status().isConflict());
+        assertNull(reload().getCancelRequestedBy());
+        assertEquals(0, notificationsOf(applicant).size());
+    }
+
+    @Test
+    void releasedWhileARequestIsOpen_agreeingIsAConflict() throws Exception {
+        Payment payment = paymentRepository.save(new Payment(accepted, new BigDecimal("80.00"), "sim-test", "4242"));
+        requestCancel(poster, "Plans changed.").andExpect(status().isOk());
+        payment.release();
+        paymentRepository.save(payment);
+
+        agree(applicant).andExpect(status().isConflict());
+        assertEquals(BookingStatus.CONFIRMED, reload().getStatus());
+        assertEquals(PaymentStatus.RELEASED, paymentStatus());
+    }
+
     // Helpers
+
+    private PaymentStatus paymentStatus() {
+        return paymentRepository.findByApplicationId(accepted.getId()).orElseThrow().getStatus();
+    }
 
     private Booking bookingWithStatus(BookingStatus status) {
         Booking saved = new Booking(accepted, "Weekly tutoring for 4 weeks", LocalDate.now().plusDays(30), null);
