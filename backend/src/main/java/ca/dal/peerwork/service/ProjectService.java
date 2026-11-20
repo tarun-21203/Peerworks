@@ -356,6 +356,7 @@ public class ProjectService {
         if (booking.hasCancellationRequest()) {
             throw new BookingConflictException("A request to cancel this project is already waiting for an answer.");
         }
+        requireUnpaid(applicationId);
         User requester = isPoster(application, userId) ? poster(application) : application.getApplicant();
         booking.requestCancellation(requester, reason.trim());
         notificationService.createNotification(
@@ -371,6 +372,7 @@ public class ProjectService {
     public ProjectDto agreeToCancellation(Long applicationId, Long userId) {
         Application application = lockedProject(applicationId, userId);
         Booking booking = openRequestToAnswer(applicationId, userId);
+        requireUnpaid(applicationId);
         booking.setStatus(BookingStatus.CANCELLED);
         booking.clearCancellationRequest();
         paymentService.refundHeldPayment(applicationId);
@@ -381,6 +383,14 @@ public class ProjectService {
                         + "\". Any payment held for it is refunded to the poster.",
                 applicationId);
         return projectOf(application, userId);
+    }
+
+    /** A project whose payment was already released has been paid for, so it cannot be cancelled. */
+    private void requireUnpaid(Long applicationId) {
+        if (paymentService.isReleased(applicationId)) {
+            throw new BookingConflictException(
+                    "The payment for this project has already been released, so it can no longer be cancelled.");
+        }
     }
 
     /** The other person keeps the project going; the requester hears so. */

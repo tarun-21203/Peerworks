@@ -128,6 +128,10 @@ public class PaymentService {
             applicationRepository.save(application);
             return PaymentDto.from(existing.get());
         }
+        if (existing.isPresent() && existing.get().getStatus() == PaymentStatus.REFUNDED) {
+            // US-38: the project was cancelled and the payment went back to the poster.
+            throw new NoHeldPaymentException(application.getId());
+        }
         // US-42 AC3: the payment stays held while a dispute is open; an administrator decides (US-47).
         requireNoOpenDispute(application.getId());
         if (application.getStatus() != ApplicationStatus.ACCEPTED) {
@@ -184,6 +188,13 @@ public class PaymentService {
         paymentRepository.findByApplicationId(applicationId)
                 .filter(payment -> payment.getStatus() == PaymentStatus.HELD)
                 .ifPresent(Payment::refund);
+    }
+
+    /** US-38: once a payment is released, the project it paid for can no longer be cancelled. */
+    public boolean isReleased(Long applicationId) {
+        return paymentRepository.findByApplicationId(applicationId)
+                .map(payment -> payment.getStatus() == PaymentStatus.RELEASED)
+                .orElse(false);
     }
 
     private Application findApplication(Long applicationId) {

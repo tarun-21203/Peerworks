@@ -74,9 +74,17 @@ public class Payment {
         updatedAt = Instant.now();
     }
 
-    /** US-38: the held amount goes back to the poster. */
+    /** US-38: the held amount goes back to the poster. Only a held payment can be refunded. */
     public void refund() {
+        requireHeld();
         this.status = PaymentStatus.REFUNDED;
+    }
+
+    /** A held payment ends exactly once: released or refunded, never both. */
+    private void requireHeld() {
+        if (status != PaymentStatus.HELD) {
+            throw new IllegalStateException("Payment " + id + " is " + status + ", not HELD.");
+        }
     }
 
     public Long getId() {
@@ -97,6 +105,7 @@ public class Payment {
 
     /** US-41: the poster marks the project complete and the held amount is released. */
     public void release() {
+        requireHeld();
         this.status = PaymentStatus.RELEASED;
     }
 
