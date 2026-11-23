@@ -572,6 +572,22 @@ flow, and `ProjectController` only maps HTTP to the service.
   failed before the fix. A disputed project is not closed, so its milestones
   still change; that one already held and is kept as a guard). Implementation
   commit `6eec611` (calls US-42's `requireNotDisputed` before cancelling).
+- US-37 (Track my projects): test-first commit `8939903`
+  (`MyProjectsIntegrationTest`, 8 tests: projects with a confirmed booking are
+  listed as poster or applicant with the posting title, the other person, the
+  next due date (the soonest open milestone, otherwise the booking due date)
+  and the status; completed and cancelled projects follow with nothing due;
+  waiting, declined or missing bookings are not listed; each project shows
+  once by its latest booking; others' projects are not listed and sign-in is
+  needed; a listed project opens with its scope, due date and milestones. All
+  8 failed before implementation). Further test-first commit `e6410f9`
+  (`MyProjectsPage.test.tsx`, 5 tests; the My projects sidebar link; the
+  project link on My Postings. "Postings still show when the projects cannot
+  be loaded" already held and is kept as a guard; My Applications already
+  linked accepted applications to their project). Implementation commits
+  `4650b04` (my-projects API), `d838e25` (fetching my projects), `658cb86`
+  (My Projects page), `1da7fac` (sidebar link) and `bcf65b0` (project link on
+  My Postings).
 
 ## Project layout
 
