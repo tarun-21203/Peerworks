@@ -23,6 +23,8 @@ vi.mock('../services/projectService', () => ({
     updateMilestone: vi.fn(),
     deleteMilestone: vi.fn(),
     markMilestoneDone: vi.fn(),
+    raiseDispute: vi.fn(),
+    respondToDispute: vi.fn(),
   },
 }));
 
@@ -36,6 +38,12 @@ function booking(overrides: Partial<Booking> = {}): Booking {
     amount: 120,
     status: 'PROPOSED',
     createdAt: new Date().toISOString(),
+    disputeReason: null,
+    disputeRaisedByRole: null,
+    disputeRaisedAt: null,
+    disputeResponse: null,
+    disputeRespondedByRole: null,
+    disputeRespondedAt: null,
     ...overrides,
   };
 }
@@ -344,5 +352,157 @@ describe('ProjectPage mark a milestone done (US-34)', () => {
     await user.click(await screen.findByRole('button', { name: 'Mark Week 1 lesson plan done' }));
 
     expect(await screen.findByText('This milestone is already marked done.')).toBeInTheDocument();
+  });
+});
+
+describe('ProjectPage dispute (US-42)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  function disputed(overrides: Partial<Project> = {}): Project {
+    return project({
+      status: 'IN_DISPUTE',
+      booking: booking({
+        status: 'IN_DISPUTE',
+        disputeReason: 'The work delivered was not what we agreed.',
+        disputeRaisedByRole: 'POSTER',
+      }),
+      ...overrides,
+    });
+  }
+
+  it('AC1: the poster raises a dispute on a confirmed booking', async () => {
+    service.getProject.mockResolvedValue(inProgress([]));
+    service.raiseDispute.mockResolvedValue(
+      booking({
+        status: 'IN_DISPUTE',
+        disputeReason: 'The work delivered was not what we agreed.',
+        disputeRaisedByRole: 'POSTER',
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Raise a dispute' }));
+    await user.type(await screen.findByLabelText('Reason for the dispute'), 'The work delivered was not what we agreed.');
+    await user.click(screen.getByRole('button', { name: 'Raise dispute' }));
+
+    expect(service.raiseDispute).toHaveBeenCalledWith(5, {
+      reason: 'The work delivered was not what we agreed.',
+    });
+    expect(await screen.findByText('In dispute')).toBeInTheDocument();
+    expect(screen.getByText('The work delivered was not what we agreed.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Raise a dispute' })).toBeNull();
+  });
+
+  it('AC1: the applicant can raise a dispute too', async () => {
+    service.getProject.mockResolvedValue({ ...inProgress([]), viewerRole: 'APPLICANT' });
+    service.raiseDispute.mockResolvedValue(
+      booking({
+        status: 'IN_DISPUTE',
+        disputeReason: 'The poster has not answered my messages.',
+        disputeRaisedByRole: 'APPLICANT',
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Raise a dispute' }));
+    await user.type(await screen.findByLabelText('Reason for the dispute'), 'The poster has not answered my messages.');
+    await user.click(screen.getByRole('button', { name: 'Raise dispute' }));
+
+    expect(service.raiseDispute).toHaveBeenCalledWith(5, {
+      reason: 'The poster has not answered my messages.',
+    });
+    expect(await screen.findByText('In dispute')).toBeInTheDocument();
+  });
+
+  it('a dispute without a reason is not sent', async () => {
+    service.getProject.mockResolvedValue(inProgress([]));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Raise a dispute' }));
+    await user.click(screen.getByRole('button', { name: 'Raise dispute' }));
+
+    expect(screen.getByText('Reason is required')).toBeInTheDocument();
+    expect(service.raiseDispute).not.toHaveBeenCalled();
+  });
+
+  it('says so when the dispute cannot be raised', async () => {
+    service.getProject.mockResolvedValue(inProgress([]));
+    service.raiseDispute.mockRejectedValue(
+      apiError(409, { message: 'A dispute can only be raised on a held payment.' }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Raise a dispute' }));
+    await user.type(await screen.findByLabelText('Reason for the dispute'), 'Something is wrong.');
+    await user.click(screen.getByRole('button', { name: 'Raise dispute' }));
+
+    expect(await screen.findByText('A dispute can only be raised on a held payment.')).toBeInTheDocument();
+  });
+
+  it('AC2: the other side sees the reason and can add their own account', async () => {
+    service.getProject.mockResolvedValue({ ...disputed(), viewerRole: 'APPLICANT' });
+    service.respondToDispute.mockResolvedValue(
+      booking({
+        status: 'IN_DISPUTE',
+        disputeReason: 'The work delivered was not what we agreed.',
+        disputeRaisedByRole: 'POSTER',
+        disputeResponse: 'The work matches the scope; the delay was the review step.',
+        disputeRespondedByRole: 'APPLICANT',
+      }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByText('In dispute')).toBeInTheDocument();
+    expect(screen.getByText('The work delivered was not what we agreed.')).toBeInTheDocument();
+    await user.type(await screen.findByLabelText('Your account'), 'The work matches the scope; the delay was the review step.');
+    await user.click(screen.getByRole('button', { name: 'Add your account' }));
+
+    expect(service.respondToDispute).toHaveBeenCalledWith(5, {
+      response: 'The work matches the scope; the delay was the review step.',
+    });
+    expect(
+      await screen.findByText('The work matches the scope; the delay was the review step.'),
+    ).toBeInTheDocument();
+  });
+
+  it('AC2: the side that raised it sees the reason but no response box', async () => {
+    service.getProject.mockResolvedValue(disputed());
+    renderPage();
+
+    expect(await screen.findByText('The work delivered was not what we agreed.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Your account')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add your account' })).toBeNull();
+  });
+
+  it('AC2: a response already given is shown and the box is gone', async () => {
+    service.getProject.mockResolvedValue({
+      ...disputed({ viewerRole: 'APPLICANT' }),
+      booking: booking({
+        status: 'IN_DISPUTE',
+        disputeReason: 'The work delivered was not what we agreed.',
+        disputeRaisedByRole: 'POSTER',
+        disputeResponse: 'The work matches the scope.',
+        disputeRespondedByRole: 'APPLICANT',
+      }),
+    });
+    renderPage();
+
+    expect(await screen.findByText('The work matches the scope.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Your account')).toBeNull();
+  });
+
+  it('no dispute action before the booking is confirmed', async () => {
+    service.getProject.mockResolvedValue(project({ status: 'BOOKING_PROPOSED', booking: booking() }));
+    renderPage();
+
+    await screen.findByText('Weekly tutoring for 4 weeks');
+    expect(screen.queryByRole('button', { name: 'Raise a dispute' })).toBeNull();
   });
 });
