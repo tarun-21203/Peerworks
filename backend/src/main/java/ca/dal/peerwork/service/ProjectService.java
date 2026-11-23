@@ -8,9 +8,12 @@ import ca.dal.peerwork.exception.DomainExceptions.BookingConflictException;
 import ca.dal.peerwork.exception.DomainExceptions.BookingNeedsAcceptedApplicationException;
 import ca.dal.peerwork.exception.DomainExceptions.BookingNotConfirmedException;
 import ca.dal.peerwork.exception.DomainExceptions.BookingNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.DisputeConflictException;
 import ca.dal.peerwork.exception.DomainExceptions.MilestoneConflictException;
 import ca.dal.peerwork.exception.DomainExceptions.MilestoneNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.ProjectAccessDeniedException;
+import ca.dal.peerwork.payment.PaymentRepository;
+import ca.dal.peerwork.payment.PaymentStatus;
 import ca.dal.peerwork.project.Booking;
 import ca.dal.peerwork.project.BookingRepository;
 import ca.dal.peerwork.project.BookingStatus;
@@ -22,7 +25,10 @@ import ca.dal.peerwork.project.dto.MilestoneDto;
 import ca.dal.peerwork.project.dto.MilestoneRequest;
 import ca.dal.peerwork.project.dto.ProjectDto;
 import ca.dal.peerwork.project.dto.ProposeBookingRequest;
+import ca.dal.peerwork.project.dto.RaiseDisputeRequest;
+import ca.dal.peerwork.project.dto.RespondDisputeRequest;
 import ca.dal.peerwork.user.User;
+import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -31,6 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The project a poster shares with the applicant they accepted: its booking (US-32), the
  * milestones the confirmed booking is broken into (US-33), and marking them done (US-34).
+ * A confirmed booking can also go into dispute over its held payment (US-42).
  */
 @Service
 @Transactional
@@ -39,22 +46,28 @@ public class ProjectService {
     static final String BOOKING_PROPOSED = "BOOKING_PROPOSED";
     static final String BOOKING_DECLINED = "BOOKING_DECLINED";
     static final String MILESTONE_DONE = "MILESTONE_DONE";
+    static final String DISPUTE_RAISED = "DISPUTE_RAISED";
+    static final String DISPUTE_RESPONDED = "DISPUTE_RESPONDED";
 
-    private static final EnumSet<BookingStatus> LIVE = EnumSet.of(BookingStatus.PROPOSED, BookingStatus.CONFIRMED);
+    private static final EnumSet<BookingStatus> LIVE =
+            EnumSet.of(BookingStatus.PROPOSED, BookingStatus.CONFIRMED, BookingStatus.IN_DISPUTE);
 
     private final ApplicationRepository applicationRepository;
     private final BookingRepository bookingRepository;
     private final MilestoneRepository milestoneRepository;
+    private final PaymentRepository paymentRepository;
     private final NotificationService notificationService;
 
     public ProjectService(
             ApplicationRepository applicationRepository,
             BookingRepository bookingRepository,
             MilestoneRepository milestoneRepository,
+            PaymentRepository paymentRepository,
             NotificationService notificationService) {
         this.applicationRepository = applicationRepository;
         this.bookingRepository = bookingRepository;
         this.milestoneRepository = milestoneRepository;
+        this.paymentRepository = paymentRepository;
         this.notificationService = notificationService;
     }
 
@@ -62,11 +75,14 @@ public class ProjectService {
     public ProjectDto getProject(Long applicationId, Long userId) {
         Application application = requireProjectMember(applicationId, userId);
         Booking booking = latestBooking(applicationId);
-        List<MilestoneDto> milestones = booking != null && booking.getStatus() == BookingStatus.CONFIRMED
-                ? milestoneRepository.findByBookingIdOrderByDueDateAscIdAsc(booking.getId()).stream()
-                        .map(ProjectService::toDto)
-                        .toList()
-                : List.of();
+        List<MilestoneDto> milestones =
+                booking != null
+                                && (booking.getStatus() == BookingStatus.CONFIRMED
+                                        || booking.getStatus() == BookingStatus.IN_DISPUTE)
+                        ? milestoneRepository.findByBookingIdOrderByDueDateAscIdAsc(booking.getId()).stream()
+                                .map(ProjectService::toDto)
+                                .toList()
+                        : List.of();
         return new ProjectDto(
                 application.getId(),
                 application.getPosting().getId(),
@@ -125,6 +141,101 @@ public class ProjectService {
                         + application.getPosting().getTitle() + "\"",
                 application.getId());
         return toDto(booking);
+    }
+
+    // US-42: a dispute about a held payment
+
+    /**
+     * AC1: either party raises a dispute on a confirmed booking with a held payment. The project
+     * becomes in dispute and the other party is told; the payment stays held. Raising a second
+     * dispute returns the disputed booking, like pay's double-pay: one dispute, one notification.
+     */
+    public BookingDto raiseDispute(Long bookingId, RaiseDisputeRequest request, Long userId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new BookingNotFoundException(bookingId));
+        Application application = booking.getApplication();
+        requireMember(application, userId);
+        if (booking.getStatus() == BookingStatus.IN_DISPUTE) {
+            return toDto(booking);
+        }
+        if (booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw new DisputeConflictException("A dispute can only be raised on a confirmed booking.");
+        }
+        boolean held = paymentRepository
+                .findByApplicationId(application.getId())
+                .map(payment -> payment.getStatus() == PaymentStatus.HELD)
+                .orElse(false);
+        if (!held) {
+            throw new DisputeConflictException("A dispute can only be raised on a held payment.");
+        }
+        booking.setStatus(BookingStatus.IN_DISPUTE);
+        booking.setDisputeRaisedBy(userId);
+        booking.setDisputeReason(request.reason().trim());
+        booking.setDisputeRaisedAt(Instant.now());
+        Booking disputed = bookingRepository.save(booking);
+        User other = isPoster(application, userId) ? application.getApplicant() : poster(application);
+        notificationService.createNotification(
+                other,
+                DISPUTE_RAISED,
+                actorName(application, userId) + " raised a dispute about \""
+                        + application.getPosting().getTitle()
+                        + "\". The payment stays held until an administrator decides.",
+                application.getId());
+        return toDto(disputed);
+    }
+
+    /**
+     * AC2: the other side adds their own account to an open dispute, and the side that raised it
+     * is told. Only the other side can respond, and only once.
+     */
+    public BookingDto respondToDispute(Long bookingId, RespondDisputeRequest request, Long userId) {
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new BookingNotFoundException(bookingId));
+        Application application = booking.getApplication();
+        requireMember(application, userId);
+        if (booking.getStatus() != BookingStatus.IN_DISPUTE) {
+            throw new DisputeConflictException("There is no open dispute on this booking.");
+        }
+        if (userId != null && userId.equals(booking.getDisputeRaisedBy())) {
+            throw new DisputeConflictException("Only the other side can add their account to a dispute.");
+        }
+        if (booking.getDisputeResponse() != null) {
+            throw new DisputeConflictException("An account has already been added to this dispute.");
+        }
+        booking.setDisputeResponse(request.response().trim());
+        booking.setDisputeRespondedBy(userId);
+        booking.setDisputeRespondedAt(Instant.now());
+        Booking answered = bookingRepository.save(booking);
+        User raiser = userById(application, booking.getDisputeRaisedBy());
+        notificationService.createNotification(
+                raiser,
+                DISPUTE_RESPONDED,
+                actorName(application, userId) + " added their account to the dispute about \""
+                        + application.getPosting().getTitle() + "\".",
+                application.getId());
+        return toDto(answered);
+    }
+
+    /**
+     * US-42 AC3: completing the project and cancelling the booking are not allowed while a
+     * dispute is open. Those actions live in US-36 and US-38, so both call this guard before
+     * they act; releasing the payment is blocked in PaymentService.complete instead.
+     */
+    public static void requireNotDisputed(Booking booking) {
+        if (booking.getStatus() == BookingStatus.IN_DISPUTE) {
+            throw new DisputeConflictException(
+                    "This project is in dispute. Nothing can change until an administrator decides.");
+        }
+    }
+
+    private String actorName(Application application, Long userId) {
+        return isApplicant(application, userId)
+                ? application.getApplicant().getName()
+                : poster(application).getName();
+    }
+
+    private User userById(Application application, Long userId) {
+        return isApplicant(application, userId) ? application.getApplicant() : poster(application);
     }
 
     // US-33: milestones
@@ -242,17 +353,33 @@ public class ProjectService {
             case CONFIRMED -> "IN_PROGRESS";
             case PROPOSED -> "BOOKING_PROPOSED";
             case DECLINED -> "AWAITING_BOOKING";
+            case IN_DISPUTE -> "IN_DISPUTE";
         };
     }
 
     private static BookingDto toDto(Booking booking) {
+        Application application = booking.getApplication();
         return new BookingDto(
                 booking.getId(),
                 booking.getScope(),
                 booking.getDueDate(),
                 booking.getAmount(),
                 booking.getStatus().name(),
-                booking.getCreatedAt());
+                booking.getCreatedAt(),
+                booking.getDisputeReason(),
+                roleOf(application, booking.getDisputeRaisedBy()),
+                booking.getDisputeRaisedAt(),
+                booking.getDisputeResponse(),
+                roleOf(application, booking.getDisputeRespondedBy()),
+                booking.getDisputeRespondedAt());
+    }
+
+    /** The side of the project a user id belongs to, or null when no one is recorded. */
+    private static String roleOf(Application application, Long userId) {
+        if (userId == null) {
+            return null;
+        }
+        return userId.equals(application.getApplicant().getId()) ? "APPLICANT" : "POSTER";
     }
 
     static MilestoneDto toDto(Milestone milestone) {

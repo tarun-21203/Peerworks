@@ -146,7 +146,7 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
 
-    @ExceptionHandler({DomainExceptions.BookingConflictException.class, DomainExceptions.MilestoneConflictException.class})
+    @ExceptionHandler({DomainExceptions.BookingConflictException.class, DomainExceptions.MilestoneConflictException.class, DomainExceptions.DisputeConflictException.class})
     public ResponseEntity<ApiError> handleProjectConflict(RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.CONFLICT, ex.getMessage(), request);
     }

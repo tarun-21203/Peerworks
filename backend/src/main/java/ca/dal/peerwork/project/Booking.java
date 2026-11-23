@@ -45,6 +45,26 @@ public class Booking {
     @Column(nullable = false, length = 20)
     private BookingStatus status = BookingStatus.PROPOSED;
 
+    /** US-42: who raised the dispute, and the short reason they gave. Null when no dispute is open. */
+    @Column(name = "dispute_raised_by")
+    private Long disputeRaisedBy;
+
+    @Column(name = "dispute_reason", length = 500)
+    private String disputeReason;
+
+    @Column(name = "dispute_raised_at")
+    private Instant disputeRaisedAt;
+
+    /** US-42 AC2: the other side's account of the dispute. Null until they add it. */
+    @Column(name = "dispute_response", length = 500)
+    private String disputeResponse;
+
+    @Column(name = "dispute_responded_by")
+    private Long disputeRespondedBy;
+
+    @Column(name = "dispute_responded_at")
+    private Instant disputeRespondedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -97,6 +117,54 @@ public class Booking {
 
     public void setStatus(BookingStatus status) {
         this.status = status;
+    }
+
+    public Long getDisputeRaisedBy() {
+        return disputeRaisedBy;
+    }
+
+    public void setDisputeRaisedBy(Long disputeRaisedBy) {
+        this.disputeRaisedBy = disputeRaisedBy;
+    }
+
+    public String getDisputeReason() {
+        return disputeReason;
+    }
+
+    public void setDisputeReason(String disputeReason) {
+        this.disputeReason = disputeReason;
+    }
+
+    public Instant getDisputeRaisedAt() {
+        return disputeRaisedAt;
+    }
+
+    public void setDisputeRaisedAt(Instant disputeRaisedAt) {
+        this.disputeRaisedAt = disputeRaisedAt;
+    }
+
+    public String getDisputeResponse() {
+        return disputeResponse;
+    }
+
+    public void setDisputeResponse(String disputeResponse) {
+        this.disputeResponse = disputeResponse;
+    }
+
+    public Long getDisputeRespondedBy() {
+        return disputeRespondedBy;
+    }
+
+    public void setDisputeRespondedBy(Long disputeRespondedBy) {
+        this.disputeRespondedBy = disputeRespondedBy;
+    }
+
+    public Instant getDisputeRespondedAt() {
+        return disputeRespondedAt;
+    }
+
+    public void setDisputeRespondedAt(Instant disputeRespondedAt) {
+        this.disputeRespondedAt = disputeRespondedAt;
     }
 
     public Instant getCreatedAt() {

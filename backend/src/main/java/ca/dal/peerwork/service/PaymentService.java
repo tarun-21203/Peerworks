@@ -5,6 +5,7 @@ import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.application.ApplicationStatus;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotAcceptedException;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.DisputeConflictException;
 import ca.dal.peerwork.exception.DomainExceptions.NoHeldPaymentException;
 import ca.dal.peerwork.exception.DomainExceptions.PaymentDeclinedException;
 import ca.dal.peerwork.exception.DomainExceptions.PaymentNotAllowedException;
@@ -14,6 +15,8 @@ import ca.dal.peerwork.payment.PaymentRepository;
 import ca.dal.peerwork.payment.PaymentStatus;
 import ca.dal.peerwork.payment.dto.PayRequest;
 import ca.dal.peerwork.payment.dto.PaymentDto;
+import ca.dal.peerwork.project.BookingRepository;
+import ca.dal.peerwork.project.BookingStatus;
 import ca.dal.peerwork.user.User;
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -36,6 +39,7 @@ public class PaymentService {
 
     private final ApplicationRepository applicationRepository;
     private final PaymentRepository paymentRepository;
+    private final BookingRepository bookingRepository;
     private final PaymentGateway paymentGateway;
     private final NotificationService notificationService;
     private final PayoutService payoutService;
@@ -43,11 +47,13 @@ public class PaymentService {
     public PaymentService(
             ApplicationRepository applicationRepository,
             PaymentRepository paymentRepository,
+            BookingRepository bookingRepository,
             PaymentGateway paymentGateway,
             NotificationService notificationService,
             PayoutService payoutService) {
         this.applicationRepository = applicationRepository;
         this.paymentRepository = paymentRepository;
+        this.bookingRepository = bookingRepository;
         this.paymentGateway = paymentGateway;
         this.notificationService = notificationService;
         this.payoutService = payoutService;
@@ -102,7 +108,7 @@ public class PaymentService {
      * applicant. The release is the completion action: no separate "project complete" state
      * exists, the payment's RELEASED status records it. Only the poster can release, and only
      * once the applicant can be paid out; marking complete twice returns the released payment
-     * without notifying again.
+     * without notifying again. US-42 AC3: a dispute on the booking blocks the release.
      */
     public PaymentDto complete(Long userId, Long applicationId) {
         Application application = findApplication(applicationId);
@@ -114,6 +120,15 @@ public class PaymentService {
         Optional<Payment> existing = paymentRepository.findByApplicationId(application.getId());
         if (existing.isPresent() && existing.get().getStatus() == PaymentStatus.RELEASED) {
             return PaymentDto.from(existing.get());
+        }
+        // US-42 AC3: the payment stays held while a dispute is open; an administrator decides (US-47).
+        boolean disputed = bookingRepository
+                .findFirstByApplicationIdOrderByIdDesc(application.getId())
+                .map(booking -> booking.getStatus() == BookingStatus.IN_DISPUTE)
+                .orElse(false);
+        if (disputed) {
+            throw new DisputeConflictException(
+                    "The payment cannot be released while a dispute is open. An administrator must decide first.");
         }
         if (application.getStatus() != ApplicationStatus.ACCEPTED) {
             throw new ApplicationNotAcceptedException(application.getId());
