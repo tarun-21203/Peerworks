@@ -5,6 +5,7 @@ import type {
   Milestone,
   MilestoneInput,
   Project,
+  ProjectSummary,
   ProposeBookingInput,
   RaiseDisputeInput,
   RespondDisputeInput,
@@ -12,6 +13,12 @@ import type {
 
 /** US-32: the project a poster and their accepted applicant share, and its booking. */
 export const projectService = {
+  /** US-37: every project with a confirmed booking, as poster or applicant. */
+  async getMyProjects(): Promise<ProjectSummary[]> {
+    const res = await api.get<ApiResponse<ProjectSummary[]>>('/projects');
+    return res.data.data;
+  },
+
   async getProject(applicationId: number | string): Promise<Project> {
     const res = await api.get<ApiResponse<Project>>(`/applications/${applicationId}/project`);
     return res.data.data;
