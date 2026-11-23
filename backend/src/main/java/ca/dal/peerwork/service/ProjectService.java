@@ -51,8 +51,17 @@ public class ProjectService {
     static final String DISPUTE_RAISED = "DISPUTE_RAISED";
     static final String DISPUTE_RESPONDED = "DISPUTE_RESPONDED";
 
+    private static final String DISPUTE_RAISED_MESSAGE =
+            "%s raised a dispute about \"%s\". The payment stays held until an administrator decides.";
+    private static final String DISPUTE_RESPONDED_MESSAGE =
+            "%s added their account to the dispute about \"%s\".";
+
     private static final EnumSet<BookingStatus> LIVE =
             EnumSet.of(BookingStatus.PROPOSED, BookingStatus.CONFIRMED, BookingStatus.IN_DISPUTE);
+
+    /** Milestones are listed while the booking is confirmed or in dispute. */
+    private static final EnumSet<BookingStatus> MILESTONES_VISIBLE =
+            EnumSet.of(BookingStatus.CONFIRMED, BookingStatus.IN_DISPUTE);
 
     private final ApplicationRepository applicationRepository;
     private final BookingRepository bookingRepository;
@@ -92,14 +101,12 @@ public class ProjectService {
 
     /** The milestones stay visible while the booking is confirmed or in dispute. */
     private List<MilestoneDto> milestonesFor(Booking booking) {
-        if (booking == null
-                || (booking.getStatus() != BookingStatus.CONFIRMED
-                        && booking.getStatus() != BookingStatus.IN_DISPUTE)) {
+        if (booking == null || !MILESTONES_VISIBLE.contains(booking.getStatus())) {
             return List.of();
         }
-        return milestoneRepository.findByBookingIdOrderByDueDateAscIdAsc(booking.getId()).stream()
-                .map(ProjectService::toDto)
-                .toList();
+        List<Milestone> milestones =
+                milestoneRepository.findByBookingIdOrderByDueDateAscIdAsc(booking.getId());
+        return milestones.stream().map(ProjectService::toDto).toList();
     }
 
     // US-32: bookings
@@ -178,9 +185,8 @@ public class ProjectService {
         booking.setDisputeRaisedAt(Instant.now());
         Booking disputed = bookingRepository.save(booking);
         User other = isPoster(application, userId) ? application.getApplicant() : poster(application);
-        String message = actorName(application, userId) + " raised a dispute about \""
-                + application.getPosting().getTitle()
-                + "\". The payment stays held until an administrator decides.";
+        String message = String.format(
+                DISPUTE_RAISED_MESSAGE, actorName(application, userId), application.getPosting().getTitle());
         notificationService.createNotification(other, DISPUTE_RAISED, message, application.getId());
         return toDto(disputed);
     }
@@ -208,8 +214,8 @@ public class ProjectService {
         booking.setDisputeRespondedAt(Instant.now());
         Booking answered = bookingRepository.save(booking);
         User raiser = userById(application, booking.getDisputeRaisedBy());
-        String message = actorName(application, userId) + " added their account to the dispute about \""
-                + application.getPosting().getTitle() + "\".";
+        String message = String.format(
+                DISPUTE_RESPONDED_MESSAGE, actorName(application, userId), application.getPosting().getTitle());
         notificationService.createNotification(raiser, DISPUTE_RESPONDED, message, application.getId());
         return toDto(answered);
     }
