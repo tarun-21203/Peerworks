@@ -28,6 +28,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -67,8 +68,14 @@ class DisputeIntegrationTest {
     private User outsider;
     private Application accepted;
 
-    @BeforeEach
-    void setup() {
+    @AfterEach
+    void cleanAfter() {
+        // The milestone tests clean without deleting payments, so a held payment left behind
+        // here would break their cleanup with a foreign-key violation. Leave nothing.
+        clean();
+    }
+
+    private void clean() {
         milestoneRepository.deleteAll();
         payoutRepository.deleteAll();
         paymentRepository.deleteAll();
@@ -77,7 +84,11 @@ class DisputeIntegrationTest {
         applicationRepository.deleteAll();
         postingRepository.deleteAll();
         userRepository.deleteAll();
+    }
 
+    @BeforeEach
+    void setup() {
+        clean();
         poster = student("Sarah Chen", "sarah@dal.ca");
         applicant = student("John Doe", "john@dal.ca");
         outsider = student("Alex Kim", "alex@dal.ca");
