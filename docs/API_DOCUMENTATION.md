@@ -601,6 +601,8 @@ GET  /api/v1/applications/{applicationId}/project
 POST /api/v1/applications/{applicationId}/bookings
 POST /api/v1/bookings/{bookingId}/confirm
 POST /api/v1/bookings/{bookingId}/decline
+POST /api/v1/bookings/{bookingId}/dispute
+POST /api/v1/bookings/{bookingId}/dispute/respond
 ```
 
 Once a poster accepts an applicant, the two share a project. Only the poster and that accepted
@@ -629,8 +631,9 @@ gets `403`, an answered booking `409`, an unknown one `404`. Declining sends the
 `BOOKING_DECLINED` notification, and the poster can then send a new booking.
 
 Response data for `GET .../project`. `viewerRole` is `POSTER` or `APPLICANT`; `status` is
-`AWAITING_BOOKING` (no booking yet, or the last one was declined), `BOOKING_PROPOSED`, or
-`IN_PROGRESS` (booking confirmed); `booking` is the latest booking, or null:
+`AWAITING_BOOKING` (no booking yet, or the last one was declined), `BOOKING_PROPOSED`,
+`IN_PROGRESS` (booking confirmed), or `IN_DISPUTE` (a dispute about the held payment is open,
+US-42); `booking` is the latest booking, or null:
 
 ```json
 {
@@ -647,7 +650,13 @@ Response data for `GET .../project`. `viewerRole` is `POSTER` or `APPLICANT`; `s
     "dueDate": "2026-12-20",
     "amount": 120.00,
     "status": "CONFIRMED",
-    "createdAt": "2026-11-16T18:02:11Z"
+    "createdAt": "2026-11-16T18:02:11Z",
+    "disputeReason": null,
+    "disputeRaisedByRole": null,
+    "disputeRaisedAt": null,
+    "disputeResponse": null,
+    "disputeRespondedByRole": null,
+    "disputeRespondedAt": null
   },
   "milestones": [
     { "id": 11, "title": "Week 1 lesson plan", "dueDate": "2026-11-23", "status": "TO_DO" }
@@ -693,6 +702,45 @@ whose `relatedId` is the application id. Returns the updated milestone.
 Only the accepted applicant can do this: the poster or anyone else gets `403` and the
 milestone is unchanged. A milestone that is already awaiting confirmation gets `409`, with no
 second notification. An unknown milestone gets `404`.
+
+### Raise a Payment Dispute (US-42)
+
+```http
+POST /api/v1/bookings/{bookingId}/dispute
+POST /api/v1/bookings/{bookingId}/dispute/respond
+```
+
+Either party can raise a dispute about a held payment. The booking must be confirmed and the
+payment held: a booking that is only proposed, or a payment already released, gets `409`, as
+does a project with no held payment. The raiser sends a short reason (at most 500 characters;
+`fieldErrors.reason` when blank). The project status becomes `IN_DISPUTE`, the payment stays
+held, and the other party gets a `DISPUTE_RAISED` notification whose `relatedId` is the
+application id. Raising a second dispute returns the disputed booking with the first reason
+kept, and sends no second notification. Anyone who is not on the project gets `403`; an
+unknown booking gets `404`.
+
+```json
+{
+  "reason": "The work delivered was not what we agreed."
+}
+```
+
+The other side can then add their own account of the dispute (at most 500 characters;
+`fieldErrors.response` when blank), which the side that raised it sees on the project. Only
+the other side can respond (`409` for the raiser), only while the dispute is open (`409`
+otherwise), and only once (`409` for a second response). The raiser gets a
+`DISPUTE_RESPONDED` notification whose `relatedId` is the application id.
+
+```json
+{
+  "response": "The work matches the scope; the delay was the review step."
+}
+```
+
+While a dispute is open, the payment cannot be released (`POST .../payments/application/{id}/complete`
+returns `409`), and completing the project or cancelling the booking is not allowed either
+(US-36 and US-38 check the same `IN_DISPUTE` status). Resolution itself is US-47, not this
+story: nothing here closes a dispute.
 
 ## 10. Notification APIs
 

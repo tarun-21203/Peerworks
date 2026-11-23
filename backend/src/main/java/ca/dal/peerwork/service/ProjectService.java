@@ -186,7 +186,7 @@ public class ProjectService {
         Booking disputed = bookingRepository.save(booking);
         User other = isPoster(application, userId) ? application.getApplicant() : poster(application);
         String message = String.format(
-                DISPUTE_RAISED_MESSAGE, actorName(application, userId), application.getPosting().getTitle());
+                DISPUTE_RAISED_MESSAGE, actorName(application, userId), titleOf(application));
         notificationService.createNotification(other, DISPUTE_RAISED, message, application.getId());
         return toDto(disputed);
     }
@@ -215,7 +215,7 @@ public class ProjectService {
         Booking answered = bookingRepository.save(booking);
         User raiser = userById(application, booking.getDisputeRaisedBy());
         String message = String.format(
-                DISPUTE_RESPONDED_MESSAGE, actorName(application, userId), application.getPosting().getTitle());
+                DISPUTE_RESPONDED_MESSAGE, actorName(application, userId), titleOf(application));
         notificationService.createNotification(raiser, DISPUTE_RESPONDED, message, application.getId());
         return toDto(answered);
     }
@@ -242,6 +242,10 @@ public class ProjectService {
         return isApplicant(application, userId)
                 ? application.getApplicant().getName()
                 : poster(application).getName();
+    }
+
+    private static String titleOf(Application application) {
+        return application.getPosting().getTitle();
     }
 
     private User userById(Application application, Long userId) {
