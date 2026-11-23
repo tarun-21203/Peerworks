@@ -15,6 +15,7 @@ import ca.dal.peerwork.payment.PaymentRepository;
 import ca.dal.peerwork.payment.PaymentStatus;
 import ca.dal.peerwork.payment.dto.PayRequest;
 import ca.dal.peerwork.payment.dto.PaymentDto;
+import ca.dal.peerwork.project.Booking;
 import ca.dal.peerwork.project.BookingRepository;
 import ca.dal.peerwork.project.BookingStatus;
 import ca.dal.peerwork.user.User;
@@ -36,6 +37,10 @@ public class PaymentService {
 
     /** Notification type for a released payment; the related id is the application. */
     private static final String PAYMENT_RELEASED = "PAYMENT_RELEASED";
+
+    /** US-42 AC3: the payment stays held while a dispute is open. */
+    private static final String DISPUTE_OPEN_MESSAGE =
+            "The payment cannot be released while a dispute is open. An administrator must decide first.";
 
     private final ApplicationRepository applicationRepository;
     private final PaymentRepository paymentRepository;
@@ -122,14 +127,7 @@ public class PaymentService {
             return PaymentDto.from(existing.get());
         }
         // US-42 AC3: the payment stays held while a dispute is open; an administrator decides (US-47).
-        boolean disputed = bookingRepository
-                .findFirstByApplicationIdOrderByIdDesc(application.getId())
-                .map(booking -> booking.getStatus() == BookingStatus.IN_DISPUTE)
-                .orElse(false);
-        if (disputed) {
-            throw new DisputeConflictException(
-                    "The payment cannot be released while a dispute is open. An administrator must decide first.");
-        }
+        requireNoOpenDispute(application.getId());
         if (application.getStatus() != ApplicationStatus.ACCEPTED) {
             throw new ApplicationNotAcceptedException(application.getId());
         }
@@ -175,5 +173,14 @@ public class PaymentService {
     private Application findApplication(Long applicationId) {
         Optional<Application> found = applicationRepository.findById(applicationId);
         return found.orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+    }
+
+    /** US-42 AC3: the latest booking of the application must not be in dispute. */
+    private void requireNoOpenDispute(Long applicationId) {
+        Optional<Booking> latest = bookingRepository.findFirstByApplicationIdOrderByIdDesc(applicationId);
+        boolean disputed = latest.isPresent() && latest.get().getStatus() == BookingStatus.IN_DISPUTE;
+        if (disputed) {
+            throw new DisputeConflictException(DISPUTE_OPEN_MESSAGE);
+        }
     }
 }

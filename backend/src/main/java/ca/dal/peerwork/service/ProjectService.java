@@ -12,6 +12,7 @@ import ca.dal.peerwork.exception.DomainExceptions.DisputeConflictException;
 import ca.dal.peerwork.exception.DomainExceptions.MilestoneConflictException;
 import ca.dal.peerwork.exception.DomainExceptions.MilestoneNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.ProjectAccessDeniedException;
+import ca.dal.peerwork.payment.Payment;
 import ca.dal.peerwork.payment.PaymentRepository;
 import ca.dal.peerwork.payment.PaymentStatus;
 import ca.dal.peerwork.project.Booking;
@@ -31,6 +32,7 @@ import ca.dal.peerwork.user.User;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -75,14 +77,7 @@ public class ProjectService {
     public ProjectDto getProject(Long applicationId, Long userId) {
         Application application = requireProjectMember(applicationId, userId);
         Booking booking = latestBooking(applicationId);
-        List<MilestoneDto> milestones =
-                booking != null
-                                && (booking.getStatus() == BookingStatus.CONFIRMED
-                                        || booking.getStatus() == BookingStatus.IN_DISPUTE)
-                        ? milestoneRepository.findByBookingIdOrderByDueDateAscIdAsc(booking.getId()).stream()
-                                .map(ProjectService::toDto)
-                                .toList()
-                        : List.of();
+        List<MilestoneDto> milestones = milestonesFor(booking);
         return new ProjectDto(
                 application.getId(),
                 application.getPosting().getId(),
@@ -93,6 +88,18 @@ public class ProjectService {
                 projectStatus(booking),
                 booking == null ? null : toDto(booking),
                 milestones);
+    }
+
+    /** The milestones stay visible while the booking is confirmed or in dispute. */
+    private List<MilestoneDto> milestonesFor(Booking booking) {
+        if (booking == null
+                || (booking.getStatus() != BookingStatus.CONFIRMED
+                        && booking.getStatus() != BookingStatus.IN_DISPUTE)) {
+            return List.of();
+        }
+        return milestoneRepository.findByBookingIdOrderByDueDateAscIdAsc(booking.getId()).stream()
+                .map(ProjectService::toDto)
+                .toList();
     }
 
     // US-32: bookings
@@ -161,10 +168,7 @@ public class ProjectService {
         if (booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new DisputeConflictException("A dispute can only be raised on a confirmed booking.");
         }
-        boolean held = paymentRepository
-                .findByApplicationId(application.getId())
-                .map(payment -> payment.getStatus() == PaymentStatus.HELD)
-                .orElse(false);
+        boolean held = hasHeldPayment(application.getId());
         if (!held) {
             throw new DisputeConflictException("A dispute can only be raised on a held payment.");
         }
@@ -174,13 +178,10 @@ public class ProjectService {
         booking.setDisputeRaisedAt(Instant.now());
         Booking disputed = bookingRepository.save(booking);
         User other = isPoster(application, userId) ? application.getApplicant() : poster(application);
-        notificationService.createNotification(
-                other,
-                DISPUTE_RAISED,
-                actorName(application, userId) + " raised a dispute about \""
-                        + application.getPosting().getTitle()
-                        + "\". The payment stays held until an administrator decides.",
-                application.getId());
+        String message = actorName(application, userId) + " raised a dispute about \""
+                + application.getPosting().getTitle()
+                + "\". The payment stays held until an administrator decides.";
+        notificationService.createNotification(other, DISPUTE_RAISED, message, application.getId());
         return toDto(disputed);
     }
 
@@ -207,12 +208,9 @@ public class ProjectService {
         booking.setDisputeRespondedAt(Instant.now());
         Booking answered = bookingRepository.save(booking);
         User raiser = userById(application, booking.getDisputeRaisedBy());
-        notificationService.createNotification(
-                raiser,
-                DISPUTE_RESPONDED,
-                actorName(application, userId) + " added their account to the dispute about \""
-                        + application.getPosting().getTitle() + "\".",
-                application.getId());
+        String message = actorName(application, userId) + " added their account to the dispute about \""
+                + application.getPosting().getTitle() + "\".";
+        notificationService.createNotification(raiser, DISPUTE_RESPONDED, message, application.getId());
         return toDto(answered);
     }
 
@@ -226,6 +224,12 @@ public class ProjectService {
             throw new DisputeConflictException(
                     "This project is in dispute. Nothing can change until an administrator decides.");
         }
+    }
+
+    /** US-42 AC1: the payment of the application must be held before it can be disputed. */
+    private boolean hasHeldPayment(Long applicationId) {
+        Optional<Payment> payment = paymentRepository.findByApplicationId(applicationId);
+        return payment.isPresent() && payment.get().getStatus() == PaymentStatus.HELD;
     }
 
     private String actorName(Application application, Long userId) {
