@@ -39,6 +39,8 @@ public class ProjectService {
     static final String BOOKING_PROPOSED = "BOOKING_PROPOSED";
     static final String BOOKING_DECLINED = "BOOKING_DECLINED";
     static final String MILESTONE_DONE = "MILESTONE_DONE";
+    static final String MILESTONE_CONFIRMED = "MILESTONE_CONFIRMED";
+    static final String MILESTONE_SENT_BACK = "MILESTONE_SENT_BACK";
 
     private static final EnumSet<BookingStatus> LIVE = EnumSet.of(BookingStatus.PROPOSED, BookingStatus.CONFIRMED);
 
@@ -169,6 +171,7 @@ public class ProjectService {
             throw new MilestoneConflictException("This milestone is already marked done.");
         }
         milestone.setStatus(MilestoneStatus.AWAITING_CONFIRMATION);
+        milestone.setSendBackNote(null);
         notificationService.createNotification(
                 poster(application),
                 MILESTONE_DONE,
@@ -176,6 +179,50 @@ public class ProjectService {
                         + "\" done. It is ready for you to check.",
                 application.getId());
         return toDto(milestone);
+    }
+
+    // US-35: the poster confirms or sends back a finished milestone
+
+    /** AC1/AC3: only the poster confirms an awaiting milestone; it is complete and the applicant hears. */
+    public MilestoneDto confirmMilestone(Long milestoneId, Long userId) {
+        Milestone milestone = awaitingMilestoneForPoster(milestoneId, userId);
+        milestone.setStatus(MilestoneStatus.COMPLETE);
+        Application application = milestone.getBooking().getApplication();
+        notificationService.createNotification(
+                application.getApplicant(),
+                MILESTONE_CONFIRMED,
+                poster(application).getName() + " confirmed \"" + milestone.getTitle() + "\" as complete.",
+                application.getId());
+        return toDto(milestone);
+    }
+
+    /** AC2/AC3: only the poster sends an awaiting milestone back to do, with a note the applicant reads. */
+    public MilestoneDto sendBackMilestone(Long milestoneId, String note, Long userId) {
+        Milestone milestone = awaitingMilestoneForPoster(milestoneId, userId);
+        String trimmed = note.trim();
+        milestone.setStatus(MilestoneStatus.TO_DO);
+        milestone.setSendBackNote(trimmed);
+        Application application = milestone.getBooking().getApplication();
+        notificationService.createNotification(
+                application.getApplicant(),
+                MILESTONE_SENT_BACK,
+                poster(application).getName() + " sent \"" + milestone.getTitle() + "\" back: " + trimmed,
+                application.getId());
+        return toDto(milestone);
+    }
+
+    private Milestone awaitingMilestoneForPoster(Long milestoneId, Long userId) {
+        Milestone milestone = milestoneRepository.findByIdForUpdate(milestoneId)
+                .orElseThrow(() -> new MilestoneNotFoundException(milestoneId));
+        Application application = milestone.getBooking().getApplication();
+        requireMember(application, userId);
+        if (!isPoster(application, userId)) {
+            throw new ProjectAccessDeniedException();
+        }
+        if (milestone.getStatus() != MilestoneStatus.AWAITING_CONFIRMATION) {
+            throw new MilestoneConflictException("Only a milestone that is awaiting confirmation can be checked.");
+        }
+        return milestone;
     }
 
     /** Locks the row, so an edit or removal cannot slip in while it is being marked done. */
@@ -257,6 +304,10 @@ public class ProjectService {
 
     static MilestoneDto toDto(Milestone milestone) {
         return new MilestoneDto(
-                milestone.getId(), milestone.getTitle(), milestone.getDueDate(), milestone.getStatus().name());
+                milestone.getId(),
+                milestone.getTitle(),
+                milestone.getDueDate(),
+                milestone.getStatus().name(),
+                milestone.getSendBackNote());
     }
 }

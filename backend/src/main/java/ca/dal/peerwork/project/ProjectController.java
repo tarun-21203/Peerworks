@@ -6,6 +6,7 @@ import ca.dal.peerwork.project.dto.MilestoneDto;
 import ca.dal.peerwork.project.dto.MilestoneRequest;
 import ca.dal.peerwork.project.dto.ProjectDto;
 import ca.dal.peerwork.project.dto.ProposeBookingRequest;
+import ca.dal.peerwork.project.dto.SendBackMilestoneRequest;
 import ca.dal.peerwork.service.ProjectService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -86,6 +87,25 @@ public class ProjectController {
             @PathVariable Long milestoneId, @AuthenticationPrincipal Long currentUserId) {
         return ResponseEntity.ok(ApiResponse.success(
                 "Milestone marked done", projectService.markMilestoneDone(milestoneId, currentUserId)));
+    }
+
+    /** US-35 AC1: the poster confirms a finished milestone. */
+    @PostMapping("/milestones/{milestoneId}/confirm")
+    public ResponseEntity<ApiResponse<MilestoneDto>> confirmMilestone(
+            @PathVariable Long milestoneId, @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Milestone confirmed", projectService.confirmMilestone(milestoneId, currentUserId)));
+    }
+
+    /** US-35 AC2: the poster sends a finished milestone back with a note. */
+    @PostMapping("/milestones/{milestoneId}/send-back")
+    public ResponseEntity<ApiResponse<MilestoneDto>> sendBackMilestone(
+            @PathVariable Long milestoneId,
+            @Valid @RequestBody SendBackMilestoneRequest request,
+            @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Milestone sent back",
+                projectService.sendBackMilestone(milestoneId, request.note(), currentUserId)));
     }
 
     @DeleteMapping("/milestones/{milestoneId}")

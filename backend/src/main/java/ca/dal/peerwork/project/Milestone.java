@@ -39,6 +39,10 @@ public class Milestone {
     @Column(nullable = false, length = 30)
     private MilestoneStatus status = MilestoneStatus.TO_DO;
 
+    /** US-35: why the poster sent it back; cleared when it is marked done again. */
+    @Column(name = "send_back_note", length = 500)
+    private String sendBackNote;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -94,5 +98,13 @@ public class Milestone {
 
     public void setStatus(MilestoneStatus status) {
         this.status = status;
+    }
+
+    public String getSendBackNote() {
+        return sendBackNote;
+    }
+
+    public void setSendBackNote(String sendBackNote) {
+        this.sendBackNote = sendBackNote;
     }
 }
