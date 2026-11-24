@@ -189,6 +189,17 @@ describe('MyApplicationsPage (US-15)', () => {
     expect(within(await cardFor('Declined job')).queryByRole('link', { name: /@/ })).toBeNull();
   });
 
+  // US-32: the accepted applicant reaches the project to answer the booking.
+  it('an accepted application opens its project', async () => {
+    renderPage();
+
+    const card = await cardFor('Accepted job');
+    expect(within(await cardFor('Pending job')).queryByRole('link', { name: 'Open project' })).toBeNull();
+    await userEvent.click(within(card).getByRole('link', { name: 'Open project' }));
+
+    expect(await screen.findByText('Now at /applications/2/project')).toBeInTheDocument();
+  });
+
   it('clicking an application opens its posting', async () => {
     renderPage();
 

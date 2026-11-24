@@ -112,3 +112,19 @@ export function getDomainColor(domain: string): DomainColorConfig {
     badgeText: '#4B5563',
   };
 }
+
+/** A calendar date from the API ("2026-12-20"), shown in the reader's locale without shifting the day. */
+export function formatCalendarDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+/** Today (or any moment) as the reader's local calendar day, "2026-11-16", for date inputs. */
+export function localIsoDate(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}

@@ -1,0 +1,173 @@
+package ca.dal.peerwork.project;
+
+import ca.dal.peerwork.application.Application;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.PreUpdate;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+
+/** US-32: the agreed work between a poster and the applicant they accepted. */
+@Entity
+@Table(name = "bookings")
+public class Booking {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "application_id", nullable = false)
+    private Application application;
+
+    @Column(columnDefinition = "TEXT", nullable = false)
+    private String scope;
+
+    @Column(name = "due_date", nullable = false)
+    private LocalDate dueDate;
+
+    /** Null when the two are not paying through PeerWork. */
+    @Column(precision = 10, scale = 2)
+    private BigDecimal amount;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private BookingStatus status = BookingStatus.PROPOSED;
+
+    /** US-42: who raised the dispute, and the short reason they gave. Null when no dispute is open. */
+    @Column(name = "dispute_raised_by")
+    private Long disputeRaisedBy;
+
+    @Column(name = "dispute_reason", length = 500)
+    private String disputeReason;
+
+    @Column(name = "dispute_raised_at")
+    private Instant disputeRaisedAt;
+
+    /** US-42 AC2: the other side's account of the dispute. Null until they add it. */
+    @Column(name = "dispute_response", length = 500)
+    private String disputeResponse;
+
+    @Column(name = "dispute_responded_by")
+    private Long disputeRespondedBy;
+
+    @Column(name = "dispute_responded_at")
+    private Instant disputeRespondedAt;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
+
+    @Column(name = "updated_at", nullable = false)
+    private Instant updatedAt;
+
+    protected Booking() {}
+
+    public Booking(Application application, String scope, LocalDate dueDate, BigDecimal amount) {
+        this.application = application;
+        this.scope = scope;
+        this.dueDate = dueDate;
+        this.amount = amount;
+    }
+
+    @PrePersist
+    void onCreate() {
+        createdAt = Instant.now();
+        updatedAt = createdAt;
+    }
+
+    @PreUpdate
+    void onUpdate() {
+        updatedAt = Instant.now();
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Application getApplication() {
+        return application;
+    }
+
+    public String getScope() {
+        return scope;
+    }
+
+    public LocalDate getDueDate() {
+        return dueDate;
+    }
+
+    public BigDecimal getAmount() {
+        return amount;
+    }
+
+    public BookingStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(BookingStatus status) {
+        this.status = status;
+    }
+
+    public Long getDisputeRaisedBy() {
+        return disputeRaisedBy;
+    }
+
+    public void setDisputeRaisedBy(Long disputeRaisedBy) {
+        this.disputeRaisedBy = disputeRaisedBy;
+    }
+
+    public String getDisputeReason() {
+        return disputeReason;
+    }
+
+    public void setDisputeReason(String disputeReason) {
+        this.disputeReason = disputeReason;
+    }
+
+    public Instant getDisputeRaisedAt() {
+        return disputeRaisedAt;
+    }
+
+    public void setDisputeRaisedAt(Instant disputeRaisedAt) {
+        this.disputeRaisedAt = disputeRaisedAt;
+    }
+
+    public String getDisputeResponse() {
+        return disputeResponse;
+    }
+
+    public void setDisputeResponse(String disputeResponse) {
+        this.disputeResponse = disputeResponse;
+    }
+
+    public Long getDisputeRespondedBy() {
+        return disputeRespondedBy;
+    }
+
+    public void setDisputeRespondedBy(Long disputeRespondedBy) {
+        this.disputeRespondedBy = disputeRespondedBy;
+    }
+
+    public Instant getDisputeRespondedAt() {
+        return disputeRespondedAt;
+    }
+
+    public void setDisputeRespondedAt(Instant disputeRespondedAt) {
+        this.disputeRespondedAt = disputeRespondedAt;
+    }
+
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+}

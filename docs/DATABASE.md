@@ -39,6 +39,12 @@ Stores the core account and authentication information for each PeerWork user.
 | `role` | User role such as `STUDENT` or `ADMIN` |
 | `created_at` | Account creation timestamp |
 | `updated_at` | Last account update timestamp |
+| `suspended_at` | When an administrator suspended the account; `NULL` while active (US-46, V13) |
+| `suspension_reason` | The administrator's short reason, up to 500 characters; `NULL` while active (US-46, V13) |
+
+A suspended user cannot log in, and their open postings are left out of the
+feed until an administrator reinstates them, which clears both columns.
+Administrators cannot be suspended.
 
 Relationships:
 

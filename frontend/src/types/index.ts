@@ -109,6 +109,66 @@ export interface Application {
   completedAt: string | null;
 }
 
+/** US-32: the agreed work the poster sends to the applicant they accepted. */
+export interface Booking {
+  id: number;
+  scope: string;
+  dueDate: string;
+  // null when the two are not paying through PeerWork.
+  amount: number | null;
+  status: 'PROPOSED' | 'CONFIRMED' | 'DECLINED' | 'IN_DISPUTE';
+  createdAt: string;
+  // US-42: the dispute about a held payment; null when no dispute is open.
+  disputeReason: string | null;
+  disputeRaisedByRole: 'POSTER' | 'APPLICANT' | null;
+  disputeRaisedAt: string | null;
+  disputeResponse: string | null;
+  disputeRespondedByRole: 'POSTER' | 'APPLICANT' | null;
+  disputeRespondedAt: string | null;
+}
+
+export interface ProposeBookingInput {
+  scope: string;
+  dueDate: string;
+  amount?: number;
+}
+
+/** US-42: raising a dispute, or adding an account to one. */
+export interface RaiseDisputeInput {
+  reason: string;
+}
+
+export interface RespondDisputeInput {
+  response: string;
+}
+
+/** US-32: the project a poster and their accepted applicant share. */
+export interface Project {
+  applicationId: number;
+  postingId: number;
+  postingTitle: string;
+  posterName: string;
+  applicantName: string;
+  viewerRole: 'POSTER' | 'APPLICANT';
+  status: 'AWAITING_BOOKING' | 'BOOKING_PROPOSED' | 'IN_PROGRESS' | 'IN_DISPUTE';
+  booking: Booking | null;
+  // US-33: the confirmed booking's milestones, soonest due first.
+  milestones: Milestone[];
+}
+
+/** US-33: one dated step of the agreed work. */
+export interface Milestone {
+  id: number;
+  title: string;
+  dueDate: string;
+  status: 'TO_DO' | 'AWAITING_CONFIRMATION';
+}
+
+export interface MilestoneInput {
+  title: string;
+  dueDate: string;
+}
+
 export interface ApplyPostingInput {
   shortNote: string;
 }

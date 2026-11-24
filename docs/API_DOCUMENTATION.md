@@ -130,6 +130,25 @@ Response:
 `profileComplete` is `true` once the user has an active profile (department
 and at least one interest, see Profile APIs).
 
+A suspended account (US-46) gets `403 Forbidden` once the password is
+correct; a wrong password still gets the usual `401`, so suspension is never
+revealed to someone without the password. `adminEmails` lists every
+administrator to contact, and `reason` is the reason the administrator gave
+when suspending:
+
+```json
+{
+  "timestamp": "2026-11-18T22:00:00Z",
+  "status": 403,
+  "error": "Forbidden",
+  "message": "Your account has been suspended. Please contact admin.",
+  "path": "/api/v1/auth/login",
+  "code": "ACCOUNT_SUSPENDED",
+  "adminEmails": ["chauhan@dal.ca", "tarun@dal.ca"],
+  "reason": "Spam postings"
+}
+```
+
 ### Current User
 
 ```http
@@ -603,6 +622,154 @@ Response data:
 ]
 ```
 
+### Project and Booking (US-32)
+
+```http
+GET  /api/v1/applications/{applicationId}/project
+POST /api/v1/applications/{applicationId}/bookings
+POST /api/v1/bookings/{bookingId}/confirm
+POST /api/v1/bookings/{bookingId}/decline
+POST /api/v1/bookings/{bookingId}/dispute
+POST /api/v1/bookings/{bookingId}/dispute/respond
+```
+
+Once a poster accepts an applicant, the two share a project. Only the poster and that accepted
+applicant can see it; anyone else (including a declined applicant) gets `403 Forbidden`, and
+an unknown application gets `404 Not Found`.
+
+The poster sends a booking with the agreed work (`201 Created`). `amount` is optional: send it
+only when paying through PeerWork. Nothing is charged; the amount is a record of what was agreed.
+
+```json
+{
+  "scope": "Weekly tutoring for 4 weeks",
+  "dueDate": "2026-12-20",
+  "amount": 120.00
+}
+```
+
+`scope` and `dueDate` are required (`fieldErrors.scope`, `fieldErrors.dueDate`); `dueDate`
+cannot be in the past and `amount`, when sent, must be positive with at most two decimals.
+Only the poster can send one (`403`), only on an accepted application (`400`), and only while
+no other booking is waiting for an answer or confirmed (`409`). The applicant gets a
+`BOOKING_PROPOSED` notification whose `relatedId` is the application id.
+
+The accepted applicant confirms or declines a booking that is waiting for an answer; anyone else
+gets `403`, an answered booking `409`, an unknown one `404`. Declining sends the poster a
+`BOOKING_DECLINED` notification, and the poster can then send a new booking.
+
+Response data for `GET .../project`. `viewerRole` is `POSTER` or `APPLICANT`; `status` is
+`AWAITING_BOOKING` (no booking yet, or the last one was declined), `BOOKING_PROPOSED`,
+`IN_PROGRESS` (booking confirmed), or `IN_DISPUTE` (a dispute about the held payment is open,
+US-42); `booking` is the latest booking, or null:
+
+```json
+{
+  "applicationId": 7,
+  "postingId": 3,
+  "postingTitle": "Tutor for CSCI 2110",
+  "posterName": "Sarah Chen",
+  "applicantName": "John Doe",
+  "viewerRole": "APPLICANT",
+  "status": "IN_PROGRESS",
+  "booking": {
+    "id": 5,
+    "scope": "Weekly tutoring for 4 weeks",
+    "dueDate": "2026-12-20",
+    "amount": 120.00,
+    "status": "CONFIRMED",
+    "createdAt": "2026-11-16T18:02:11Z",
+    "disputeReason": null,
+    "disputeRaisedByRole": null,
+    "disputeRaisedAt": null,
+    "disputeResponse": null,
+    "disputeRespondedByRole": null,
+    "disputeRespondedAt": null
+  },
+  "milestones": [
+    { "id": 11, "title": "Week 1 lesson plan", "dueDate": "2026-11-23", "status": "TO_DO" }
+  ]
+}
+```
+
+### Milestones (US-33)
+
+```http
+POST   /api/v1/applications/{applicationId}/milestones
+PUT    /api/v1/milestones/{milestoneId}
+DELETE /api/v1/milestones/{milestoneId}
+```
+
+Once the booking is confirmed, either the poster or the accepted applicant can break the work
+into milestones. `POST` returns `201 Created` with the new milestone, which starts as `TO_DO`;
+`PUT` returns the changed milestone and `DELETE` returns `200` with no data. The project view
+lists `milestones` soonest due first (empty until the booking is confirmed).
+
+```json
+{
+  "title": "Week 1 lesson plan",
+  "dueDate": "2026-11-23"
+}
+```
+
+`title` (at most 200 characters) and `dueDate` are required (`fieldErrors.title`,
+`fieldErrors.dueDate`); nothing is saved without them. Adding before the booking is confirmed
+gets `400`. Only a milestone that is still `TO_DO` can be edited or removed (`409` otherwise).
+Anyone who is not on the project gets `403`; an unknown milestone gets `404`.
+
+### Mark a Milestone Done (US-34)
+
+```http
+POST /api/v1/milestones/{milestoneId}/done
+```
+
+The accepted applicant marks a `TO_DO` milestone done. It becomes `AWAITING_CONFIRMATION`
+(and can no longer be edited or removed), and the poster gets a `MILESTONE_DONE` notification
+whose `relatedId` is the application id. Returns the updated milestone.
+
+Only the accepted applicant can do this: the poster or anyone else gets `403` and the
+milestone is unchanged. A milestone that is already awaiting confirmation gets `409`, with no
+second notification. An unknown milestone gets `404`.
+
+### Raise a Payment Dispute (US-42)
+
+```http
+POST /api/v1/bookings/{bookingId}/dispute
+POST /api/v1/bookings/{bookingId}/dispute/respond
+```
+
+Either party can raise a dispute about a held payment. The booking must be confirmed and the
+payment held: a booking that is only proposed, or a payment already released, gets `409`, as
+does a project with no held payment. The raiser sends a short reason (at most 500 characters;
+`fieldErrors.reason` when blank). The project status becomes `IN_DISPUTE`, the payment stays
+held, and the other party gets a `DISPUTE_RAISED` notification whose `relatedId` is the
+application id. Raising a second dispute returns the disputed booking with the first reason
+kept, and sends no second notification. Anyone who is not on the project gets `403`; an
+unknown booking gets `404`.
+
+```json
+{
+  "reason": "The work delivered was not what we agreed."
+}
+```
+
+The other side can then add their own account of the dispute (at most 500 characters;
+`fieldErrors.response` when blank), which the side that raised it sees on the project. Only
+the other side can respond (`409` for the raiser), only while the dispute is open (`409`
+otherwise), and only once (`409` for a second response). The raiser gets a
+`DISPUTE_RESPONDED` notification whose `relatedId` is the application id.
+
+```json
+{
+  "response": "The work matches the scope; the delay was the review step."
+}
+```
+
+While a dispute is open, the payment cannot be released (`POST .../payments/application/{id}/complete`
+returns `409`), and completing the project or cancelling the booking is not allowed either
+(US-36 and US-38 check the same `IN_DISPUTE` status). Resolution itself is US-47, not this
+story: nothing here closes a dispute.
+
 ## 10. Notification APIs
 
 | Method | Endpoint | Purpose |
@@ -621,6 +788,8 @@ Each notification has a `type`, and `relatedId` points to the item it is about:
 | `APPLICATION_ACCEPTED` | The poster accepts the recipient's application (US-22) | Posting id |
 | `APPLICATION_NOT_SELECTED` | The poster declines the recipient's application, or accepts another applicant while it is still pending (US-22) | Posting id |
 | `NEW_MESSAGE` | The other person in a conversation sends the recipient a message (US-31) | Application id |
+| `ACCOUNT_SUSPENDED` | An administrator suspends the recipient's account (US-46) | None |
+| `ACCOUNT_REINSTATED` | An administrator reinstates the recipient's account (US-46) | None |
 
 ### New-Message Notifications (US-31)
 
@@ -682,6 +851,8 @@ ROLE_ADMIN
 | `GET` | `/api/v1/admin/users` | View all users |
 | `GET` | `/api/v1/admin/postings` | View all postings |
 | `GET` | `/api/v1/admin/dashboard` | Dashboard statistics |
+| `POST` | `/api/v1/admin/users/{userId}/suspend` | Suspend a user with a short reason (US-46) |
+| `POST` | `/api/v1/admin/users/{userId}/reinstate` | Reinstate a suspended user (US-46) |
 
 Example dashboard response data:
 
@@ -694,6 +865,62 @@ Example dashboard response data:
   "totalMatches": 35
 }
 ```
+
+### Suspend and Reinstate a User (US-46)
+
+```http
+POST /api/v1/admin/users/{userId}/suspend
+```
+
+Request (`reason` is required, at most 500 characters):
+
+```json
+{
+  "reason": "Spam postings"
+}
+```
+
+Response: the updated user row, as in `GET /api/v1/admin/users`.
+`suspendedAt` and `suspensionReason` are only present while suspended:
+
+```json
+{
+  "id": 7,
+  "name": "Student Name",
+  "email": "student@dal.ca",
+  "role": "STUDENT",
+  "emailVerified": true,
+  "createdAt": "2026-10-14T12:00:00Z",
+  "suspended": true,
+  "suspendedAt": "2026-11-18T22:00:00Z",
+  "suspensionReason": "Spam postings"
+}
+```
+
+```http
+POST /api/v1/admin/users/{userId}/reinstate
+```
+
+No request body. Response: the updated user row with `"suspended": false`.
+
+While a user is suspended:
+
+- Login returns `403` with `code: ACCOUNT_SUSPENDED`, every admin's email and the reason (see Login).
+- Their existing session is refused on its next request with the same body,
+  except for the Notification APIs and logout (see Suspended Accounts).
+- Their open postings leave `GET /api/v1/postings`, including search, filters
+  and the interest feed. Reinstating brings them back.
+- They get an `ACCOUNT_SUSPENDED` notification that includes the reason
+  ("Your account has been suspended. Please contact admin. Reason: Spam postings");
+  reinstating sends `ACCOUNT_REINSTATED`.
+
+| Case | Status |
+|---|---|
+| Blank reason, or longer than 500 characters | `400` |
+| The user is an administrator, including the one asking | `403` |
+| Student or anonymous caller | `403` / `401` |
+| No such user | `404` |
+| Suspending a suspended user, or reinstating an active one | `409` |
 
 ## 12. Complete API Map
 
@@ -730,6 +957,9 @@ Example dashboard response data:
 │   ├── GET /my
 │   ├── POST /{id}/accept
 │   ├── POST /{id}/decline
+│   ├── GET /{id}/project
+│   ├── POST /{id}/bookings
+│   ├── POST /{id}/milestones
 │   ├── POST /{id}/complete
 │   └── /{id}/messages
 │       ├── GET /
@@ -743,6 +973,15 @@ Example dashboard response data:
 │   ├── POST /applications/{applicationId}
 │   └── GET /users/{userId}
 │
+├── bookings
+│   ├── POST /{id}/confirm
+│   └── POST /{id}/decline
+│
+├── milestones
+│   ├── PUT /{id}
+│   ├── DELETE /{id}
+│   └── POST /{id}/done
+│
 ├── conversations
 │   └── GET /
 │
@@ -754,6 +993,8 @@ Example dashboard response data:
 │
 └── admin
     ├── GET /users
+    ├── POST /users/{id}/suspend
+    ├── POST /users/{id}/reinstate
     ├── GET /postings
     └── GET /dashboard
 ```
@@ -812,6 +1053,24 @@ ROLE_ADMIN?
  ├── YES → Allow
  └── NO  → 403 Forbidden
 ```
+
+### Suspended Accounts (US-46)
+
+A session is checked on every request, so a user suspended while logged in
+loses access straight away rather than when the token expires:
+
+```text
+Request with a valid token
+ ↓
+Account suspended?
+ ├── NO  → Allow
+ └── YES → Notification APIs or POST /auth/logout?
+           ├── YES → Allow (to read the suspension notice and log out)
+           └── NO  → 403 with code ACCOUNT_SUSPENDED and adminEmails
+```
+
+The frontend checks `GET /api/v1/auth/me` every 5 seconds while signed in,
+so the suspended popup appears even on an idle screen.
 
 ## 15. Standard Response Format
 

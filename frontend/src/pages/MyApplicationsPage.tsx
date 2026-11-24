@@ -424,11 +424,24 @@ function ApplicationCard({ application, payment }: { application: Application; p
             </Link>
           </Box>
         )}
-        {application.status === 'ACCEPTED' && application.completedAt && (
-          <ReviewForm
-            applicationId={application.id}
-            revieweeName={application.posterName || 'the poster'}
-          />
+
+        {/* US-32: the accepted applicant answers the booking and follows the work on the project */}
+        {application.status === 'ACCEPTED' && (
+          <Button
+            component={RouterLink}
+            to={`/applications/${application.id}/project`}
+            variant="contained"
+            disableElevation
+            sx={{
+              borderRadius: '8px',
+              textTransform: 'none',
+              fontWeight: 600,
+              backgroundColor: '#1B4D3E',
+              '&:hover': { backgroundColor: '#163F33' },
+            }}
+          >
+            Open project
+          </Button>
         )}
       </CardContent>
     </Card>

@@ -1,0 +1,121 @@
+package ca.dal.peerwork.project;
+
+import ca.dal.peerwork.common.ApiResponse;
+import ca.dal.peerwork.project.dto.BookingDto;
+import ca.dal.peerwork.project.dto.MilestoneDto;
+import ca.dal.peerwork.project.dto.MilestoneRequest;
+import ca.dal.peerwork.project.dto.ProjectDto;
+import ca.dal.peerwork.project.dto.ProposeBookingRequest;
+import ca.dal.peerwork.project.dto.RaiseDisputeRequest;
+import ca.dal.peerwork.project.dto.RespondDisputeRequest;
+import ca.dal.peerwork.service.ProjectService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/** US-32: the project a poster and their accepted applicant share, and its booking. */
+@RestController
+@RequestMapping("/api/v1")
+public class ProjectController {
+
+    private final ProjectService projectService;
+
+    public ProjectController(ProjectService projectService) {
+        this.projectService = projectService;
+    }
+
+    @GetMapping("/applications/{applicationId}/project")
+    public ResponseEntity<ApiResponse<ProjectDto>> getProject(
+            @PathVariable Long applicationId, @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(projectService.getProject(applicationId, currentUserId)));
+    }
+
+    @PostMapping("/applications/{applicationId}/bookings")
+    public ResponseEntity<ApiResponse<BookingDto>> proposeBooking(
+            @PathVariable Long applicationId,
+            @Valid @RequestBody ProposeBookingRequest request,
+            @AuthenticationPrincipal Long currentUserId) {
+        BookingDto booking = projectService.proposeBooking(applicationId, request, currentUserId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Booking sent", booking));
+    }
+
+    @PostMapping("/bookings/{bookingId}/confirm")
+    public ResponseEntity<ApiResponse<BookingDto>> confirmBooking(
+            @PathVariable Long bookingId, @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Booking confirmed", projectService.confirmBooking(bookingId, currentUserId)));
+    }
+
+    @PostMapping("/bookings/{bookingId}/decline")
+    public ResponseEntity<ApiResponse<BookingDto>> declineBooking(
+            @PathVariable Long bookingId, @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Booking declined", projectService.declineBooking(bookingId, currentUserId)));
+    }
+
+    // US-42: a dispute about a held payment
+
+    /** AC1: either party raises a dispute with a short reason; the payment stays held. */
+    @PostMapping("/bookings/{bookingId}/dispute")
+    public ResponseEntity<ApiResponse<BookingDto>> raiseDispute(
+            @PathVariable Long bookingId,
+            @Valid @RequestBody RaiseDisputeRequest request,
+            @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Dispute raised", projectService.raiseDispute(bookingId, request, currentUserId)));
+    }
+
+    /** AC2: the other side adds their own account to an open dispute. */
+    @PostMapping("/bookings/{bookingId}/dispute/respond")
+    public ResponseEntity<ApiResponse<BookingDto>> respondToDispute(
+            @PathVariable Long bookingId,
+            @Valid @RequestBody RespondDisputeRequest request,
+            @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Response added", projectService.respondToDispute(bookingId, request, currentUserId)));
+    }
+
+    // US-33: milestones of the confirmed booking
+
+    @PostMapping("/applications/{applicationId}/milestones")
+    public ResponseEntity<ApiResponse<MilestoneDto>> addMilestone(
+            @PathVariable Long applicationId,
+            @Valid @RequestBody MilestoneRequest request,
+            @AuthenticationPrincipal Long currentUserId) {
+        MilestoneDto milestone = projectService.addMilestone(applicationId, request, currentUserId);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Milestone added", milestone));
+    }
+
+    @PutMapping("/milestones/{milestoneId}")
+    public ResponseEntity<ApiResponse<MilestoneDto>> updateMilestone(
+            @PathVariable Long milestoneId,
+            @Valid @RequestBody MilestoneRequest request,
+            @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Milestone updated", projectService.updateMilestone(milestoneId, request, currentUserId)));
+    }
+
+    /** US-34: the accepted applicant marks a milestone done for the poster to check. */
+    @PostMapping("/milestones/{milestoneId}/done")
+    public ResponseEntity<ApiResponse<MilestoneDto>> markMilestoneDone(
+            @PathVariable Long milestoneId, @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Milestone marked done", projectService.markMilestoneDone(milestoneId, currentUserId)));
+    }
+
+    @DeleteMapping("/milestones/{milestoneId}")
+    public ResponseEntity<ApiResponse<Void>> deleteMilestone(
+            @PathVariable Long milestoneId, @AuthenticationPrincipal Long currentUserId) {
+        projectService.deleteMilestone(milestoneId, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("Milestone removed", null));
+    }
+}

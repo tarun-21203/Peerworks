@@ -4,6 +4,7 @@ import { Box } from '@mui/material';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import AdminRoute from './auth/AdminRoute';
 import ProtectedRoute from './auth/ProtectedRoute';
+import SuspendedSessionGuard from './auth/SuspendedSessionGuard';
 import { afterLoginPath } from './auth/redirect';
 import Layout from './components/Layout';
 import AdminHomePage from './pages/admin/AdminHomePage';
@@ -14,6 +15,7 @@ import AdminUserPostingsPage from './pages/admin/AdminUserPostingsPage';
 import AdminUsersPage from './pages/admin/AdminUsersPage';
 import BrowsePostingsPage from './pages/BrowsePostingsPage';
 import ConversationPage from './pages/ConversationPage';
+import ProjectPage from './pages/ProjectPage';
 import CreatePostingPage from './pages/CreatePostingPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
 import LandingPage from './pages/LandingPage';
@@ -65,6 +67,8 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        {/* US-46: takes over the screen if the account is suspended mid-session */}
+        <SuspendedSessionGuard />
         <Routes>
           {/* Public: landing + auth screens */}
           <Route path="/" element={<RootRoute />} />
@@ -164,6 +168,16 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <ConversationPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* US-32: the project the poster shares with the applicant they accepted */}
+          <Route
+            path="/applications/:applicationId/project"
+            element={
+              <ProtectedRoute>
+                <ProjectPage />
               </ProtectedRoute>
             }
           />

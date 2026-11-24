@@ -42,6 +42,11 @@ function linkFor({ type, relatedId }: NotificationItem): string | null {
       return relatedId != null ? `/my-postings/${relatedId}/applicants` : '/my-postings';
     case 'NEW_MESSAGE':
       return relatedId != null ? `/applications/${relatedId}/messages` : '/messages';
+    // US-32/US-34: booking and milestone notifications are about the application's project.
+    case 'BOOKING_PROPOSED':
+    case 'BOOKING_DECLINED':
+    case 'MILESTONE_DONE':
+      return relatedId != null ? `/applications/${relatedId}/project` : null;
     default:
       return relatedId != null ? `/postings/${relatedId}` : null;
   }

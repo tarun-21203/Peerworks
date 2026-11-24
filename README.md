@@ -310,6 +310,94 @@ first, then the implementation commit, then this record.
   (test-only drop of the null-compensation release case). Smell fixes
   `fa48b4b` (private release constant, named applicant local, split release
   messages) and `337ed7f` (assertion messages in the release test).
+- US-42 (Raise a payment dispute): test-first commit `b9d87a6`
+  (`DisputeIntegrationTest`, 16 tests: the poster raises a dispute and the
+  project becomes in dispute with the reason visible and the applicant
+  notified once, the applicant can raise one too and the poster is notified,
+  raising needs a confirmed booking and a held payment, a proposed booking
+  and a released payment both refuse with 409, only a project member can
+  raise and an outsider gets 403, a blank reason returns 400 with
+  `fieldErrors.reason`, raising twice keeps the first reason with one
+  notification, the other side responds and the raiser is notified, the
+  raiser cannot answer their own dispute and a second response refuses with
+  409, responding when nothing is disputed refuses with 409, a blank
+  response returns 400 with `fieldErrors.response`, an unknown booking
+  returns 404, an anonymous caller gets 401, and marking the project
+  complete while disputed returns 409 with the payment still held; the tests
+  were committed before any implementation, and 15 of the 16 failed before
+  it — the unknown-booking case already passed because the route did not
+  exist yet and returned 404). Further test-first commit `2ab6b68`
+  (`ProjectPage.test.tsx`, 8 tests: the poster raises a dispute from the
+  project page and the in-dispute chip and reason appear, the applicant can
+  raise one too, a dispute without a reason is not sent, a refused raise
+  shows the server message, the other side sees the reason and adds their
+  own account, the raiser sees the reason but no response box, a response
+  already given is shown with the box gone, no dispute action before the
+  booking is confirmed; 7 of the 8 failed before implementation, the last
+  already passed because no raise button existed yet). Implementation
+  commits `a605d16` (IN_DISPUTE booking status, V17 dispute columns,
+  `DisputeConflictException` to 409, raise and respond with notifications,
+  release blocked while disputed, both dispute endpoints, dispute fields in
+  `BookingDto`), `e137439` (raise and respond flow on the project page,
+  in-dispute chip, dispute API client, dispute types), `bb24404`
+  (test-only cleanup after each dispute test so later classes start empty).
+  Smell fixes `d9f8455` (release-block and held-payment checks and the
+  notification messages split into named helpers and constants), `b2b862c`
+  (milestone visibility as a status set, split milestone query) and
+  `ab124d1` (posting title named once in the dispute messages).
+- US-46 (Suspend or reinstate a user): test-first commit `aa70220`
+  (`AdminSuspensionIntegrationTest`, 18 tests: an admin suspends a student
+  with a reason and the users list shows it, a blank or 501-character reason
+  returns 400, a suspended login returns 403 with code `ACCOUNT_SUSPENDED`
+  and every admin's email while a wrong password still returns 401, a
+  session suspended mid-use gets 403 on its next request but can still read
+  notifications and log out, the suspended poster's open postings leave the
+  feed and search, an admin cannot suspend another admin or themselves, a
+  student gets 403 and an anonymous caller 401, an unknown user returns 404,
+  suspending twice or reinstating an active user returns 409, a reinstated
+  user can log in again with their postings back in the feed, and both the
+  suspended and reinstated notifications are sent; 16 of the 18 failed
+  before implementation, the student and anonymous cases already passed
+  through the admin route guard). Further test-first commit `bc7116b`
+  (`SuspendUserDialog.test.tsx`, 4 tests: trimmed reason, blank and
+  over-500 reasons rejected before the service is called, error shown on
+  failure; `AdminUserPostingsPage.test.tsx`, 4 tests: suspend with a reason,
+  reinstate, no action for an admin, reinstate error;
+  `AccountSuspendedDialog.test.tsx`, 2 tests: message with every admin email
+  as a mailto link, only OK closes it; `LoginPage.test.tsx`, 2 tests:
+  suspended login shows the popup, a wrong password keeps the usual alert;
+  `SuspendedSessionGuard.test.tsx`, 3 tests: a suspended session is sent to
+  notifications behind the popup, OK logs out and opens the login page,
+  nothing happens while active; `AuthContext.test.tsx`, 4 tests: a
+  suspension from any request is recorded, a reload keeps the suspended
+  token, the session is checked every 5 seconds, logout clears the
+  suspension; `api.test.ts`, 4 tests: the interceptor reports a suspension,
+  ignores other 403s and leaves login to the login page). Implementation
+  commits `e2213c2` (V13 suspension columns), `3fd4933` (`User.suspend` and
+  `reinstate`), `9515701` (admin email lookup), `a389908` (request DTO and
+  `AdminUserDto` fields), `d64be12` (exceptions), `daf1298` (handler with
+  admin emails), `6e09d21` (login refusal), `2e2bc7b` (session block in the
+  JWT filter), `33b7b1b` (feed filter), `c10aee8` (`AdminService` suspend
+  and reinstate with notifications), `1b44fad` (endpoints), `2aa3f63`
+  (admin API client), `9fd831a` (`SuspendUserDialog`), `babd01d` (user page
+  actions), `17ec8b0` (users list status), `7d8aa49`
+  (`AccountSuspendedDialog`), `394abd9` (suspension interceptor), `32e7cf3`
+  (`AuthContext` suspension state), `f5440bd` (`SuspendedSessionGuard`),
+  `0612ab5` (5-second session check), `b764aac` (login popup). Test-only
+  fixes `86d393a` (wait for the dialog to close) and `0f3ec77` (guard test
+  logout signs out like the real one). Fixes `a40312e` (MUI 9 has no
+  `disableEscapeKeyDown`) and `ceacd5b` (reset the suspend form on close
+  instead of in an effect). Follow-up, the suspended user sees the reason:
+  test-first commit `9be63ca` (`AdminSuspensionIntegrationTest`: the
+  suspended login and mid-session 403s carry the reason, a wrong password
+  does not, the suspended notification ends with the reason;
+  `AccountSuspendedDialog.test.tsx`: the popup shows the reason and leaves
+  the line out without one; `LoginPage.test.tsx`,
+  `SuspendedSessionGuard.test.tsx`, `AuthContext.test.tsx` and
+  `api.test.ts`: the reason reaches the popup on login and for a suspended
+  session; 3 backend and 10 frontend tests failed before implementation).
+  Implementation commits `e76268c` (reason in the suspended error and
+  notification) and `a4638a0` (reason in the suspended popup).
 
 ## Design principles
 
@@ -331,7 +419,13 @@ apply). `PayoutDetails` only carries one user's stored payout record,
 `NoHeldPaymentException` -1.0 (an exception with no methods, so LCOM does
 not apply). `Payment` only carries the escrow record and its release,
 `PaymentService` only runs the pay, status read and release, and
-`PaymentController` only maps HTTP to the service.
+`PaymentController` only maps HTTP to the service. For US-42, run
+2026-11-23: `Booking` 0.46, `ProjectService` 0.11, `ProjectController` 0.0,
+`PaymentService` 0.0, `BookingStatus` -1.0 (an enum with no methods, so LCOM
+does not apply), `DisputeConflictException` -1.0 (an exception with no
+methods, so LCOM does not apply). `Booking` only carries one booking and
+its dispute, `ProjectService` only runs the project, booking and dispute
+flow, and `ProjectController` only maps HTTP to the service.
 
 - Single Responsibility: one class per job above; the gateway, the service and
   the controller never take each other's work.
@@ -382,7 +476,55 @@ not apply). `Payment` only carries the escrow record and its release,
   across tests. The other remaining findings are justified in the CSV (tool
   false positives such as MockMvc assertions the detector does not count,
   and the established controller-service-domain layering the architecture
-  smells report).
+  smells report). The same review was run for US-42 (the dispute changes,
+  `ProjectService`, `ProjectController`, `PaymentService.complete`,
+  `Booking`, the dispute exception and its handler mapping, and the dispute
+  tests). The report is `docs/quality/US-42-dispute-smells.csv`: each
+  reported smell has a disposition and a justification. Fixed during the
+  review: the long statements in the release block, the held-payment check
+  and the notification messages (`d9f8455`), the milestone visibility check
+  (`b2b862c`), and the dispute message construction (`ab124d1`). The tool
+  still reports the dispute tests as assertion roulette and nine of them as
+  missing assertions, and both findings are justified in the CSV rather
+  than fixed: the roulette tests check one behaviour, and the missing
+  assertions are MockMvc expectations the detector does not count. The other
+  remaining findings are justified in the CSV (tool false positives such as
+  the exception and enum abstractions, and the established
+  controller-service-domain layering the architecture smells report).
+- US-32 (Confirm a booking): test-first commit `2970af5`
+  (`BookingIntegrationTest`, 15 tests: the poster proposes a booking with or
+  without an amount and the applicant is notified, scope and due date are
+  required, only the poster proposes and only to the accepted applicant, one
+  live booking at a time, the applicant confirms and the project is in
+  progress, only the accepted applicant answers and only once, declining
+  notifies the poster and allows a new booking, the project is hidden from
+  others, anonymous 401, unknown application or booking 404. The tests failed
+  to compile before implementation). Further test-first commit `6d5fca7`
+  (`ProjectPage.test.tsx`, 8 tests, plus "Open project" links in My
+  Applications and View Applicants and booking notification links).
+  Implementation commits `1fe1eb0` (bookings table, now V14, booking and project
+  API) and `12e5417` (project page and links).
+- US-33 (Set milestones): test-first commit `fa7f05a`
+  (`MilestoneIntegrationTest`, 11 tests: either person adds a milestone and
+  both see it as to do, soonest due first; title and due date are required
+  when adding and editing; none before the booking is confirmed; the other
+  person's edit shows on the project; removing takes it off; a milestone that
+  is no longer to do cannot be changed; outsiders 403, unknown milestone 404.
+  The tests failed to compile before implementation). Further test-first
+  commit `f68cf6f` (`ProjectPage.test.tsx`, 6 milestone tests). Implementation
+  commits `2ae0dc1` (milestones table, now V15, and API) and `57a757a` (milestones
+  on the project page).
+- US-34 (Mark a milestone done): test-first commit `db0c468`
+  (`MilestoneDoneIntegrationTest`, 6 tests: the accepted applicant marks a
+  to-do milestone done, it awaits confirmation and the poster is notified;
+  marking it twice is a 409 with one notification; the poster and anyone else
+  are not allowed and nothing changes; anonymous 401; unknown milestone 404.
+  The five behaviour tests failed before implementation). Further test-first
+  commit `f498b51` (`ProjectPage.test.tsx` mark-done tests and the
+  `MILESTONE_DONE` notification link; two of them, the poster seeing no Mark
+  done button and an awaiting milestone being locked, already held from US-33
+  and are kept as guards). Implementation commits `b791eac` (mark-done API)
+  and `44bfe6c` (Mark done on the project page).
 
 ## Project layout
 
