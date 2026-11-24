@@ -23,6 +23,8 @@ vi.mock('../services/projectService', () => ({
     updateMilestone: vi.fn(),
     deleteMilestone: vi.fn(),
     markMilestoneDone: vi.fn(),
+    confirmMilestone: vi.fn(),
+    sendBackMilestone: vi.fn(),
   },
 }));
 
@@ -344,5 +346,90 @@ describe('ProjectPage mark a milestone done (US-34)', () => {
     await user.click(await screen.findByRole('button', { name: 'Mark Week 1 lesson plan done' }));
 
     expect(await screen.findByText('This milestone is already marked done.')).toBeInTheDocument();
+  });
+});
+
+describe('ProjectPage confirm or send back a milestone (US-35)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  const awaiting = () => inProgress([milestone({ status: 'AWAITING_CONFIRMATION' })]);
+
+  it('AC1: the poster confirms a finished milestone and it is complete', async () => {
+    service.getProject.mockResolvedValue(awaiting());
+    service.confirmMilestone.mockResolvedValue(milestone({ status: 'COMPLETE' }));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Confirm Week 1 lesson plan' }));
+
+    expect(service.confirmMilestone).toHaveBeenCalledWith(11);
+    const list = await screen.findByRole('list', { name: 'Milestones' });
+    expect(await within(list).findByText('Complete')).toBeInTheDocument();
+    expect(within(list).queryByRole('button', { name: 'Confirm Week 1 lesson plan' })).toBeNull();
+    expect(within(list).queryByRole('button', { name: 'Edit Week 1 lesson plan' })).toBeNull();
+  });
+
+  it('AC2: the poster sends a milestone back with a note', async () => {
+    service.getProject.mockResolvedValue(awaiting());
+    service.sendBackMilestone.mockResolvedValue(
+      milestone({ status: 'TO_DO', sendBackNote: 'Please add worked examples.' }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Send back Week 1 lesson plan' }));
+    await user.type(screen.getByLabelText('Note for the applicant'), 'Please add worked examples.');
+    await user.click(screen.getByRole('button', { name: 'Send back' }));
+
+    expect(service.sendBackMilestone).toHaveBeenCalledWith(11, 'Please add worked examples.');
+    const list = await screen.findByRole('list', { name: 'Milestones' });
+    expect(await within(list).findByText('To do')).toBeInTheDocument();
+    expect(within(list).getByText('Sent back: Please add worked examples.')).toBeInTheDocument();
+  });
+
+  it('AC2: sending back needs a note and sends nothing without one', async () => {
+    service.getProject.mockResolvedValue(awaiting());
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Send back Week 1 lesson plan' }));
+    await user.click(screen.getByRole('button', { name: 'Send back' }));
+
+    expect(await screen.findByText('Note is required')).toBeInTheDocument();
+    expect(service.sendBackMilestone).not.toHaveBeenCalled();
+  });
+
+  it('AC2: the applicant reads the note on a milestone that was sent back', async () => {
+    service.getProject.mockResolvedValue({
+      ...inProgress([milestone({ sendBackNote: 'Please add worked examples.' })]),
+      viewerRole: 'APPLICANT',
+    });
+    renderPage();
+
+    expect(await screen.findByText('Sent back: Please add worked examples.')).toBeInTheDocument();
+  });
+
+  it('AC3: the applicant cannot confirm or send back', async () => {
+    service.getProject.mockResolvedValue({ ...awaiting(), viewerRole: 'APPLICANT' });
+    renderPage();
+
+    expect(await screen.findByText('Week 1 lesson plan')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirm Week 1 lesson plan' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Send back Week 1 lesson plan' })).toBeNull();
+  });
+
+  it('says so when confirming fails', async () => {
+    service.getProject.mockResolvedValue(awaiting());
+    service.confirmMilestone.mockRejectedValue(
+      apiError(409, { message: 'Only a milestone that is awaiting confirmation can be checked.' }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Confirm Week 1 lesson plan' }));
+
+    expect(await screen.findByText('Only a milestone that is awaiting confirmation can be checked.')).toBeInTheDocument();
   });
 });
