@@ -23,8 +23,9 @@ import PaymentForm from '../components/PaymentForm';
 import ReviewForm from '../components/ReviewForm';
 import { applicationService } from '../services/applicationService';
 import { paymentService } from '../services/paymentService';
+import { reviewService } from '../services/reviewService';
 import { apiErrorMessage } from '../lib/api';
-import type { Application, Payment } from '../types';
+import type { Application, Payment, ReviewSummary } from '../types';
 
 const cardSx = { border: '1px solid #E5E7EB', borderRadius: '12px', backgroundColor: '#FFFFFF' };
 
@@ -463,6 +464,10 @@ export default function ApplicantsPage() {
                     </Button>
                   </Stack>
                 </CardContent>
+                <ApplicantReviewSummary
+                  applicantId={applicant.applicantId}
+                  applicantName={applicant.applicantName}
+                />
                 {applicant.status === 'ACCEPTED' && applicant.completedAt && (
                   <CardContent sx={{ pt: 0 }}>
                     <ReviewForm
@@ -549,6 +554,80 @@ export default function ApplicantsPage() {
         />
       )}
     </Layout>
+  );
+}
+
+function ApplicantReviewSummary({
+  applicantId,
+  applicantName,
+}: {
+  applicantId: number;
+  applicantName: string;
+}) {
+  const [summary, setSummary] = useState<ReviewSummary | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    reviewService
+      .getUserReviews(applicantId)
+      .then((result) => {
+        if (active) setSummary(result);
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError(apiErrorMessage(requestError, 'Could not load applicant reviews. Please try again.'));
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [applicantId]);
+
+  return (
+    <CardContent sx={{ pt: 0 }}>
+      <Box
+        role="group"
+        aria-label={`Reviews for ${applicantName}`}
+        sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}
+      >
+        <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#111827' }}>
+          Reviews
+        </Typography>
+        {loading && <Typography role="status">Loading reviews...</Typography>}
+        {!loading && error && <Alert severity="error">{error}</Alert>}
+        {!loading && summary && summary.reviewCount === 0 && (
+          <Typography color="text.secondary">no reviews yet</Typography>
+        )}
+        {!loading && summary && summary.reviewCount > 0 && (
+          <>
+            <Typography>
+              Average rating: {summary.averageRating.toFixed(1)} / 5 (
+              {summary.reviewCount} {summary.reviewCount === 1 ? 'review' : 'reviews'})
+            </Typography>
+            <Stack spacing={1}>
+              {summary.reviews.map((review) => (
+                <Box key={review.id} sx={{ borderLeft: '2px solid #D1E7DD', pl: 1.5 }}>
+                  <Typography sx={{ fontWeight: 600, color: '#374151' }}>
+                    {review.rating}/5 from {review.reviewerName}
+                  </Typography>
+                  {review.comment && (
+                    <Typography color="text.secondary" sx={{ whiteSpace: 'pre-wrap' }}>
+                      {review.comment}
+                    </Typography>
+                  )}
+                </Box>
+              ))}
+            </Stack>
+          </>
+        )}
+      </Box>
+    </CardContent>
   );
 }
 

@@ -14,8 +14,10 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBackRounded';
 import CheckCircleIcon from '@mui/icons-material/CheckCircleRounded';
 import Layout from '../components/Layout';
 import ApplyModal from '../components/ApplyModal';
+import { apiErrorMessage } from '../lib/api';
 import { postingService } from '../services/postingService';
-import type { Application, PostingDetail } from '../types';
+import { reviewService } from '../services/reviewService';
+import type { Application, PostingDetail, ReviewSummary } from '../types';
 import {
   formatCommitmentType,
   formatCompensation,
@@ -238,6 +240,7 @@ export default function PostingDetailsPage() {
               >
                 {posting.posterDepartment}, posted {timeAgo}
               </Typography>
+              <PosterRating posterId={posting.posterId} />
             </Box>
           </Box>
 
@@ -476,5 +479,60 @@ export default function PostingDetailsPage() {
         </Alert>
       </Snackbar>
     </Layout>
+  );
+}
+
+function PosterRating({ posterId }: { posterId: number }) {
+  const [result, setResult] = useState<{ posterId: number; summary: ReviewSummary } | null>(null);
+  const [error, setError] = useState<{ posterId: number; message: string } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    reviewService
+      .getUserReviews(posterId)
+      .then((summary) => {
+        if (active) setResult({ posterId, summary });
+      })
+      .catch((requestError: unknown) => {
+        if (active) {
+          setError({
+            posterId,
+            message: apiErrorMessage(requestError, 'Could not load poster rating. Please try again.'),
+          });
+        }
+      })
+
+    return () => {
+      active = false;
+    };
+  }, [posterId]);
+
+  const currentSummary = result?.posterId === posterId ? result.summary : null;
+  const currentError = error?.posterId === posterId ? error.message : '';
+  const loading = !currentSummary && !currentError;
+
+  if (loading) {
+    return (
+      <Typography role="status" sx={{ fontSize: '0.85rem', color: '#6B7280', mt: 0.25 }}>
+        Loading poster rating...
+      </Typography>
+    );
+  }
+  if (currentError) {
+    return <Alert severity="error">{currentError}</Alert>;
+  }
+  if (!currentSummary || currentSummary.reviewCount === 0) {
+    return (
+      <Typography sx={{ fontSize: '0.85rem', color: '#6B7280', mt: 0.25 }}>
+        no reviews yet
+      </Typography>
+    );
+  }
+
+  return (
+    <Typography sx={{ fontSize: '0.85rem', color: '#374151', mt: 0.25 }}>
+      Average rating: {currentSummary.averageRating.toFixed(1)} / 5 ({currentSummary.reviewCount}{' '}
+      {currentSummary.reviewCount === 1 ? 'review' : 'reviews'})
+    </Typography>
   );
 }

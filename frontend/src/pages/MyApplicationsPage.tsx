@@ -443,6 +443,12 @@ function ApplicationCard({ application, payment }: { application: Application; p
             Open project
           </Button>
         )}
+        {application.status === 'ACCEPTED' && application.completedAt && (
+          <ReviewForm
+            applicationId={application.id}
+            revieweeName={application.posterName || 'the poster'}
+          />
+        )}
       </CardContent>
     </Card>
   );

@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PostingDetailsPage from './PostingDetailsPage';
 import { postingService } from '../services/postingService';
+import { reviewService } from '../services/reviewService';
 import type { PostingDetail } from '../types';
 
 vi.mock('../components/Layout', () => ({
@@ -17,7 +18,14 @@ vi.mock('../services/postingService', () => ({
   },
 }));
 
+vi.mock('../services/reviewService', () => ({
+  reviewService: {
+    getUserReviews: vi.fn(),
+  },
+}));
+
 const service = vi.mocked(postingService);
+const reviews = vi.mocked(reviewService);
 
 function posting(overrides: Partial<PostingDetail>): PostingDetail {
   return {
@@ -48,6 +56,15 @@ function CurrentPath() {
 }
 
 function renderPage() {
+  if (!reviews.getUserReviews.getMockImplementation()) {
+    reviews.getUserReviews.mockResolvedValue({
+      userId: 1,
+      averageRating: 0,
+      reviewCount: 0,
+      reviews: [],
+    });
+  }
+
   render(
     <MemoryRouter initialEntries={['/postings/3']}>
       <Routes>
@@ -82,5 +99,34 @@ describe('PostingDetailsPage messaging', () => {
 
     expect(await screen.findByRole('button', { name: 'Apply to this posting' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Message Sarah Chen' })).not.toBeInTheDocument();
+  });
+});
+
+describe('PostingDetailsPage poster reviews (US-43)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('shows the poster average rating', async () => {
+    service.getPostingById.mockResolvedValue(posting({}));
+    reviews.getUserReviews.mockResolvedValue({
+      userId: 1,
+      averageRating: 4.25,
+      reviewCount: 4,
+      reviews: [],
+    });
+
+    renderPage();
+
+    expect(await screen.findByText('Average rating: 4.3 / 5 (4 reviews)')).toBeInTheDocument();
+    expect(reviews.getUserReviews).toHaveBeenCalledWith(1);
+  });
+
+  it('says no reviews yet when the poster has no reviews', async () => {
+    service.getPostingById.mockResolvedValue(posting({}));
+
+    renderPage();
+
+    expect(await screen.findByText('no reviews yet')).toBeInTheDocument();
   });
 });

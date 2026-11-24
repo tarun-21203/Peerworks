@@ -89,6 +89,10 @@ function apiError(status: number, data: object) {
   });
 }
 
+function noReviewSummary(userId: number) {
+  return { userId, averageRating: 0, reviewCount: 0, reviews: [] };
+}
+
 function applicant(overrides: Partial<Application>): Application {
   return {
     id: 7,
@@ -116,6 +120,10 @@ function CurrentPath() {
 }
 
 function renderPage() {
+  if (!reviews.getUserReviews.getMockImplementation()) {
+    reviews.getUserReviews.mockImplementation(async (userId) => noReviewSummary(userId));
+  }
+
   render(
     <MemoryRouter initialEntries={['/my-postings/3/applicants']}>
       <Routes>
@@ -197,6 +205,81 @@ describe('ApplicantsPage messaging', () => {
     const declinedCard = within(await cardFor('Sam Lee'));
     expect(declinedCard.getByText('Declined')).toBeInTheDocument();
     expect(declinedCard.getByRole('button', { name: 'View details' })).toBeInTheDocument();
+  });
+});
+
+describe('ApplicantsPage applicant reviews (US-43)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('shows applicant averages and reviews before the poster decides', async () => {
+    service.getPostingApplications.mockResolvedValue([
+      applicant({ id: 7, applicantId: 2, applicantName: 'Priya Nair' }),
+      applicant({ id: 8, applicantId: 4, applicantName: 'John Doe' }),
+    ]);
+    reviews.getUserReviews.mockImplementation(async (userId) =>
+      userId === 2
+        ? {
+            userId,
+            averageRating: 4.5,
+            reviewCount: 2,
+            reviews: [
+              {
+                id: 1,
+                applicationId: 10,
+                postingId: 5,
+                postingTitle: 'Previous project',
+                reviewerId: 3,
+                reviewerName: 'Jordan Lee',
+                revieweeId: 2,
+                revieweeName: 'Priya Nair',
+                rating: 5,
+                comment: 'Reliable and clear.',
+                createdAt: new Date().toISOString(),
+              },
+              {
+                id: 2,
+                applicationId: 11,
+                postingId: 6,
+                postingTitle: 'Another project',
+                reviewerId: 5,
+                reviewerName: 'Casey Kim',
+                revieweeId: 2,
+                revieweeName: 'Priya Nair',
+                rating: 4,
+                comment: null,
+                createdAt: new Date().toISOString(),
+              },
+            ],
+          }
+        : noReviewSummary(userId),
+    );
+
+    renderPage();
+
+    const priyaReviews = within(await screen.findByRole('group', { name: 'Reviews for Priya Nair' }));
+    expect(await priyaReviews.findByText('Average rating: 4.5 / 5 (2 reviews)')).toBeInTheDocument();
+    expect(priyaReviews.getByText('5/5 from Jordan Lee')).toBeInTheDocument();
+    expect(priyaReviews.getByText('Reliable and clear.')).toBeInTheDocument();
+    expect(priyaReviews.getByText('4/5 from Casey Kim')).toBeInTheDocument();
+    expect(reviews.getUserReviews).toHaveBeenCalledWith(2);
+    expect(reviews.getUserReviews).toHaveBeenCalledWith(4);
+
+    const johnReviews = within(await screen.findByRole('group', { name: 'Reviews for John Doe' }));
+    expect(johnReviews.getByText('no reviews yet')).toBeInTheDocument();
+  });
+
+  it('shows review-loading errors on the relevant applicant card', async () => {
+    service.getPostingApplications.mockResolvedValue([applicant({ id: 7, applicantId: 2 })]);
+    reviews.getUserReviews.mockRejectedValue(
+      apiError(503, { message: 'Reviews are temporarily unavailable.' }),
+    );
+
+    renderPage();
+
+    const applicantCard = within(await screen.findByRole('group', { name: 'Reviews for Priya Nair' }));
+    expect(await applicantCard.findByText('Reviews are temporarily unavailable.')).toBeInTheDocument();
   });
 });
 
