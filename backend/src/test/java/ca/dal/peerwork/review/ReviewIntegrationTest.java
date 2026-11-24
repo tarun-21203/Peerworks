@@ -214,6 +214,43 @@ class ReviewIntegrationTest {
     }
 
     @Test
+    void ratingSummaryAveragesReviewsAcrossProjectsForTheSameUser() throws Exception {
+        User firstPoster = saveUser("first-poster@dal.ca");
+        User secondPoster = saveUser("second-poster@dal.ca");
+        User applicant = saveUser("applicant@dal.ca");
+        User observer = saveUser("observer@dal.ca");
+        Application firstApplication =
+                saveApplication(firstPoster, applicant, ApplicationStatus.ACCEPTED);
+        Application secondApplication =
+                saveApplication(secondPoster, applicant, ApplicationStatus.ACCEPTED);
+        completeAs(firstPoster, firstApplication);
+        completeAs(secondPoster, secondApplication);
+
+        submitReview(firstPoster, firstApplication.getId(), 5, "Excellent work");
+        submitReview(secondPoster, secondApplication.getId(), 3, "Good work");
+
+        mockMvc.perform(get("/api/v1/reviews/users/" + applicant.getId())
+                        .header("Authorization", "Bearer " + tokenFor(observer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.averageRating").value(4.0))
+                .andExpect(jsonPath("$.data.reviewCount").value(2))
+                .andExpect(jsonPath("$.data.reviews.length()").value(2));
+    }
+
+    @Test
+    void userWithoutReviewsHasZeroAverageAndAnEmptyReviewList() throws Exception {
+        User userWithoutReviews = saveUser("unreviewed@dal.ca");
+        User observer = saveUser("observer@dal.ca");
+
+        mockMvc.perform(get("/api/v1/reviews/users/" + userWithoutReviews.getId())
+                        .header("Authorization", "Bearer " + tokenFor(observer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.averageRating").value(0.0))
+                .andExpect(jsonPath("$.data.reviewCount").value(0))
+                .andExpect(jsonPath("$.data.reviews.length()").value(0));
+    }
+
+    @Test
     void aParticipantCannotReviewTwiceForOneProject() throws Exception {
         User poster = saveUser("poster@dal.ca");
         User applicant = saveUser("applicant@dal.ca");
