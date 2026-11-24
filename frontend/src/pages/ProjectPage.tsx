@@ -187,6 +187,7 @@ function MilestoneSection({
             milestones={project.milestones}
             onChange={onMilestones}
             canMarkDone={project.viewerRole === 'APPLICANT'}
+            canReview={project.viewerRole === 'POSTER'}
           />
         ) : (
           <Typography sx={{ color: '#6B7280' }}>Milestones can be added once the booking is confirmed.</Typography>

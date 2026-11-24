@@ -44,4 +44,16 @@ export const projectService = {
     const res = await api.post<ApiResponse<Milestone>>(`/milestones/${milestoneId}/done`);
     return res.data.data;
   },
+
+  /** US-35: the poster confirms a finished milestone as complete. */
+  async confirmMilestone(milestoneId: number): Promise<Milestone> {
+    const res = await api.post<ApiResponse<Milestone>>(`/milestones/${milestoneId}/confirm`);
+    return res.data.data;
+  },
+
+  /** US-35: the poster sends a finished milestone back to do, with a note for the applicant. */
+  async sendBackMilestone(milestoneId: number, note: string): Promise<Milestone> {
+    const res = await api.post<ApiResponse<Milestone>>(`/milestones/${milestoneId}/send-back`, { note });
+    return res.data.data;
+  },
 };

@@ -46,6 +46,8 @@ function linkFor({ type, relatedId }: NotificationItem): string | null {
     case 'BOOKING_PROPOSED':
     case 'BOOKING_DECLINED':
     case 'MILESTONE_DONE':
+    case 'MILESTONE_CONFIRMED':
+    case 'MILESTONE_SENT_BACK':
       return relatedId != null ? `/applications/${relatedId}/project` : null;
     default:
       return relatedId != null ? `/postings/${relatedId}` : null;

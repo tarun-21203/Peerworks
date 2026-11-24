@@ -8,12 +8,22 @@ import { formatCalendarDate, localIsoDate } from '../utils/formatters';
 
 /**
  * US-33 Set Milestones: the poster and the accepted applicant break the confirmed booking into
- * milestones with due dates, and change or remove them while they are still to do.
+ * milestones with due dates, and change or remove them while they are still to do. US-34: the
+ * applicant marks one done; US-35: the poster confirms it complete or sends it back with a note.
  */
 const STATUS_LABELS: Record<Milestone['status'], string> = {
   TO_DO: 'To do',
   AWAITING_CONFIRMATION: 'Awaiting confirmation',
+  COMPLETE: 'Complete',
 };
+
+const STATUS_COLORS: Record<Milestone['status'], 'default' | 'warning' | 'success'> = {
+  TO_DO: 'default',
+  AWAITING_CONFIRMATION: 'warning',
+  COMPLETE: 'success',
+};
+
+const NOTE_MAX = 500;
 
 type FieldErrors = Partial<Record<keyof MilestoneInput, string>>;
 
@@ -40,12 +50,35 @@ interface MilestoneListProps {
   onChange: (milestones: Milestone[]) => void;
   // US-34: only the accepted applicant marks a milestone done.
   canMarkDone: boolean;
+  // US-35: only the poster confirms or sends back a finished milestone.
+  canReview: boolean;
 }
 
-export default function MilestoneList({ applicationId, milestones, onChange, canMarkDone }: MilestoneListProps) {
+export default function MilestoneList({
+  applicationId,
+  milestones,
+  onChange,
+  canMarkDone,
+  canReview,
+}: MilestoneListProps) {
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [sendingBackId, setSendingBackId] = useState<number | null>(null);
   const [markingId, setMarkingId] = useState<number | null>(null);
   const [error, setError] = useState('');
+
+  const put = (updated: Milestone) => onChange(milestones.map((m) => (m.id === updated.id ? updated : m)));
+
+  async function confirm(milestone: Milestone) {
+    setMarkingId(milestone.id);
+    setError('');
+    try {
+      put(await projectService.confirmMilestone(milestone.id));
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Could not confirm this milestone. Please try again.'));
+    } finally {
+      setMarkingId(null);
+    }
+  }
 
   async function markDone(milestone: Milestone) {
     setMarkingId(milestone.id);
@@ -105,7 +138,19 @@ export default function MilestoneList({ applicationId, milestones, onChange, can
                   onEdit={() => setEditingId(milestone.id)}
                   onRemove={() => void remove(milestone)}
                   onMarkDone={canMarkDone ? () => void markDone(milestone) : undefined}
+                  onConfirm={canReview ? () => void confirm(milestone) : undefined}
+                  onSendBack={canReview ? () => setSendingBackId(milestone.id) : undefined}
                   marking={markingId === milestone.id}
+                />
+              )}
+              {sendingBackId === milestone.id && (
+                <SendBackForm
+                  milestone={milestone}
+                  onSent={(updated) => {
+                    put(updated);
+                    setSendingBackId(null);
+                  }}
+                  onCancel={() => setSendingBackId(null)}
                 />
               )}
             </Box>
@@ -126,15 +171,20 @@ function MilestoneRow({
   onEdit,
   onRemove,
   onMarkDone,
+  onConfirm,
+  onSendBack,
   marking,
 }: {
   milestone: Milestone;
   onEdit: () => void;
   onRemove: () => void;
   onMarkDone?: () => void;
+  onConfirm?: () => void;
+  onSendBack?: () => void;
   marking: boolean;
 }) {
   const changeable = milestone.status === 'TO_DO';
+  const awaiting = milestone.status === 'AWAITING_CONFIRMATION';
   return (
     <Box
       sx={{
@@ -149,13 +199,41 @@ function MilestoneRow({
         <Typography sx={{ color: '#6B7280', fontSize: '0.875rem' }}>
           Due {formatCalendarDate(milestone.dueDate)}
         </Typography>
+        {changeable && milestone.sendBackNote && (
+          <Typography sx={{ color: '#92400E', fontSize: '0.875rem', mt: 0.5, overflowWrap: 'anywhere' }}>
+            Sent back: {milestone.sendBackNote}
+          </Typography>
+        )}
       </Box>
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexShrink: 0 }}>
         <Chip
           label={STATUS_LABELS[milestone.status]}
           size="small"
-          color={milestone.status === 'TO_DO' ? 'default' : 'warning'}
+          color={STATUS_COLORS[milestone.status]}
         />
+        {awaiting && onConfirm && (
+          <>
+            <Button
+              size="small"
+              variant="contained"
+              disableElevation
+              disabled={marking}
+              onClick={onConfirm}
+              aria-label={`Confirm ${milestone.title}`}
+              sx={primaryButtonSx}
+            >
+              Confirm
+            </Button>
+            <Button
+              size="small"
+              onClick={onSendBack}
+              aria-label={`Send back ${milestone.title}`}
+              sx={{ textTransform: 'none' }}
+            >
+              Send back
+            </Button>
+          </>
+        )}
         {changeable && onMarkDone && (
           <Button
             size="small"
@@ -185,6 +263,73 @@ function MilestoneRow({
             </Button>
           </>
         )}
+      </Stack>
+    </Box>
+  );
+}
+
+/** US-35 AC2: the poster says why the milestone goes back, so the applicant can read it. */
+function SendBackForm({
+  milestone,
+  onSent,
+  onCancel,
+}: {
+  milestone: Milestone;
+  onSent: (milestone: Milestone) => void;
+  onCancel: () => void;
+}) {
+  const [note, setNote] = useState('');
+  const [noteError, setNoteError] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    const trimmed = note.trim();
+    if (!trimmed) {
+      setNoteError('Note is required');
+      return;
+    }
+    setNoteError('');
+    setSaving(true);
+    setError('');
+    try {
+      onSent(await projectService.sendBackMilestone(milestone.id, trimmed));
+    } catch (err) {
+      const fromServer = axios.isAxiosError(err) ? err.response?.data?.fieldErrors?.note : undefined;
+      if (typeof fromServer === 'string') setNoteError(fromServer);
+      else setError(apiErrorMessage(err, 'Could not send this milestone back. Please try again.'));
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Box
+      component="form"
+      onSubmit={handleSubmit}
+      noValidate
+      sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mt: 1.5 }}
+    >
+      {error && <Alert severity="error">{error}</Alert>}
+      <TextField
+        label="Note for the applicant"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        error={Boolean(noteError)}
+        helperText={noteError || `What needs to change (up to ${NOTE_MAX} characters)`}
+        slotProps={{ htmlInput: { maxLength: NOTE_MAX } }}
+        size="small"
+        multiline
+        minRows={2}
+        fullWidth
+      />
+      <Stack direction="row" spacing={1}>
+        <Button type="submit" variant="contained" disableElevation disabled={saving} size="small" sx={primaryButtonSx}>
+          Send back
+        </Button>
+        <Button onClick={onCancel} size="small" sx={{ textTransform: 'none' }}>
+          Cancel
+        </Button>
       </Stack>
     </Box>
   );
