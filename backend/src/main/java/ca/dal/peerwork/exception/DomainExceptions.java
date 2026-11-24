@@ -167,6 +167,13 @@ public final class DomainExceptions {
         }
     }
 
+    /** US-42: a dispute cannot be raised, answered, or acted on in this state. */
+    public static class DisputeConflictException extends RuntimeException {
+        public DisputeConflictException(String message) {
+            super(message);
+        }
+    }
+
     /** US-33: milestones are set once the booking is confirmed. */
     public static class BookingNotConfirmedException extends RuntimeException {
         public BookingNotConfirmedException() {

@@ -12,8 +12,8 @@
 
 ## Global Constraints
 
-- Branch `feature/#US-35-confirm-or-send-back-a-milestone`, stacked on `feature/#US-34-mark-a-milestone-done`.
-- Migration `V16__add_milestone_send_back_note.sql`, valid MySQL 8.
+- Branch `feature/#US-35-confirm-or-send-back-a-milestone`, from `dev` (US-34 merged); MR targets `dev`.
+- Migration `V18__add_milestone_send_back_note.sql`, valid MySQL 8.
 - Note: required, ≤ 500 characters. Notification types `MILESTONE_CONFIRMED`, `MILESTONE_SENT_BACK`; `relatedId` = application id.
 - Commits end `(US-35)`; failing-test commit precedes its implementation commit; no Claude attribution.
 
@@ -30,7 +30,7 @@
 ### Task 1: Backend confirm / send back
 
 **Files:**
-- Create: `backend/src/main/resources/db/migration/V16__add_milestone_send_back_note.sql`
+- Create: `backend/src/main/resources/db/migration/V18__add_milestone_send_back_note.sql`
 - Create: `backend/src/main/java/ca/dal/peerwork/project/dto/SendBackMilestoneRequest.java`
 - Modify: `MilestoneStatus.java`, `Milestone.java`, `MilestoneDto.java`, `ProjectController.java`, `ProjectService.java`
 - Test: `backend/src/test/java/ca/dal/peerwork/project/MilestoneReviewIntegrationTest.java`

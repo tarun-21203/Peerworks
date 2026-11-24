@@ -1,5 +1,14 @@
 import api from '../lib/api';
-import type { ApiResponse, Booking, Milestone, MilestoneInput, Project, ProposeBookingInput } from '../types';
+import type {
+  ApiResponse,
+  Booking,
+  Milestone,
+  MilestoneInput,
+  Project,
+  ProposeBookingInput,
+  RaiseDisputeInput,
+  RespondDisputeInput,
+} from '../types';
 
 /** US-32: the project a poster and their accepted applicant share, and its booking. */
 export const projectService = {
@@ -20,6 +29,20 @@ export const projectService = {
 
   async declineBooking(bookingId: number): Promise<Booking> {
     const res = await api.post<ApiResponse<Booking>>(`/bookings/${bookingId}/decline`);
+    return res.data.data;
+  },
+
+  // US-42: a dispute about a held payment
+
+  /** AC1: either party raises a dispute with a short reason; the payment stays held. */
+  async raiseDispute(bookingId: number, input: RaiseDisputeInput): Promise<Booking> {
+    const res = await api.post<ApiResponse<Booking>>(`/bookings/${bookingId}/dispute`, input);
+    return res.data.data;
+  },
+
+  /** AC2: the other side adds their own account to an open dispute. */
+  async respondToDispute(bookingId: number, input: RespondDisputeInput): Promise<Booking> {
+    const res = await api.post<ApiResponse<Booking>>(`/bookings/${bookingId}/dispute/respond`, input);
     return res.data.data;
   },
 

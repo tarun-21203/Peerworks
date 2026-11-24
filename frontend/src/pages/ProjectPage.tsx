@@ -34,12 +34,19 @@ const STATUS_LABELS: Record<Project['status'], string> = {
   AWAITING_BOOKING: 'Awaiting booking',
   BOOKING_PROPOSED: 'Booking sent',
   IN_PROGRESS: 'In progress',
+  IN_DISPUTE: 'In dispute',
 };
 
 /** The project as it stands once its latest booking is the given one. */
 function withBooking(project: Project, booking: Booking): Project {
   const status: Project['status'] =
-    booking.status === 'CONFIRMED' ? 'IN_PROGRESS' : booking.status === 'PROPOSED' ? 'BOOKING_PROPOSED' : 'AWAITING_BOOKING';
+    booking.status === 'CONFIRMED'
+      ? 'IN_PROGRESS'
+      : booking.status === 'IN_DISPUTE'
+        ? 'IN_DISPUTE'
+        : booking.status === 'PROPOSED'
+          ? 'BOOKING_PROPOSED'
+          : 'AWAITING_BOOKING';
   return { ...project, booking, status };
 }
 
@@ -101,7 +108,7 @@ export default function ProjectPage() {
               </Typography>
               <Chip
                 label={STATUS_LABELS[project.status]}
-                color={project.status === 'IN_PROGRESS' ? 'success' : 'default'}
+                color={project.status === 'IN_PROGRESS' ? 'success' : project.status === 'IN_DISPUTE' ? 'warning' : 'default'}
                 size="small"
                 sx={project.status === 'IN_PROGRESS' ? { '& .MuiChip-label': { color: '#FFFFFF !important' } } : undefined}
               />
@@ -142,6 +149,12 @@ function BookingSection({ project, onBooking }: { project: Project; onBooking: (
             <AnswerBooking booking={booking} onBooking={onBooking} />
           ))}
 
+        {booking?.status === 'CONFIRMED' && <RaiseDispute booking={booking} onBooking={onBooking} />}
+
+        {booking?.status === 'IN_DISPUTE' && (
+          <DisputeSection project={project} booking={booking} onBooking={onBooking} />
+        )}
+
         {declined &&
           (isPoster ? (
             <Alert severity="warning" sx={{ mb: 2, borderRadius: '10px' }}>
@@ -181,7 +194,7 @@ function MilestoneSection({
         <Typography variant="h6" component="h2" sx={{ fontWeight: 700, color: '#111827', mb: 2 }}>
           Milestones
         </Typography>
-        {project.status === 'IN_PROGRESS' ? (
+        {project.status === 'IN_PROGRESS' || project.status === 'IN_DISPUTE' ? (
           <MilestoneList
             applicationId={project.applicationId}
             milestones={project.milestones}
@@ -223,6 +236,161 @@ function Detail({ children }: { children: string }) {
     <Typography component="dd" sx={{ m: 0, color: '#111827', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
       {children}
     </Typography>
+  );
+}
+
+/** US-42 AC1: either party raises a dispute about the held payment. */
+function RaiseDispute({ booking, onBooking }: { booking: Booking; onBooking: (booking: Booking) => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [fieldError, setFieldError] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!reason.trim()) {
+      setFieldError('Reason is required');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      onBooking(await projectService.raiseDispute(booking.id, { reason: reason.trim() }));
+    } catch (err) {
+      const serverErrors = axios.isAxiosError(err) ? err.response?.data?.fieldErrors : undefined;
+      if (serverErrors && typeof serverErrors === 'object' && serverErrors.reason) {
+        setFieldError(serverErrors.reason as string);
+      } else {
+        setError(apiErrorMessage(err, 'Could not raise the dispute. Please try again.'));
+      }
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <Box sx={{ mt: 2.5 }}>
+        <Button variant="outlined" color="error" onClick={() => setOpen(true)} sx={{ textTransform: 'none' }}>
+          Raise a dispute
+        </Button>
+      </Box>
+    );
+  }
+
+  return (
+    <Box component="form" onSubmit={handleSubmit} noValidate sx={{ mt: 2.5, display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <Typography sx={{ color: '#374151' }}>
+        Say what went wrong with the work or the payment. The payment stays held until an administrator decides.
+      </Typography>
+      {error && <Alert severity="error">{error}</Alert>}
+      <TextField
+        label="Reason for the dispute"
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        error={Boolean(fieldError)}
+        helperText={fieldError}
+        slotProps={{ htmlInput: { maxLength: 500 } }}
+        multiline
+        minRows={3}
+        fullWidth
+      />
+      <Box>
+        <Button type="submit" variant="contained" color="error" disableElevation disabled={busy} sx={{ borderRadius: '8px', textTransform: 'none', fontWeight: 600 }}>
+          {busy ? 'Raising…' : 'Raise dispute'}
+        </Button>
+      </Box>
+    </Box>
+  );
+}
+
+/** US-42 AC2: an open dispute, its reason, and the other side's account. */
+function DisputeSection({
+  project,
+  booking,
+  onBooking,
+}: {
+  project: Project;
+  booking: Booking;
+  onBooking: (booking: Booking) => void;
+}) {
+  const raisedByName = booking.disputeRaisedByRole === 'POSTER' ? project.posterName : project.applicantName;
+  const respondedByName = booking.disputeRespondedByRole === 'POSTER' ? project.posterName : project.applicantName;
+  const canRespond = booking.disputeRaisedByRole !== project.viewerRole && !booking.disputeResponse;
+
+  return (
+    <Box sx={{ mt: 2.5 }}>
+      <Alert severity="warning" sx={{ borderRadius: '10px' }}>
+        This project is in dispute. The payment stays held until an administrator decides.
+      </Alert>
+      <Box sx={{ mt: 2 }}>
+        <Typography sx={{ color: '#6B7280', fontSize: '0.875rem', fontWeight: 600 }}>Dispute raised by {raisedByName}</Typography>
+        <Typography sx={{ color: '#111827', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+          {booking.disputeReason}
+        </Typography>
+      </Box>
+      {booking.disputeResponse && (
+        <Box sx={{ mt: 2 }}>
+          <Typography sx={{ color: '#6B7280', fontSize: '0.875rem', fontWeight: 600 }}>
+            {respondedByName}&apos;s account
+          </Typography>
+          <Typography sx={{ color: '#111827', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+            {booking.disputeResponse}
+          </Typography>
+        </Box>
+      )}
+      {canRespond && <RespondDispute booking={booking} onBooking={onBooking} />}
+    </Box>
+  );
+}
+
+function RespondDispute({ booking, onBooking }: { booking: Booking; onBooking: (booking: Booking) => void }) {
+  const [response, setResponse] = useState('');
+  const [fieldError, setFieldError] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!response.trim()) {
+      setFieldError('Response is required');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      onBooking(await projectService.respondToDispute(booking.id, { response: response.trim() }));
+    } catch (err) {
+      const serverErrors = axios.isAxiosError(err) ? err.response?.data?.fieldErrors : undefined;
+      if (serverErrors && typeof serverErrors === 'object' && serverErrors.response) {
+        setFieldError(serverErrors.response as string);
+      } else {
+        setError(apiErrorMessage(err, 'Could not add your account. Please try again.'));
+      }
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Box component="form" onSubmit={handleSubmit} noValidate sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
+      {error && <Alert severity="error">{error}</Alert>}
+      <TextField
+        label="Your account"
+        value={response}
+        onChange={(e) => setResponse(e.target.value)}
+        error={Boolean(fieldError)}
+        helperText={fieldError}
+        slotProps={{ htmlInput: { maxLength: 500 } }}
+        multiline
+        minRows={3}
+        fullWidth
+      />
+      <Box>
+        <Button type="submit" variant="contained" disableElevation disabled={busy} sx={primaryButtonSx}>
+          {busy ? 'Adding…' : 'Add your account'}
+        </Button>
+      </Box>
+    </Box>
   );
 }
 

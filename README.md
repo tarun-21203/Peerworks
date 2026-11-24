@@ -310,6 +310,41 @@ first, then the implementation commit, then this record.
   (test-only drop of the null-compensation release case). Smell fixes
   `fa48b4b` (private release constant, named applicant local, split release
   messages) and `337ed7f` (assertion messages in the release test).
+- US-42 (Raise a payment dispute): test-first commit `b9d87a6`
+  (`DisputeIntegrationTest`, 16 tests: the poster raises a dispute and the
+  project becomes in dispute with the reason visible and the applicant
+  notified once, the applicant can raise one too and the poster is notified,
+  raising needs a confirmed booking and a held payment, a proposed booking
+  and a released payment both refuse with 409, only a project member can
+  raise and an outsider gets 403, a blank reason returns 400 with
+  `fieldErrors.reason`, raising twice keeps the first reason with one
+  notification, the other side responds and the raiser is notified, the
+  raiser cannot answer their own dispute and a second response refuses with
+  409, responding when nothing is disputed refuses with 409, a blank
+  response returns 400 with `fieldErrors.response`, an unknown booking
+  returns 404, an anonymous caller gets 401, and marking the project
+  complete while disputed returns 409 with the payment still held; the tests
+  were committed before any implementation, and 15 of the 16 failed before
+  it — the unknown-booking case already passed because the route did not
+  exist yet and returned 404). Further test-first commit `2ab6b68`
+  (`ProjectPage.test.tsx`, 8 tests: the poster raises a dispute from the
+  project page and the in-dispute chip and reason appear, the applicant can
+  raise one too, a dispute without a reason is not sent, a refused raise
+  shows the server message, the other side sees the reason and adds their
+  own account, the raiser sees the reason but no response box, a response
+  already given is shown with the box gone, no dispute action before the
+  booking is confirmed; 7 of the 8 failed before implementation, the last
+  already passed because no raise button existed yet). Implementation
+  commits `a605d16` (IN_DISPUTE booking status, V17 dispute columns,
+  `DisputeConflictException` to 409, raise and respond with notifications,
+  release blocked while disputed, both dispute endpoints, dispute fields in
+  `BookingDto`), `e137439` (raise and respond flow on the project page,
+  in-dispute chip, dispute API client, dispute types), `bb24404`
+  (test-only cleanup after each dispute test so later classes start empty).
+  Smell fixes `d9f8455` (release-block and held-payment checks and the
+  notification messages split into named helpers and constants), `b2b862c`
+  (milestone visibility as a status set, split milestone query) and
+  `ab124d1` (posting title named once in the dispute messages).
 - US-46 (Suspend or reinstate a user): test-first commit `aa70220`
   (`AdminSuspensionIntegrationTest`, 18 tests: an admin suspends a student
   with a reason and the users list shows it, a blank or 501-character reason
@@ -384,7 +419,13 @@ apply). `PayoutDetails` only carries one user's stored payout record,
 `NoHeldPaymentException` -1.0 (an exception with no methods, so LCOM does
 not apply). `Payment` only carries the escrow record and its release,
 `PaymentService` only runs the pay, status read and release, and
-`PaymentController` only maps HTTP to the service.
+`PaymentController` only maps HTTP to the service. For US-42, run
+2026-11-23: `Booking` 0.46, `ProjectService` 0.11, `ProjectController` 0.0,
+`PaymentService` 0.0, `BookingStatus` -1.0 (an enum with no methods, so LCOM
+does not apply), `DisputeConflictException` -1.0 (an exception with no
+methods, so LCOM does not apply). `Booking` only carries one booking and
+its dispute, `ProjectService` only runs the project, booking and dispute
+flow, and `ProjectController` only maps HTTP to the service.
 
 - Single Responsibility: one class per job above; the gateway, the service and
   the controller never take each other's work.
@@ -435,7 +476,21 @@ not apply). `Payment` only carries the escrow record and its release,
   across tests. The other remaining findings are justified in the CSV (tool
   false positives such as MockMvc assertions the detector does not count,
   and the established controller-service-domain layering the architecture
-  smells report).
+  smells report). The same review was run for US-42 (the dispute changes,
+  `ProjectService`, `ProjectController`, `PaymentService.complete`,
+  `Booking`, the dispute exception and its handler mapping, and the dispute
+  tests). The report is `docs/quality/US-42-dispute-smells.csv`: each
+  reported smell has a disposition and a justification. Fixed during the
+  review: the long statements in the release block, the held-payment check
+  and the notification messages (`d9f8455`), the milestone visibility check
+  (`b2b862c`), and the dispute message construction (`ab124d1`). The tool
+  still reports the dispute tests as assertion roulette and nine of them as
+  missing assertions, and both findings are justified in the CSV rather
+  than fixed: the roulette tests check one behaviour, and the missing
+  assertions are MockMvc expectations the detector does not count. The other
+  remaining findings are justified in the CSV (tool false positives such as
+  the exception and enum abstractions, and the established
+  controller-service-domain layering the architecture smells report).
 - US-32 (Confirm a booking): test-first commit `2970af5`
   (`BookingIntegrationTest`, 15 tests: the poster proposes a booking with or
   without an amount and the applicant is notified, scope and due date are
@@ -482,7 +537,7 @@ not apply). `Payment` only carries the escrow record and its release,
   anonymous 401 already held). Further test-first commit `2bc729b`
   (`ProjectPage.test.tsx`, 6 tests, and the two new notification links; the
   applicant seeing no Confirm or Send back already held and is kept as a
-  guard). Implementation commits `5690268` (V16 note column, confirm and
+  guard). Implementation commits `5690268` (note column, now V18, confirm and
   send-back API) and `149e439` (Confirm and Send back on the project page).
 
 ## Project layout

@@ -7,6 +7,8 @@ import ca.dal.peerwork.project.dto.MilestoneRequest;
 import ca.dal.peerwork.project.dto.ProjectDto;
 import ca.dal.peerwork.project.dto.ProposeBookingRequest;
 import ca.dal.peerwork.project.dto.SendBackMilestoneRequest;
+import ca.dal.peerwork.project.dto.RaiseDisputeRequest;
+import ca.dal.peerwork.project.dto.RespondDisputeRequest;
 import ca.dal.peerwork.service.ProjectService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -59,6 +61,28 @@ public class ProjectController {
             @PathVariable Long bookingId, @AuthenticationPrincipal Long currentUserId) {
         return ResponseEntity.ok(ApiResponse.success(
                 "Booking declined", projectService.declineBooking(bookingId, currentUserId)));
+    }
+
+    // US-42: a dispute about a held payment
+
+    /** AC1: either party raises a dispute with a short reason; the payment stays held. */
+    @PostMapping("/bookings/{bookingId}/dispute")
+    public ResponseEntity<ApiResponse<BookingDto>> raiseDispute(
+            @PathVariable Long bookingId,
+            @Valid @RequestBody RaiseDisputeRequest request,
+            @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Dispute raised", projectService.raiseDispute(bookingId, request, currentUserId)));
+    }
+
+    /** AC2: the other side adds their own account to an open dispute. */
+    @PostMapping("/bookings/{bookingId}/dispute/respond")
+    public ResponseEntity<ApiResponse<BookingDto>> respondToDispute(
+            @PathVariable Long bookingId,
+            @Valid @RequestBody RespondDisputeRequest request,
+            @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Response added", projectService.respondToDispute(bookingId, request, currentUserId)));
     }
 
     // US-33: milestones of the confirmed booking
