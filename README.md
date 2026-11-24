@@ -470,6 +470,20 @@ not apply). `Payment` only carries the escrow record and its release,
   done button and an awaiting milestone being locked, already held from US-33
   and are kept as guards). Implementation commits `b791eac` (mark-done API)
   and `44bfe6c` (Mark done on the project page).
+- US-35 (Confirm or send back a milestone): test-first commit `965bece`
+  (`MilestoneReviewIntegrationTest`, 13 tests: the poster confirms an awaiting
+  milestone and it is complete, the applicant is notified; the poster sends it
+  back with a note, it is to do again, the applicant is notified and reads the
+  note on the project; the note is required and at most 500 characters; a
+  milestone that is not awaiting confirmation is a 409 with no notification;
+  a complete milestone cannot be edited or sent back; marking it done again
+  clears the note; the applicant and anyone else are not allowed; anonymous
+  401; unknown milestone 404. Twelve failed before implementation; the
+  anonymous 401 already held). Further test-first commit `2bc729b`
+  (`ProjectPage.test.tsx`, 6 tests, and the two new notification links; the
+  applicant seeing no Confirm or Send back already held and is kept as a
+  guard). Implementation commits `5690268` (V16 note column, confirm and
+  send-back API) and `149e439` (Confirm and Send back on the project page).
 
 ## Project layout
 

@@ -694,6 +694,41 @@ Only the accepted applicant can do this: the poster or anyone else gets `403` an
 milestone is unchanged. A milestone that is already awaiting confirmation gets `409`, with no
 second notification. An unknown milestone gets `404`.
 
+Marking a milestone done again after it was sent back clears its `sendBackNote`.
+
+### Confirm or Send Back a Milestone (US-35)
+
+```http
+POST /api/v1/milestones/{milestoneId}/confirm
+POST /api/v1/milestones/{milestoneId}/send-back
+```
+
+Send-back request body:
+
+```json
+{ "note": "Please add the worked examples." }
+```
+
+The poster checks a milestone that is `AWAITING_CONFIRMATION`:
+
+- **Confirm** makes it `COMPLETE`; it can no longer be edited, removed or sent back. The
+  applicant gets a `MILESTONE_CONFIRMED` notification.
+- **Send back** returns it to `TO_DO` and stores the note (trimmed) as `sendBackNote` on the
+  milestone, so the applicant can read it on the project. The applicant gets a
+  `MILESTONE_SENT_BACK` notification that quotes the note.
+
+Both return the updated milestone, for example:
+
+```json
+{ "id": 11, "title": "Week 1 lesson plan", "dueDate": "2026-12-01", "status": "TO_DO",
+  "sendBackNote": "Please add the worked examples." }
+```
+
+`note` is required and at most 500 characters (`400` with `fieldErrors.note`). Only the poster
+can confirm or send back: the accepted applicant or anyone else gets `403` and nothing
+changes. A milestone that is not awaiting confirmation gets `409`, with no notification. An
+unknown milestone gets `404`. Both notifications' `relatedId` is the application id.
+
 ## 10. Notification APIs
 
 | Method | Endpoint | Purpose |
@@ -712,6 +747,8 @@ Each notification has a `type`, and `relatedId` points to the item it is about:
 | `APPLICATION_ACCEPTED` | The poster accepts the recipient's application (US-22) | Posting id |
 | `APPLICATION_NOT_SELECTED` | The poster declines the recipient's application, or accepts another applicant while it is still pending (US-22) | Posting id |
 | `NEW_MESSAGE` | The other person in a conversation sends the recipient a message (US-31) | Application id |
+| `MILESTONE_CONFIRMED` | The poster confirms the recipient's finished milestone (US-35) | Application id |
+| `MILESTONE_SENT_BACK` | The poster sends the recipient's finished milestone back with a note (US-35) | Application id |
 | `ACCOUNT_SUSPENDED` | An administrator suspends the recipient's account (US-46) | None |
 | `ACCOUNT_REINSTATED` | An administrator reinstates the recipient's account (US-46) | None |
 
