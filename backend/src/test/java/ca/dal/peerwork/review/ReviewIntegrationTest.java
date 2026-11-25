@@ -16,6 +16,9 @@ import ca.dal.peerwork.notification.NotificationRepository;
 import ca.dal.peerwork.posting.CommitmentType;
 import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingRepository;
+import ca.dal.peerwork.project.Booking;
+import ca.dal.peerwork.project.BookingRepository;
+import ca.dal.peerwork.project.BookingStatus;
 import ca.dal.peerwork.profile.ProfileRepository;
 import ca.dal.peerwork.security.JwtService;
 import ca.dal.peerwork.tag.InterestRepository;
@@ -28,6 +31,7 @@ import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
 import ca.dal.peerwork.user.VerificationTokenRepository;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -56,6 +60,7 @@ class ReviewIntegrationTest {
     @Autowired PaymentRepository paymentRepository;
     @Autowired PayoutRepository payoutRepository;
     @Autowired ReviewRepository reviewRepository;
+    @Autowired BookingRepository bookingRepository;
     @Autowired JwtService jwtService;
     @Autowired PasswordEncoder passwordEncoder;
 
@@ -65,6 +70,7 @@ class ReviewIntegrationTest {
         payoutRepository.deleteAll();
         paymentRepository.deleteAll();
         notificationRepository.deleteAll();
+        bookingRepository.deleteAll();
         applicationRepository.deleteAll();
         postingRepository.deleteAll();
         userInterestRepository.deleteAll();
@@ -103,18 +109,27 @@ class ReviewIntegrationTest {
         return applicationRepository.save(application);
     }
 
+    /** US-36: a project is completed through its confirmed booking; this one has no milestones or amount. */
+    private void confirmBooking(Application application) {
+        Booking booking = new Booking(application, "Weekly tutoring", LocalDate.now().plusDays(30), null);
+        booking.setStatus(BookingStatus.CONFIRMED);
+        bookingRepository.save(booking);
+    }
+
     private void completeAs(User poster, Application application) throws Exception {
+        confirmBooking(application);
         mockMvc.perform(post("/api/v1/applications/" + application.getId() + "/complete")
                         .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.completedAt").isNotEmpty());
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
     }
 
     @Test
-    void projectCompletionIsIndependentOfPaymentAndOnlyThePosterCanDoIt() throws Exception {
+    void onlyThePosterCompletesTheProjectOnceAndAProjectWithNoAmountNeedsNoPayment() throws Exception {
         User poster = saveUser("poster@dal.ca");
         User applicant = saveUser("applicant@dal.ca");
         Application application = saveApplication(poster, applicant, ApplicationStatus.ACCEPTED);
+        confirmBooking(application);
 
         mockMvc.perform(post("/api/v1/applications/" + application.getId() + "/complete")
                         .header("Authorization", "Bearer " + tokenFor(applicant)))
@@ -123,22 +138,26 @@ class ReviewIntegrationTest {
         mockMvc.perform(post("/api/v1/applications/" + application.getId() + "/complete")
                         .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.completedAt").isNotEmpty());
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
 
+        // A pending application has no project yet, as on every project endpoint.
         Application pending = saveApplication(poster, saveUser("pending@dal.ca"), ApplicationStatus.PENDING);
         mockMvc.perform(post("/api/v1/applications/" + pending.getId() + "/complete")
                         .header("Authorization", "Bearer " + tokenFor(poster)))
-                .andExpect(status().isConflict());
+                .andExpect(status().isForbidden());
 
         var completedAt = applicationRepository.findById(application.getId())
                 .orElseThrow()
                 .getCompletedAt();
+        assertNotNull(completedAt);
         mockMvc.perform(post("/api/v1/applications/" + application.getId() + "/complete")
                         .header("Authorization", "Bearer " + tokenFor(poster)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.completedAt").value(completedAt.toString()));
+                .andExpect(status().isConflict());
+        assertEquals(completedAt, applicationRepository.findById(application.getId())
+                .orElseThrow()
+                .getCompletedAt());
 
-        assertEquals(0, paymentRepository.count(), "Project completion must not create or alter payments");
+        assertEquals(0, paymentRepository.count(), "A project with no agreed amount completes with no payment");
     }
 
     private void submitReview(User reviewer, Long applicationId, int rating, String comment)
