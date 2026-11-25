@@ -135,6 +135,26 @@ class MyProjectsIntegrationTest {
     }
 
     @Test
+    void aProjectInDisputeIsListedWithTheOpenProjectsAndKeepsItsNextDueDate() throws Exception {
+        Application later = accepted(posting(sarah, "Tutor for CSCI 2110"), john);
+        booking(later, BookingStatus.CONFIRMED, TODAY.plusDays(40));
+        Application disputed = accepted(posting(sarah, "Design a club logo"), alex);
+        Booking disputedBooking = booking(disputed, BookingStatus.IN_DISPUTE, TODAY.plusDays(30));
+        milestone(disputedBooking, "First draft", TODAY.plusDays(9), MilestoneStatus.TO_DO);
+        Application done = accepted(posting(sarah, "Proofread an essay"), john);
+        booking(done, BookingStatus.COMPLETED, TODAY.plusDays(2));
+
+        myProjects(sarah)
+                .andExpect(jsonPath("$.data", hasSize(3)))
+                .andExpect(jsonPath("$.data[0].applicationId", is(disputed.getId().intValue())))
+                .andExpect(jsonPath("$.data[0].status", is("IN_DISPUTE")))
+                .andExpect(jsonPath("$.data[0].nextDueDate", is(TODAY.plusDays(9).toString())))
+                .andExpect(jsonPath("$.data[1].applicationId", is(later.getId().intValue())))
+                .andExpect(jsonPath("$.data[2].status", is("COMPLETED")));
+        myProjects(alex).andExpect(jsonPath("$.data[0].status", is("IN_DISPUTE")));
+    }
+
+    @Test
     void onlyProjectsWithAConfirmedBookingAreListed() throws Exception {
         accepted(posting(sarah, "No booking yet"), john);
         booking(accepted(posting(sarah, "Booking waiting"), john), BookingStatus.PROPOSED, TODAY.plusDays(5));
