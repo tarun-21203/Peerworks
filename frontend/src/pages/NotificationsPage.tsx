@@ -42,8 +42,8 @@ function linkFor({ type, relatedId }: NotificationItem): string | null {
       return relatedId != null ? `/my-postings/${relatedId}/applicants` : '/my-postings';
     case 'NEW_MESSAGE':
       return relatedId != null ? `/applications/${relatedId}/messages` : '/messages';
-    // US-32/US-34/US-38/US-42/US-47: booking, milestone, cancellation and dispute notifications are about
-    // the application's project.
+    // US-32/US-34/US-36/US-38/US-42/US-47: booking, milestone, completion, cancellation and dispute
+    // notifications are about the application's project.
     case 'BOOKING_PROPOSED':
     case 'BOOKING_DECLINED':
     case 'MILESTONE_DONE':
@@ -55,6 +55,7 @@ function linkFor({ type, relatedId }: NotificationItem): string | null {
     case 'DISPUTE_RAISED':
     case 'DISPUTE_RESPONDED':
     case 'DISPUTE_RESOLVED':
+    case 'PROJECT_COMPLETED':
       return relatedId != null ? `/applications/${relatedId}/project` : null;
     default:
       return relatedId != null ? `/postings/${relatedId}` : null;

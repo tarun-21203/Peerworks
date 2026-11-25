@@ -122,6 +122,7 @@ export default function ProjectPage() {
 
             <BookingSection project={project} onBooking={updateBooking} />
             <MilestoneSection project={project} onMilestones={updateMilestones} />
+            <CompleteProjectSection project={project} onProject={setProject} />
             <CancellationSection project={project} onProject={setProject} />
           </>
         )}
@@ -241,6 +242,63 @@ function ClosedMilestones({ milestones }: { milestones: Milestone[] }) {
         </Box>
       ))}
     </Stack>
+  );
+}
+
+/**
+ * US-36 Complete a Project: the poster marks an in-progress project complete once every milestone,
+ * if there are any, is complete. Any held payment is then released to the applicant (US-41). The
+ * server names the milestones still open when it refuses; they are listed here up front too.
+ */
+function CompleteProjectSection({ project, onProject }: { project: Project; onProject: (project: Project) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  if (project.status === 'COMPLETED') {
+    return (
+      <Alert severity="success" sx={{ mt: 2.5, borderRadius: '10px' }}>
+        This project is complete.
+      </Alert>
+    );
+  }
+  if (project.status !== 'IN_PROGRESS' || project.viewerRole !== 'POSTER') {
+    return null;
+  }
+
+  const open = project.milestones.filter((milestone) => milestone.status !== 'COMPLETE');
+
+  async function complete() {
+    setBusy(true);
+    setError('');
+    try {
+      onProject(await projectService.completeProject(String(project.applicationId)));
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Could not complete the project. Please try again.'));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <Card elevation={0} sx={{ ...cardSx, mt: 2.5 }}>
+      <CardContent sx={{ p: { xs: 2.5, md: 3 }, '&:last-child': { pb: { xs: 2.5, md: 3 } } }}>
+        <Typography variant="h6" component="h2" sx={{ fontWeight: 700, color: '#111827', mb: 2 }}>
+          Complete project
+        </Typography>
+        {error && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {error}
+          </Alert>
+        )}
+        <Typography sx={{ color: '#374151', mb: 1.5 }}>
+          {open.length > 0
+            ? `Still open: ${open.map((milestone) => milestone.title).join(', ')}`
+            : 'When the work is done, mark the project complete. Any payment held for it is released to the applicant.'}
+        </Typography>
+        <Button variant="contained" disableElevation disabled={busy} onClick={() => void complete()} sx={primaryButtonSx}>
+          Mark project complete
+        </Button>
+      </CardContent>
+    </Card>
   );
 }
 

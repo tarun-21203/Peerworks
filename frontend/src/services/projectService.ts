@@ -103,4 +103,11 @@ export const projectService = {
     const res = await api.post<ApiResponse<Project>>(`/applications/${applicationId}/cancellation/decline`);
     return res.data.data;
   },
+
+  // US-36: the poster completes the project once every milestone is complete
+
+  async completeProject(applicationId: number | string): Promise<Project> {
+    const res = await api.post<ApiResponse<Project>>(`/applications/${applicationId}/complete`);
+    return res.data.data;
+  },
 };

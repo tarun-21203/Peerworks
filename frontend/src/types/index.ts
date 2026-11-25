@@ -186,6 +186,7 @@ export interface Milestone {
   id: number;
   title: string;
   dueDate: string;
+  // COMPLETE once the poster confirms it (US-35); a project completes when all are (US-36).
   status: 'TO_DO' | 'AWAITING_CONFIRMATION' | 'COMPLETE';
   // US-35: the poster's note when they sent it back; cleared once it is marked done again.
   sendBackNote?: string | null;
