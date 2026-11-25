@@ -6,6 +6,7 @@ import ca.dal.peerwork.application.ApplicationStatus;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.DuplicateReviewException;
 import ca.dal.peerwork.exception.DomainExceptions.ProjectNotCompletedException;
+import ca.dal.peerwork.exception.DomainExceptions.ReviewNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.ReviewNotAllowedException;
 import ca.dal.peerwork.exception.DomainExceptions.UserNotFoundException;
 import ca.dal.peerwork.review.dto.ApplicationReviewStatusDto;
@@ -95,6 +96,19 @@ public class ReviewService {
                 .toList();
         Double average = reviewRepository.averageRatingForReviewee(userId);
         return new ReviewSummaryDto(userId, average == null ? 0.0 : average, reviews.size(), reviews);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ReviewDto> activeReviewsForModeration() {
+        return reviewRepository.findActiveForModeration().stream()
+                .map(this::toDto)
+                .toList();
+    }
+
+    public void removeReview(Long reviewId) {
+        Review review = reviewRepository.findById(reviewId)
+                .orElseThrow(() -> new ReviewNotFoundException(reviewId));
+        review.remove();
     }
 
     private ReviewDto toDto(Review review) {

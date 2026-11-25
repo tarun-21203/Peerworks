@@ -7,11 +7,13 @@ import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.application.ApplicationStatus;
 import ca.dal.peerwork.exception.DomainExceptions.AccountSuspendedException;
 import ca.dal.peerwork.exception.DomainExceptions.CannotSuspendAdminException;
+import ca.dal.peerwork.exception.DomainExceptions.PostingNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.UserAlreadySuspendedException;
 import ca.dal.peerwork.exception.DomainExceptions.UserNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.UserNotSuspendedException;
 import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingRepository;
+import ca.dal.peerwork.posting.PostingStatus;
 import ca.dal.peerwork.posting.dto.PostingSummaryDto;
 import ca.dal.peerwork.profile.Profile;
 import ca.dal.peerwork.profile.ProfileRepository;
@@ -36,6 +38,7 @@ public class AdminService {
 
     static final String ACCOUNT_SUSPENDED = "ACCOUNT_SUSPENDED";
     static final String ACCOUNT_REINSTATED = "ACCOUNT_REINSTATED";
+    static final String POST_REMOVED = "POST_REMOVED";
     static final String REINSTATED_MESSAGE =
             "Your account has been reinstated. You can use PeerWork again.";
 
@@ -106,6 +109,24 @@ public class AdminService {
         return postings.stream()
                 .map(p -> mapToSummary(p, p.getPoster(), departments.getOrDefault(p.getPoster().getId(), "Student")))
                 .toList();
+    }
+
+    /** US-47 AC1: remove a posting once and notify its poster with the administrator's reason. */
+    @Transactional
+    public void removePosting(Long postingId, String reason) {
+        Posting posting = postingRepository.findByIdForUpdate(postingId)
+                .orElseThrow(() -> new PostingNotFoundException(postingId));
+        if (posting.getStatus() == PostingStatus.REMOVED) {
+            return;
+        }
+
+        String cleanedReason = reason.trim();
+        posting.remove(cleanedReason);
+        notificationService.createNotification(
+                posting.getPoster(),
+                POST_REMOVED,
+                "Your post was removed by an administrator. Reason: " + cleanedReason,
+                posting.getId());
     }
 
     /**

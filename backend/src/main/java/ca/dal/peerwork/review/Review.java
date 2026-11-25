@@ -48,6 +48,9 @@ public class Review {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "removed_at")
+    private Instant removedAt;
+
     protected Review() {}
 
     public Review(Application application, User reviewer, User reviewee, int rating, String comment) {
@@ -89,5 +92,15 @@ public class Review {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public Instant getRemovedAt() {
+        return removedAt;
+    }
+
+    public void remove() {
+        if (removedAt == null) {
+            removedAt = Instant.now();
+        }
     }
 }

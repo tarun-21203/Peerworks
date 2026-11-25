@@ -1,5 +1,5 @@
 import api from '../lib/api';
-import type { PostingSummary } from '../types';
+import type { PostingSummary, Review } from '../types';
 
 /**
  * One row of the admin users list (US-26), with the suspension state (US-46).
@@ -51,6 +51,22 @@ export const adminService = {
   async getAllPostings(): Promise<PostingSummary[]> {
     const res = await api.get<PostingSummary[]>('/admin/postings');
     return res.data;
+  },
+
+  /** US-47 AC1: remove a posting with a short reason for its author. */
+  async removePosting(postingId: number | string, reason: string): Promise<void> {
+    await api.post(`/admin/postings/${postingId}/remove`, { reason });
+  },
+
+  /** US-47 AC2: list active reviews for administrator moderation. */
+  async getReviews(): Promise<Review[]> {
+    const res = await api.get<Review[]>('/admin/reviews');
+    return res.data;
+  },
+
+  /** US-47 AC2: remove a review from public profiles and rating averages. */
+  async removeReview(reviewId: number): Promise<void> {
+    await api.delete(`/admin/reviews/${reviewId}`);
   },
 
   async getOverview(): Promise<AdminOverview> {

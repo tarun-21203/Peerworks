@@ -67,6 +67,12 @@ public final class DomainExceptions {
         }
     }
 
+    public static class ReviewNotFoundException extends RuntimeException {
+        public ReviewNotFoundException(Long id) {
+            super("Review not found with id: " + id);
+        }
+    }
+
     public static class PaymentDeclinedException extends RuntimeException {
         public PaymentDeclinedException() {
             super("Payment declined.");

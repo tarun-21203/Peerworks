@@ -850,6 +850,9 @@ ROLE_ADMIN
 |---|---|---|
 | `GET` | `/api/v1/admin/users` | View all users |
 | `GET` | `/api/v1/admin/postings` | View all postings |
+| `POST` | `/api/v1/admin/postings/{postingId}/remove` | Remove a posting with a reason and notify its poster |
+| `GET` | `/api/v1/admin/reviews` | View active reviews for moderation |
+| `DELETE` | `/api/v1/admin/reviews/{reviewId}` | Remove a review from public profiles and rating averages |
 | `GET` | `/api/v1/admin/dashboard` | Dashboard statistics |
 | `POST` | `/api/v1/admin/users/{userId}/suspend` | Suspend a user with a short reason (US-46) |
 | `POST` | `/api/v1/admin/users/{userId}/reinstate` | Reinstate a suspended user (US-46) |

@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Avatar, Box, Button, CircularProgress, Divider, Typography } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBackRounded';
 import { postingService } from '../../services/postingService';
+import { adminService } from '../../services/adminService';
+import RemovePostingDialog from '../../components/RemovePostingDialog';
 import { apiErrorMessage } from '../../lib/api';
 import { formatCommitmentType, formatRelativeTime } from '../../utils/formatters';
 import type { PostingDetail } from '../../types';
@@ -18,6 +20,7 @@ export default function AdminPostingDetailsPage() {
   const [posting, setPosting] = useState<PostingDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
 
   useEffect(() => {
     if (!postId) return;
@@ -35,16 +38,32 @@ export default function AdminPostingDetailsPage() {
   const commitment = formatCommitmentType(posting.commitmentType);
   const timeAgo = formatRelativeTime(posting.createdAt);
   const posterInitial = posting.posterName ? posting.posterName.charAt(0).toUpperCase() : '?';
+  const removePosting = async (reason: string) => {
+    await adminService.removePosting(posting.id, reason);
+    navigate('/admin/posts');
+  };
 
   return (
     <Box>
-      <Button
-        startIcon={<ArrowBackIcon />}
-        onClick={() => navigate('/admin/posts')}
-        sx={{ mb: 2, color: '#1B4D3E', textTransform: 'none', fontWeight: 600 }}
-      >
-        Back to posts
-      </Button>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+        <Button
+          startIcon={<ArrowBackIcon />}
+          onClick={() => navigate('/admin/posts')}
+          sx={{ color: '#1B4D3E', textTransform: 'none', fontWeight: 600 }}
+        >
+          Back to posts
+        </Button>
+        {posting.status !== 'REMOVED' && (
+          <Button
+            variant="outlined"
+            color="error"
+            onClick={() => setRemoveDialogOpen(true)}
+            sx={{ textTransform: 'none', fontWeight: 600 }}
+          >
+            Remove post
+          </Button>
+        )}
+      </Box>
 
       <Box sx={{ display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 4, alignItems: 'flex-start' }}>
         <Box sx={{ flexGrow: 1, minWidth: 0 }}>
@@ -80,13 +99,27 @@ export default function AdminPostingDetailsPage() {
                 px: 1.75,
                 py: 0.45,
                 borderRadius: '9999px',
-                backgroundColor: posting.status === 'CLOSED' ? '#F3F4F6' : '#D1FAE5',
-                color: posting.status === 'CLOSED' ? '#4B5563' : '#065F46',
+                backgroundColor: posting.status === 'REMOVED'
+                  ? '#FEE2E2'
+                  : posting.status === 'CLOSED'
+                    ? '#F3F4F6'
+                    : '#D1FAE5',
+                color: posting.status === 'REMOVED'
+                  ? '#991B1B'
+                  : posting.status === 'CLOSED'
+                    ? '#4B5563'
+                    : '#065F46',
                 fontSize: '0.825rem',
                 fontWeight: 600,
               }}
             >
-              {posting.status === 'OPEN' ? 'Open' : posting.status === 'CLOSED' ? 'Closed' : 'Filled'}
+              {posting.status === 'OPEN'
+                ? 'Open'
+                : posting.status === 'CLOSED'
+                  ? 'Closed'
+                  : posting.status === 'REMOVED'
+                    ? 'Removed'
+                    : 'Filled'}
             </Box>
           </Box>
 
@@ -160,6 +193,12 @@ export default function AdminPostingDetailsPage() {
           </Box>
         </Box>
       </Box>
+      <RemovePostingDialog
+        open={removeDialogOpen}
+        postingTitle={posting.title}
+        onCancel={() => setRemoveDialogOpen(false)}
+        onConfirm={removePosting}
+      />
     </Box>
   );
 }

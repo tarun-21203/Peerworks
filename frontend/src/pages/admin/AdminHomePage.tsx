@@ -72,6 +72,11 @@ export default function AdminHomePage() {
       detail: 'See every post, open and filled, exactly as students see it.',
       to: '/admin/posts',
     },
+    {
+      title: 'Reviews',
+      detail: 'Review user feedback and moderate inappropriate content.',
+      to: '/admin/reviews',
+    },
   ];
 
   return (

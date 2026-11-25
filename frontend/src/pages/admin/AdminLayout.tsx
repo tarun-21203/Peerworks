@@ -17,6 +17,7 @@ import HomeIcon from '@mui/icons-material/HomeRounded';
 import LogoutIcon from '@mui/icons-material/LogoutRounded';
 import MenuIcon from '@mui/icons-material/MenuRounded';
 import PeopleIcon from '@mui/icons-material/PeopleRounded';
+import RateReviewIcon from '@mui/icons-material/RateReviewRounded';
 import WorkIcon from '@mui/icons-material/WorkRounded';
 import Logo from '../../components/Logo';
 import { useAuth } from '../../auth/AuthContext';
@@ -44,6 +45,7 @@ function AdminNavContent({ onNavigate }: { onNavigate?: () => void }) {
   const isDashboard = location.pathname === '/admin';
   const isUsers = location.pathname.startsWith('/admin/users');
   const isPosts = location.pathname.startsWith('/admin/posts');
+  const isReviews = location.pathname.startsWith('/admin/reviews');
 
   const itemSx = (active: boolean) => ({
     py: 1.1,
@@ -101,6 +103,12 @@ function AdminNavContent({ onNavigate }: { onNavigate?: () => void }) {
               <WorkIcon sx={{ fontSize: 22 }} />
             </ListItemIcon>
             <ListItemText primary={<Typography sx={labelSx(isPosts)}>Posts</Typography>} />
+          </ListItemButton>
+          <ListItemButton onClick={() => go('/admin/reviews')} sx={itemSx(isReviews)}>
+            <ListItemIcon sx={iconSx(isReviews)}>
+              <RateReviewIcon sx={{ fontSize: 22 }} />
+            </ListItemIcon>
+            <ListItemText primary={<Typography sx={labelSx(isReviews)}>Reviews</Typography>} />
           </ListItemButton>
         </List>
       </Box>

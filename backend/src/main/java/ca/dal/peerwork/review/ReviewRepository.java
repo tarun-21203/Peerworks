@@ -15,11 +15,25 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             JOIN FETCH application.posting posting
             JOIN FETCH review.reviewer reviewer
             JOIN FETCH review.reviewee reviewee
-            WHERE review.reviewee.id = :revieweeId
+            WHERE review.reviewee.id = :revieweeId AND review.removedAt IS NULL
             ORDER BY review.createdAt DESC
             """)
     List<Review> findForReviewee(@Param("revieweeId") Long revieweeId);
 
-    @Query("SELECT AVG(review.rating) FROM Review review WHERE review.reviewee.id = :revieweeId")
+    @Query("""
+            SELECT review FROM Review review
+            JOIN FETCH review.application application
+            JOIN FETCH application.posting posting
+            JOIN FETCH review.reviewer reviewer
+            JOIN FETCH review.reviewee reviewee
+            WHERE review.removedAt IS NULL
+            ORDER BY review.createdAt DESC
+            """)
+    List<Review> findActiveForModeration();
+
+    @Query("""
+            SELECT AVG(review.rating) FROM Review review
+            WHERE review.reviewee.id = :revieweeId AND review.removedAt IS NULL
+            """)
     Double averageRatingForReviewee(@Param("revieweeId") Long revieweeId);
 }
