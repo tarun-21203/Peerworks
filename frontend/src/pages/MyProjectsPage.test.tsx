@@ -97,6 +97,18 @@ describe('MyProjectsPage', () => {
     expect(within(dropped).queryByText(/Next due/)).toBeNull();
   });
 
+  it('shows a project in dispute with its next due date', async () => {
+    service.getMyProjects.mockResolvedValue([
+      summary({ applicationId: 5, postingTitle: 'Design a club logo', status: 'IN_DISPUTE', nextDueDate: '2026-12-09' }),
+    ]);
+
+    renderPage();
+
+    const disputed = await cardFor('Design a club logo');
+    expect(within(disputed).getByText('In dispute')).toBeInTheDocument();
+    expect(within(disputed).getByText(`Next due ${formatCalendarDate('2026-12-09')}`)).toBeInTheDocument();
+  });
+
   // US-37 AC2: opening a project shows its scope, due date and milestones on the project page
   it('opens the project page', async () => {
     service.getMyProjects.mockResolvedValue([summary({ applicationId: 7 })]);
