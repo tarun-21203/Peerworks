@@ -346,10 +346,16 @@ public class ProjectService {
 
     // US-38: cancelling a project by agreement
 
-    /** AC1/AC3: either person asks to cancel an in-progress project; the other is asked to agree. */
+    /**
+     * AC1/AC3: either person asks to cancel an in-progress project; the other is asked to agree.
+     * A project in dispute cannot be cancelled (US-42).
+     */
     public ProjectDto requestCancellation(Long applicationId, String reason, Long userId) {
         Application application = lockedProject(applicationId, userId);
         Booking booking = latestBooking(applicationId);
+        if (booking != null) {
+            requireNotDisputed(booking);
+        }
         if (booking == null || booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new BookingConflictException("Only a project that is in progress can be cancelled.");
         }
@@ -415,9 +421,15 @@ public class ProjectService {
         return application;
     }
 
-    /** Only the person who did not ask answers, and only while a request is open. */
+    /**
+     * Only the person who did not ask answers, and only while a request is open. A dispute raised
+     * after the request was sent puts it on hold until an administrator decides (US-42).
+     */
     private Booking openRequestToAnswer(Long applicationId, Long userId) {
         Booking booking = latestBooking(applicationId);
+        if (booking != null) {
+            requireNotDisputed(booking);
+        }
         if (booking == null || booking.getStatus() != BookingStatus.CONFIRMED || !booking.hasCancellationRequest()) {
             throw new BookingConflictException("There is no request to cancel this project.");
         }
