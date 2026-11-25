@@ -14,6 +14,7 @@ import { formatCalendarDate } from '../utils/formatters';
  */
 const STATUS_STYLES: Record<ProjectSummary['status'], { label: string; bg: string; color: string }> = {
   IN_PROGRESS: { label: 'In progress', bg: '#D1FAE5', color: '#065F46' },
+  IN_DISPUTE: { label: 'In dispute', bg: '#FEF3C7', color: '#92400E' },
   COMPLETED: { label: 'Completed', bg: '#E0E7FF', color: '#3730A3' },
   CANCELLED: { label: 'Cancelled', bg: '#F3F4F6', color: '#4B5563' },
 };

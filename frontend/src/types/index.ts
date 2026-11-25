@@ -166,7 +166,7 @@ export interface ProjectSummary {
   postingTitle: string;
   viewerRole: 'POSTER' | 'APPLICANT';
   otherPersonName: string;
-  status: 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED';
+  status: 'IN_PROGRESS' | 'IN_DISPUTE' | 'COMPLETED' | 'CANCELLED';
   nextDueDate: string | null;
 }
 
