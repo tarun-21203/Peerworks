@@ -19,7 +19,6 @@ vi.mock('../services/applicationService', () => ({
     getPostingApplications: vi.fn(),
     acceptApplication: vi.fn(),
     declineApplication: vi.fn(),
-    markProjectComplete: vi.fn(),
   },
 }));
 
@@ -27,7 +26,6 @@ vi.mock('../services/paymentService', () => ({
   paymentService: {
     pay: vi.fn(),
     getPaymentStatus: vi.fn(),
-    markComplete: vi.fn(),
   },
 }));
 
@@ -354,8 +352,8 @@ describe('ApplicantsPage payments (US-41)', () => {
     });
   });
 
-  // US-41 AC1: the poster releases the held payment by marking the project complete.
-  it('shows the complete button when the payment is held', async () => {
+  // US-41/US-36: the held payment is released by completing the project on its project page, not here.
+  it('shows the held payment with no complete button', async () => {
     service.getPostingApplications.mockResolvedValue([
       applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
     ]);
@@ -365,12 +363,12 @@ describe('ApplicantsPage payments (US-41)', () => {
 
     const card = within(await cardFor('John Doe'));
     expect(await card.findByText('Payment held')).toBeInTheDocument();
-    expect(card.getByRole('button', { name: 'Mark project complete' })).toBeInTheDocument();
+    expect(card.queryByRole('button', { name: 'Mark project complete' })).toBeNull();
     expect(card.queryByRole('button', { name: 'Pay into escrow' })).toBeNull();
   });
 
-  // US-41 AC2: no release path exists before completion.
-  it('allows independent completion when no payment is held', async () => {
+  // US-36: the project is completed on its project page, so here the poster can only pay.
+  it('offers to pay into escrow but not to complete when no payment is held', async () => {
     service.getPostingApplications.mockResolvedValue([
       applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
     ]);
@@ -379,20 +377,7 @@ describe('ApplicantsPage payments (US-41)', () => {
 
     const card = within(await cardFor('John Doe'));
     expect(await card.findByRole('button', { name: 'Pay into escrow' })).toBeInTheDocument();
-    expect(card.getByRole('button', { name: 'Mark project complete' })).toBeInTheDocument();
-  });
-
-  it('keeps the existing payment status response and offers independent completion', async () => {
-    service.getPostingApplications.mockResolvedValue([
-      applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
-    ]);
-    payment.getPaymentStatus.mockResolvedValue(noPayment(8));
-
-    renderPage();
-
-    const card = within(await cardFor('John Doe'));
-    expect(await card.findByRole('button', { name: 'Mark project complete' })).toBeInTheDocument();
-    expect(card.getByRole('button', { name: 'Pay into escrow' })).toBeInTheDocument();
+    expect(card.queryByRole('button', { name: 'Mark project complete' })).toBeNull();
   });
 
   it('shows the released chip instead of the complete button when already released', async () => {
@@ -409,7 +394,7 @@ describe('ApplicantsPage payments (US-41)', () => {
     expect(card.queryByRole('button', { name: 'Pay into escrow' })).toBeNull();
   });
 
-  // US-47 (and US-38): a refunded payment went back to the poster, so there is nothing to pay or complete.
+  // US-47 (and US-38): a refunded payment went back to the poster, so there is nothing to pay.
   it('shows the refunded chip instead of the pay and complete buttons once refunded', async () => {
     service.getPostingApplications.mockResolvedValue([
       applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
@@ -424,60 +409,17 @@ describe('ApplicantsPage payments (US-41)', () => {
     expect(card.queryByRole('button', { name: 'Pay into escrow' })).toBeNull();
   });
 
-  it('releases the payment and shows the released chip', async () => {
+  // US-43 with US-36: once the project is completed on its project page, the poster can review here.
+  it('lets the poster review the accepted applicant once the project is complete', async () => {
     service.getPostingApplications.mockResolvedValue([
-      applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
-    ]);
-    payment.getPaymentStatus.mockResolvedValue(heldPayment(8));
-    payment.markComplete.mockResolvedValue(releasedPayment(8));
-    const user = userEvent.setup();
-
-    renderPage();
-
-    const card = within(await cardFor('John Doe'));
-    expect(await card.findByText('Payment held')).toBeInTheDocument();
-    await user.click(card.getByRole('button', { name: 'Mark project complete' }));
-
-    expect(payment.markComplete).toHaveBeenCalledWith(8);
-    expect(await screen.findByText('Payment released')).toBeInTheDocument();
-    expect(
-      within(await cardFor('John Doe')).queryByRole('button', { name: 'Mark project complete' }),
-    ).toBeNull();
-  });
-
-  it('shows the error plainly when release fails', async () => {
-    service.getPostingApplications.mockResolvedValue([
-      applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
-    ]);
-    payment.getPaymentStatus.mockResolvedValue(heldPayment(8));
-    payment.markComplete.mockRejectedValue(
-      apiError(409, { message: 'Applicant has not set up payout details yet.' }),
-    );
-    const user = userEvent.setup();
-
-    renderPage();
-
-    const card = within(await cardFor('John Doe'));
-    expect(await card.findByText('Payment held')).toBeInTheDocument();
-    await user.click(card.getByRole('button', { name: 'Mark project complete' }));
-
-    expect(await screen.findByText('Applicant has not set up payout details yet.')).toBeInTheDocument();
-    expect(screen.queryByText('Payment released')).toBeNull();
-  });
-
-  it('lets the poster review the accepted applicant after completing a no-payment project', async () => {
-    service.getPostingApplications.mockResolvedValue([
-      applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
-    ]);
-    payment.getPaymentStatus.mockResolvedValue(noPayment(8));
-    service.markProjectComplete.mockResolvedValue(
       applicant({
         id: 8,
         applicantName: 'John Doe',
         status: 'ACCEPTED',
         completedAt: new Date().toISOString(),
       }),
-    );
+    ]);
+    payment.getPaymentStatus.mockResolvedValue(noPayment(8));
     reviews.getApplicationStatus.mockResolvedValue({
       applicationId: 8,
       completedAt: new Date().toISOString(),
@@ -503,14 +445,11 @@ describe('ApplicantsPage payments (US-41)', () => {
 
     const cardElement = await cardFor('John Doe');
     const card = within(cardElement);
-    await user.click(await card.findByRole('button', { name: 'Mark project complete' }));
 
     const reviewGroup = await card.findByRole('group', { name: 'Review John Doe' });
     await user.click(within(reviewGroup).getByRole('radio', { name: '5 Stars' }));
     await user.click(within(reviewGroup).getByRole('button', { name: 'Submit review' }));
 
-    expect(service.markProjectComplete).toHaveBeenCalledWith(8);
-    expect(payment.markComplete).not.toHaveBeenCalled();
     expect(reviews.createReview).toHaveBeenCalledWith(8, { rating: 5, comment: null });
     expect(await within(cardElement).findByText('Review submitted. Thank you.')).toBeInTheDocument();
   });
@@ -524,7 +463,7 @@ describe('ApplicantsPage payments (US-41)', () => {
     renderPage();
 
     const card = within(await cardFor('John Doe'));
-    expect(await card.findByRole('button', { name: 'Mark project complete' })).toBeInTheDocument();
+    expect(await card.findByText('Payment held')).toBeInTheDocument();
     expect(card.queryByRole('button', { name: 'Submit review' })).toBeNull();
     expect(reviews.getApplicationStatus).not.toHaveBeenCalled();
   });

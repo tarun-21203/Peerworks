@@ -48,8 +48,6 @@ export default function ApplicantsPage() {
   const [declineSuccess, setDeclineSuccess] = useState('');
   const [paymentStatuses, setPaymentStatuses] = useState<Record<number, Payment>>({});
   const [payingApplicant, setPayingApplicant] = useState<Application | null>(null);
-  const [completingId, setCompletingId] = useState<number | null>(null);
-  const [completeError, setCompleteError] = useState('');
 
   useEffect(() => {
     if (invalidPostingId || !id) return;
@@ -169,46 +167,6 @@ export default function ApplicantsPage() {
     }
   };
 
-  // US-41: completion is independent of payment; held payments still release through their existing flow.
-  const handleMarkComplete = async (applicationId: number) => {
-    setCompletingId(applicationId);
-    setCompleteError('');
-
-    try {
-      const paymentStatus = paymentStatuses[applicationId]?.status;
-      let completedAt: string;
-      if (paymentStatus === 'HELD') {
-        const payment = await paymentService.markComplete(applicationId);
-        setPaymentStatuses((current) => ({ ...current, [applicationId]: payment }));
-        completedAt = new Date().toISOString();
-      } else {
-        const application = await applicationService.markProjectComplete(applicationId);
-        if (!application.completedAt) {
-          throw new Error('The server did not confirm project completion.');
-        }
-        completedAt = application.completedAt;
-      }
-      setResult((current) =>
-        !current || current.postingId !== id
-          ? current
-          : {
-              ...current,
-              applicants: current.applicants.map((applicant) =>
-                applicant.id === applicationId
-                  ? { ...applicant, completedAt }
-                  : applicant,
-              ),
-            },
-      );
-    } catch (requestError: unknown) {
-      setCompleteError(
-        apiErrorMessage(requestError, 'Could not release the payment. Please try again.'),
-      );
-    } finally {
-      setCompletingId(null);
-    }
-  };
-
   return (
     <Layout>
       <Box sx={{ maxWidth: 960 }}>
@@ -268,11 +226,6 @@ export default function ApplicantsPage() {
         {!loading && declineSuccess && (
           <Alert severity="success" sx={{ mb: 2 }} onClose={() => setDeclineSuccess('')}>
             {declineSuccess}
-          </Alert>
-        )}
-        {!loading && completeError && (
-          <Alert severity="error" sx={{ mb: 2 }} onClose={() => setCompleteError('')}>
-            {completeError}
           </Alert>
         )}
 
@@ -372,31 +325,17 @@ export default function ApplicantsPage() {
                         />
                       )}
                       {/* US-39: the poster pays the agreed amount into escrow for the accepted applicant. */}
-                      {/* US-41: once held, the poster releases it by marking the project complete. */}
+                      {/* US-41/US-36: once held, it is released when the poster completes the project on its project page. */}
                       {applicant.status === 'ACCEPTED' &&
                         (paymentStatuses[applicant.id]?.status === 'HELD' ? (
-                          <>
-                            <Chip
-                              label="Payment held"
-                              color="success"
-                              size="small"
-                              sx={{ '& .MuiChip-label': { color: '#FFFFFF !important' } }}
-                            />
-                            <Button
-                              variant="outlined"
-                              disabled={completingId !== null}
-                              onClick={() => void handleMarkComplete(applicant.id)}
-                              sx={{ whiteSpace: 'nowrap' }}
-                            >
-                              {completingId === applicant.id ? (
-                                <CircularProgress size={20} color="inherit" />
-                              ) : (
-                                'Mark project complete'
-                              )}
-                            </Button>
-                          </>
+                          <Chip
+                            label="Payment held"
+                            color="success"
+                            size="small"
+                            sx={{ '& .MuiChip-label': { color: '#FFFFFF !important' } }}
+                          />
                         ) : paymentStatuses[applicant.id]?.status === 'REFUNDED' ? (
-                          // US-47 (and US-38): the payment went back to the poster; nothing to pay or complete.
+                          // US-47 (and US-38): the payment went back to the poster; nothing to pay.
                           <Chip label="Payment refunded" size="small" />
                         ) : paymentStatuses[applicant.id]?.status === 'RELEASED' ? (
                           <Chip
@@ -413,27 +352,13 @@ export default function ApplicantsPage() {
                             sx={{ '& .MuiChip-label': { color: '#FFFFFF !important' } }}
                           />
                         ) : (
-                          <>
-                            <Button
-                              variant="outlined"
-                              onClick={() => setPayingApplicant(applicant)}
-                              sx={{ whiteSpace: 'nowrap' }}
-                            >
-                              Pay into escrow
-                            </Button>
-                            <Button
-                              variant="outlined"
-                              disabled={completingId !== null}
-                              onClick={() => void handleMarkComplete(applicant.id)}
-                              sx={{ whiteSpace: 'nowrap' }}
-                            >
-                              {completingId === applicant.id ? (
-                                <CircularProgress size={20} color="inherit" />
-                              ) : (
-                                'Mark project complete'
-                              )}
-                            </Button>
-                          </>
+                          <Button
+                            variant="outlined"
+                            onClick={() => setPayingApplicant(applicant)}
+                            sx={{ whiteSpace: 'nowrap' }}
+                          >
+                            Pay into escrow
+                          </Button>
                         ))}
                     </Stack>
                     {/* US-32: the booking and the work happen on the project with the accepted applicant */}

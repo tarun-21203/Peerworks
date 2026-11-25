@@ -11,12 +11,4 @@ export const paymentService = {
     const res = await api.get<ApiResponse<Payment>>(`/payments/application/${applicationId}`);
     return res.data.data;
   },
-
-  // US-41: the poster marks the project complete, releasing the held payment.
-  async markComplete(applicationId: number): Promise<Payment> {
-    const res = await api.post<ApiResponse<Payment>>(
-      `/payments/application/${applicationId}/complete`,
-    );
-    return res.data.data;
-  },
 };
