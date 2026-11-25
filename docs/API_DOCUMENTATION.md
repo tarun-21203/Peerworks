@@ -806,6 +806,8 @@ marks any `HELD` escrow payment for the application `REFUNDED`, and sends the re
 sends the requester a `CANCELLATION_DECLINED` notification. The requester answering their own
 request, or anyone not on the project, gets `403`; answering when no request is open gets `409`,
 and so does agreeing once the payment has been released.
+While the project is in dispute (US-42), asking, agreeing and declining all get `409` with the
+dispute message, so a held payment in dispute is never refunded here.
 A held payment ends exactly once: after a refund, `POST /api/v1/payments/application/{id}/complete`
 returns `409` instead of releasing it.
 All three return the project view.
