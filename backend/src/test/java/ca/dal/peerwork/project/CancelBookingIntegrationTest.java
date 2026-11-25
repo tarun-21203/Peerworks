@@ -330,7 +330,58 @@ class CancelBookingIntegrationTest {
         assertEquals(PaymentStatus.RELEASED, paymentStatus());
     }
 
+    // US-42 AC3: a project in dispute cannot be cancelled until an administrator decides.
+
+    @Test
+    void disputedProject_cannotBeCancelled() throws Exception {
+        paymentRepository.save(new Payment(accepted, new BigDecimal("80.00"), "sim-test", "4242"));
+        raiseDispute(poster).andExpect(status().isOk());
+
+        requestCancel(applicant, "Plans changed.")
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message", is(IN_DISPUTE_MESSAGE)));
+        assertNull(reload().getCancelRequestedBy());
+        assertEquals(BookingStatus.IN_DISPUTE, reload().getStatus());
+    }
+
+    @Test
+    void disputeRaisedWhileARequestIsOpen_agreeingIsAConflict() throws Exception {
+        paymentRepository.save(new Payment(accepted, new BigDecimal("80.00"), "sim-test", "4242"));
+        requestCancel(poster, "Plans changed.").andExpect(status().isOk());
+        raiseDispute(applicant).andExpect(status().isOk());
+
+        agree(applicant)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message", is(IN_DISPUTE_MESSAGE)));
+        assertEquals(BookingStatus.IN_DISPUTE, reload().getStatus());
+        assertEquals(PaymentStatus.HELD, paymentStatus());
+    }
+
+    @Test
+    void disputedProject_isNotClosed_soItsMilestonesStillChange() throws Exception {
+        paymentRepository.save(new Payment(accepted, new BigDecimal("80.00"), "sim-test", "4242"));
+        Milestone milestone = milestoneRepository.save(
+                new Milestone(booking, "Week 1 lesson plan", LocalDate.now().plusDays(7)));
+        raiseDispute(poster).andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/milestones/" + milestone.getId() + "/done")
+                        .header("Authorization", "Bearer " + tokenFor(applicant)))
+                .andExpect(status().isOk());
+        assertEquals(MilestoneStatus.AWAITING_CONFIRMATION,
+                milestoneRepository.findById(milestone.getId()).orElseThrow().getStatus());
+    }
+
     // Helpers
+
+    private static final String IN_DISPUTE_MESSAGE =
+            "This project is in dispute. Nothing can change until an administrator decides.";
+
+    private ResultActions raiseDispute(User user) throws Exception {
+        return mockMvc.perform(post("/api/v1/bookings/" + booking.getId() + "/dispute")
+                .header("Authorization", "Bearer " + tokenFor(user))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(reasonJson("The work delivered was not what we agreed.")));
+    }
 
     private PaymentStatus paymentStatus() {
         return paymentRepository.findByApplicationId(accepted.getId()).orElseThrow().getStatus();
