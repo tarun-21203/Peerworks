@@ -61,6 +61,10 @@ public class ProjectService {
     static final String CANCELLATION_REQUESTED = "CANCELLATION_REQUESTED";
     static final String CANCELLATION_DECLINED = "CANCELLATION_DECLINED";
     static final String PROJECT_CANCELLED = "PROJECT_CANCELLED";
+    static final String PROJECT_COMPLETED = "PROJECT_COMPLETED";
+
+    private static final String CLOSED_PROJECT_MESSAGE =
+            "This project is closed, so its milestones can no longer change.";
 
     private static final String DISPUTE_RAISED_MESSAGE =
             "%s raised a dispute about \"%s\". The payment stays held until an administrator decides.";
@@ -341,6 +345,9 @@ public class ProjectService {
     public MilestoneDto addMilestone(Long applicationId, MilestoneRequest request, Long userId) {
         requireProjectMember(applicationId, userId);
         Booking booking = latestBooking(applicationId);
+        if (booking != null && isClosed(booking.getStatus())) {
+            throw new MilestoneConflictException(CLOSED_PROJECT_MESSAGE);
+        }
         if (booking == null || booking.getStatus() != BookingStatus.CONFIRMED) {
             throw new BookingNotConfirmedException();
         }
@@ -448,13 +455,59 @@ public class ProjectService {
     /** A completed or cancelled project's milestones stay as they were. */
     private static void requireOpenProject(Milestone milestone) {
         if (isClosed(milestone.getBooking().getStatus())) {
-            throw new MilestoneConflictException("This project is closed, so its milestones can no longer change.");
+            throw new MilestoneConflictException(CLOSED_PROJECT_MESSAGE);
         }
     }
 
     /** A completed or cancelled project is closed; one in progress or in dispute is still open. */
     private static boolean isClosed(BookingStatus status) {
         return status == BookingStatus.COMPLETED || status == BookingStatus.CANCELLED;
+    }
+
+    // US-36: completing a project
+
+    /**
+     * AC1: the poster completes an in-progress project once every milestone, if there are any, is
+     * complete. The held payment is released to the applicant (US-41) and the applicant is told.
+     * AC2: open milestones are named and nothing changes. AC3: the project is then closed, so its
+     * milestones are locked. A project in dispute (US-42) or with a request to cancel waiting for
+     * an answer (US-38) is not completed.
+     */
+    public ProjectDto completeProject(Long applicationId, Long userId) {
+        Application application = lockedProject(applicationId, userId);
+        if (!isPoster(application, userId)) {
+            throw new ProjectAccessDeniedException();
+        }
+        Booking booking = latestBooking(applicationId);
+        if (booking != null) {
+            requireNotDisputed(booking);
+        }
+        if (booking == null || booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw new BookingConflictException("Only a project that is in progress can be completed.");
+        }
+        if (booking.hasCancellationRequest()) {
+            throw new BookingConflictException(
+                    "A request to cancel this project is waiting for an answer, so it cannot be completed yet.");
+        }
+        List<String> open = milestoneRepository.findByBookingIdOrderByDueDateAscIdAsc(booking.getId()).stream()
+                .filter(milestone -> milestone.getStatus() != MilestoneStatus.COMPLETE)
+                .map(Milestone::getTitle)
+                .toList();
+        if (!open.isEmpty()) {
+            throw new BookingConflictException(
+                    "These milestones are not complete yet: " + String.join(", ", open) + ".");
+        }
+        paymentService.releaseOnCompletion(applicationId, booking.getAmount());
+        booking.setStatus(BookingStatus.COMPLETED);
+        // Both can now review each other (US-43).
+        application.markCompleted();
+        notificationService.createNotification(
+                application.getApplicant(),
+                PROJECT_COMPLETED,
+                poster(application).getName() + " marked \"" + application.getPosting().getTitle()
+                        + "\" complete.",
+                applicationId);
+        return projectOf(application, userId);
     }
 
     // US-38: cancelling a project by agreement

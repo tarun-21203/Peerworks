@@ -181,6 +181,28 @@ public class PaymentService {
     }
 
     /**
+     * US-36: completing the project releases its held payment to the applicant (US-41), once the
+     * applicant can be paid out, and both are told. When the two agreed an amount that was never
+     * paid into escrow there is nothing to release, so the project cannot be completed yet; with
+     * no agreed amount there is nothing to do.
+     */
+    public void releaseOnCompletion(Long applicationId, BigDecimal agreedAmount) {
+        Optional<Payment> held = paymentRepository.findByApplicationId(applicationId)
+                .filter(payment -> payment.getStatus() == PaymentStatus.HELD);
+        if (held.isEmpty()) {
+            if (agreedAmount != null && agreedAmount.compareTo(BigDecimal.ZERO) > 0) {
+                throw new NoHeldPaymentException(applicationId);
+            }
+            return;
+        }
+        Payment payment = held.get();
+        Application application = payment.getApplication();
+        payoutService.requirePayoutDetailsForBooking(application.getApplicant().getId(), payment.getAmount());
+        payment.release();
+        notifyRelease(application, paymentRepository.save(payment));
+    }
+
+    /**
      * US-38 AC2: a cancelled project refunds a held payment to the poster. Payments are
      * simulated, so the refund only marks the record; nothing is held means nothing to do.
      */

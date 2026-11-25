@@ -52,12 +52,4 @@ public class ApplicationController {
         ApplicationDto application = applicationService.declineApplication(applicationId, currentUserId);
         return ResponseEntity.ok(ApiResponse.success("Application declined successfully", application));
     }
-
-    @PostMapping("/applications/{applicationId}/complete")
-    public ResponseEntity<ApiResponse<ApplicationDto>> completeProject(
-            @PathVariable Long applicationId,
-            @AuthenticationPrincipal Long currentUserId) {
-        ApplicationDto application = applicationService.completeProject(applicationId, currentUserId);
-        return ResponseEntity.ok(ApiResponse.success("Project marked complete", application));
-    }
 }

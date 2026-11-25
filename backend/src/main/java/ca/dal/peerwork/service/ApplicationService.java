@@ -6,7 +6,6 @@ import ca.dal.peerwork.application.dto.ApplicationDto;
 import ca.dal.peerwork.application.dto.ApplyPostingRequest;
 import ca.dal.peerwork.exception.DomainExceptions.AlreadyAppliedException;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationAcceptanceConflictException;
-import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotAcceptedException;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotPendingException;
 import ca.dal.peerwork.exception.DomainExceptions.CannotApplyToOwnPostingException;
@@ -168,20 +167,6 @@ public class ApplicationService {
         // US-22 AC2: the applicant hears they were not selected.
         notifyOutcome(saved, posting, APPLICATION_NOT_SELECTED, "not selected");
         return toDto(saved);
-    }
-
-    public ApplicationDto completeProject(Long applicationId, Long posterId) {
-        Application application = applicationRepository.findByIdForUpdate(applicationId)
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
-        if (!application.getPosting().getPoster().getId().equals(posterId)) {
-            throw new UnauthorizedPostingAccessException();
-        }
-        if (application.getStatus() != ApplicationStatus.ACCEPTED) {
-            throw new ApplicationNotAcceptedException(applicationId);
-        }
-
-        application.markCompleted();
-        return toDto(applicationRepository.save(application));
     }
 
     /** US-22: tells the applicant how the poster decided, linking to the posting. */

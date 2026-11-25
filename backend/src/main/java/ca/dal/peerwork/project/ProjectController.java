@@ -174,4 +174,13 @@ public class ProjectController {
         return ResponseEntity.ok(ApiResponse.success(
                 "Cancellation declined", projectService.declineCancellation(applicationId, currentUserId)));
     }
+
+    // US-36: completing a project
+
+    @PostMapping("/applications/{applicationId}/complete")
+    public ResponseEntity<ApiResponse<ProjectDto>> completeProject(
+            @PathVariable Long applicationId, @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Project completed", projectService.completeProject(applicationId, currentUserId)));
+    }
 }
