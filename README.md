@@ -651,6 +651,28 @@ flow, and `ProjectController` only maps HTTP to the service.
   `6a83bc6` (`MyProjectsPage.test.tsx`: a project in dispute shows with its next
   due date instead of a blank page); both failed before the fix. Implementation
   commits `fb39fe3` (my-projects API) and `8f89761` (My Projects page).
+- US-36 (Complete a project): test-first commit `cf59ea7`
+  (`CompleteProjectIntegrationTest`, 11 tests: the poster completes an
+  in-progress project whose milestones, if any, are all complete, it becomes
+  completed and the applicant is notified; open milestones are named and
+  nothing changes; a completed project's milestones can no longer be added or
+  changed by either person; only the poster (403 otherwise, anonymous 401);
+  only while in progress, not twice, not while a request to cancel is waiting;
+  the held payment is released and both are notified, refused without payout
+  details or when an agreed amount was never paid; refused while in dispute.
+  10 failed before implementation; "only the poster" already held and is kept
+  as a guard. In the same commit `ReviewIntegrationTest` (US-43) completes
+  through a confirmed booking, gets the project back and cannot complete
+  twice; 6 of its 8 failed). Implementation commit `3bf9da7` (complete API on
+  the project, which records `completedAt` for reviews and releases through
+  US-41; it replaces the applications complete route of US-43).
+  Further test-first commit `c81c477` (`ProjectPage.test.tsx`, 4 tests, and
+  the `PROJECT_COMPLETED` notification link; "only the poster sees the button"
+  already held and is kept as a guard). Implementation commit `80b51e9` (Mark
+  project complete on the project page). The US-41 release tests now go
+  through completing the project (`c7a41d9`), and the old payments complete
+  endpoint and the View Applicants complete button are removed (`f816e7f`,
+  `52960e0`).
 
 ## Project layout
 
