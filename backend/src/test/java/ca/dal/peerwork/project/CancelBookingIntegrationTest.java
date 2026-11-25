@@ -301,7 +301,7 @@ class CancelBookingIntegrationTest {
         // Payout details are on file, so only the refund can stop the release.
         payoutRepository.save(new PayoutDetails(applicant, "John Doe", "Scotiabank", "7890"));
 
-        mockMvc.perform(post("/api/v1/payments/application/" + accepted.getId() + "/complete")
+        mockMvc.perform(post("/api/v1/applications/" + accepted.getId() + "/complete")
                         .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isConflict());
         assertEquals(PaymentStatus.REFUNDED, paymentStatus());

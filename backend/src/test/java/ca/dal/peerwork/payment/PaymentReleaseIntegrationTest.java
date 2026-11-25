@@ -15,6 +15,9 @@ import ca.dal.peerwork.notification.NotificationRepository;
 import ca.dal.peerwork.posting.CommitmentType;
 import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingRepository;
+import ca.dal.peerwork.project.Booking;
+import ca.dal.peerwork.project.BookingRepository;
+import ca.dal.peerwork.project.BookingStatus;
 import ca.dal.peerwork.profile.ProfileRepository;
 import ca.dal.peerwork.security.JwtService;
 import ca.dal.peerwork.tag.InterestRepository;
@@ -27,7 +30,9 @@ import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
 import ca.dal.peerwork.user.VerificationTokenRepository;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,10 +43,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * US-41: when the poster completes a paid project, the held escrow payment
- * is released to the accepted applicant. This payment flow also records
- * project completion; completion without payment uses the applications API.
- * Both parties see 'released' and both are notified. Payments are simulated.
+ * US-41 (TDD, test-first): when the poster marks the project complete, the
+ * held escrow payment is released to the accepted applicant. Both parties see
+ * 'released' and both are notified. Payments are simulated: no real money moves.
+ * US-36: completing the project is the one action, POST
+ * /api/v1/applications/{id}/complete; it sets the booking COMPLETED and calls
+ * this release, so these tests now go through it.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -64,15 +71,18 @@ class PaymentReleaseIntegrationTest {
     @Autowired SkillRepository skillRepository;
     @Autowired PaymentRepository paymentRepository;
     @Autowired PayoutRepository payoutRepository;
+    @Autowired BookingRepository bookingRepository;
     @Autowired JwtService jwtService;
     @Autowired PasswordEncoder passwordEncoder;
 
     @BeforeEach
+    @AfterEach
     void clean() {
         // Payout details reference users, so they go first; then the same
         // FK-order cleanup as PaymentIntegrationTest: the shared test
         // database holds rows from every test class.
         payoutRepository.deleteAll();
+        bookingRepository.deleteAll();
         paymentRepository.deleteAll();
         notificationRepository.deleteAll();
         applicationRepository.deleteAll();
@@ -114,7 +124,18 @@ class PaymentReleaseIntegrationTest {
     private Application saveApplication(Posting posting, User applicant, ApplicationStatus status) {
         Application application = new Application(posting, applicant, "I would like to apply.");
         application.setStatus(status);
-        return applicationRepository.save(application);
+        Application saved = applicationRepository.save(application);
+        // US-36: a project is completed on its confirmed booking; the amount is what was agreed.
+        BigDecimal compensation = posting.getCompensation();
+        BigDecimal amount = compensation != null && compensation.signum() > 0 ? compensation : null;
+        Booking booking = new Booking(saved, "Tutoring sessions", LocalDate.now().plusDays(14), amount);
+        booking.setStatus(BookingStatus.CONFIRMED);
+        bookingRepository.save(booking);
+        return saved;
+    }
+
+    private String completeUrl(Long applicationId) {
+        return "/api/v1/applications/" + applicationId + "/complete";
     }
 
     private String payBody(Long applicationId, String cardNumber) {
@@ -159,18 +180,18 @@ class PaymentReleaseIntegrationTest {
         savePayoutDetails(applicant);
 
         mockMvc.perform(
-                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                        post(completeUrl(application.getId()))
                                 .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.status").value("RELEASED"))
-                .andExpect(jsonPath("$.data.amount").value(20.00));
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
 
         mockMvc.perform(
                         get("/api/v1/payments/application/" + application.getId())
                                 .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("RELEASED"));
+                .andExpect(jsonPath("$.data.status").value("RELEASED"))
+                .andExpect(jsonPath("$.data.amount").value(20.00));
 
         mockMvc.perform(
                         get("/api/v1/payments/application/" + application.getId())
@@ -190,10 +211,10 @@ class PaymentReleaseIntegrationTest {
         savePayoutDetails(applicant);
 
         mockMvc.perform(
-                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                        post(completeUrl(application.getId()))
                                 .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("RELEASED"));
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
 
         List<Notification> posterNotes = releaseNotificationsFor(poster);
         assertEquals(1, posterNotes.size(), "The poster must get one release notification");
@@ -234,12 +255,12 @@ class PaymentReleaseIntegrationTest {
         savePayoutDetails(applicant);
 
         mockMvc.perform(
-                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                        post(completeUrl(application.getId()))
                                 .header("Authorization", "Bearer " + tokenFor(applicant)))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(
-                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                        post(completeUrl(application.getId()))
                                 .header("Authorization", "Bearer " + tokenFor(other)))
                 .andExpect(status().isForbidden());
 
@@ -255,15 +276,16 @@ class PaymentReleaseIntegrationTest {
 
     @Test
     void pendingApplicationCannotBeMarkedComplete() throws Exception {
+        // Only an accepted application has a project to complete.
         User poster = saveUser("poster@dal.ca", Role.STUDENT);
         User applicant = saveUser("applicant@dal.ca", Role.STUDENT);
         Posting posting = savePosting(poster, new BigDecimal("20.00"));
         Application application = saveApplication(posting, applicant, ApplicationStatus.PENDING);
 
         mockMvc.perform(
-                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                        post(completeUrl(application.getId()))
                                 .header("Authorization", "Bearer " + tokenFor(poster)))
-                .andExpect(status().isConflict());
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -276,7 +298,7 @@ class PaymentReleaseIntegrationTest {
         savePayoutDetails(applicant);
 
         mockMvc.perform(
-                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                        post(completeUrl(application.getId()))
                                 .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isConflict());
 
@@ -294,10 +316,10 @@ class PaymentReleaseIntegrationTest {
         Application application = saveApplication(posting, applicant, ApplicationStatus.ACCEPTED);
 
         mockMvc.perform(
-                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                        post(completeUrl(application.getId()))
                                 .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("NO_PAYMENT_REQUIRED"));
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
 
         assertEquals(0, paymentRepository.count(), "No payment is held when no amount was agreed");
         assertEquals(0, releaseNotificationsFor(poster).size(), "No release notification for the poster");
@@ -314,7 +336,7 @@ class PaymentReleaseIntegrationTest {
         payHeld(poster, application);
 
         mockMvc.perform(
-                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                        post(completeUrl(application.getId()))
                                 .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isConflict());
 
@@ -330,7 +352,7 @@ class PaymentReleaseIntegrationTest {
 
     @Test
     void markingCompleteTwiceReleasesOnlyOnce() throws Exception {
-        // Double-complete is idempotent, like pay's double-pay: one release, one notification each.
+        // The second attempt is refused (the project is already complete): one release, one notification each.
         User poster = saveUser("poster@dal.ca", Role.STUDENT);
         User applicant = saveUser("applicant@dal.ca", Role.STUDENT);
         Posting posting = savePosting(poster, new BigDecimal("20.00"));
@@ -339,16 +361,15 @@ class PaymentReleaseIntegrationTest {
         savePayoutDetails(applicant);
 
         mockMvc.perform(
-                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                        post(completeUrl(application.getId()))
                                 .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("RELEASED"));
+                .andExpect(jsonPath("$.data.status").value("COMPLETED"));
 
         mockMvc.perform(
-                        post("/api/v1/payments/application/" + application.getId() + "/complete")
+                        post(completeUrl(application.getId()))
                                 .header("Authorization", "Bearer " + tokenFor(poster)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.status").value("RELEASED"));
+                .andExpect(status().isConflict());
 
         assertEquals(1, paymentRepository.count(), "One payment row is held and released");
         assertEquals(1, releaseNotificationsFor(poster).size(), "The poster is notified once");
@@ -360,7 +381,7 @@ class PaymentReleaseIntegrationTest {
         User poster = saveUser("poster@dal.ca", Role.STUDENT);
 
         mockMvc.perform(
-                        post("/api/v1/payments/application/9999/complete")
+                        post(completeUrl(9999L))
                                 .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isNotFound());
     }
@@ -373,7 +394,7 @@ class PaymentReleaseIntegrationTest {
         Application application = saveApplication(posting, applicant, ApplicationStatus.ACCEPTED);
         payHeld(poster, application);
 
-        mockMvc.perform(post("/api/v1/payments/application/" + application.getId() + "/complete"))
+        mockMvc.perform(post(completeUrl(application.getId())))
                 .andExpect(status().isUnauthorized());
 
         mockMvc.perform(

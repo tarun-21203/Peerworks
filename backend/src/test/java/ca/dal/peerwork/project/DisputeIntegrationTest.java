@@ -182,9 +182,11 @@ class DisputeIntegrationTest {
         long bookingId = confirmedBookingId();
         payHeld(poster, accepted);
         savePayoutDetails(applicant);
-        mockMvc.perform(post("/api/v1/payments/application/" + accepted.getId() + "/complete")
+        mockMvc.perform(post("/api/v1/applications/" + accepted.getId() + "/complete")
                         .header("Authorization", "Bearer " + tokenFor(poster)))
-                .andExpect(status().isOk())
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/payments/application/" + accepted.getId())
+                        .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(jsonPath("$.data.status", is("RELEASED")));
 
         dispute(poster, bookingId, "{\"reason\":\"Something is wrong.\"}")
@@ -315,7 +317,7 @@ class DisputeIntegrationTest {
         long bookingId = disputedBookingId();
         savePayoutDetails(applicant);
 
-        mockMvc.perform(post("/api/v1/payments/application/" + accepted.getId() + "/complete")
+        mockMvc.perform(post("/api/v1/applications/" + accepted.getId() + "/complete")
                         .header("Authorization", "Bearer " + tokenFor(poster)))
                 .andExpect(status().isConflict());
 
