@@ -5,7 +5,6 @@ import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.application.ApplicationStatus;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotAcceptedException;
 import ca.dal.peerwork.exception.DomainExceptions.ApplicationNotFoundException;
-import ca.dal.peerwork.exception.DomainExceptions.DisputeConflictException;
 import ca.dal.peerwork.exception.DomainExceptions.NoHeldPaymentException;
 import ca.dal.peerwork.exception.DomainExceptions.PaymentDeclinedException;
 import ca.dal.peerwork.exception.DomainExceptions.PaymentNotAllowedException;
@@ -15,9 +14,6 @@ import ca.dal.peerwork.payment.PaymentRepository;
 import ca.dal.peerwork.payment.PaymentStatus;
 import ca.dal.peerwork.payment.dto.PayRequest;
 import ca.dal.peerwork.payment.dto.PaymentDto;
-import ca.dal.peerwork.project.Booking;
-import ca.dal.peerwork.project.BookingRepository;
-import ca.dal.peerwork.project.BookingStatus;
 import ca.dal.peerwork.user.User;
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -38,13 +34,8 @@ public class PaymentService {
     /** Notification type for a released payment; the related id is the application. */
     private static final String PAYMENT_RELEASED = "PAYMENT_RELEASED";
 
-    /** US-42 AC3: the payment stays held while a dispute is open. */
-    private static final String DISPUTE_OPEN_MESSAGE =
-            "The payment cannot be released while a dispute is open. An administrator must decide first.";
-
     private final ApplicationRepository applicationRepository;
     private final PaymentRepository paymentRepository;
-    private final BookingRepository bookingRepository;
     private final PaymentGateway paymentGateway;
     private final NotificationService notificationService;
     private final PayoutService payoutService;
@@ -52,13 +43,11 @@ public class PaymentService {
     public PaymentService(
             ApplicationRepository applicationRepository,
             PaymentRepository paymentRepository,
-            BookingRepository bookingRepository,
             PaymentGateway paymentGateway,
             NotificationService notificationService,
             PayoutService payoutService) {
         this.applicationRepository = applicationRepository;
         this.paymentRepository = paymentRepository;
-        this.bookingRepository = bookingRepository;
         this.paymentGateway = paymentGateway;
         this.notificationService = notificationService;
         this.payoutService = payoutService;
@@ -106,53 +95,6 @@ public class PaymentService {
         }
         Optional<Payment> payment = paymentRepository.findByApplicationId(applicationId);
         return payment.map(PaymentDto::from).orElseGet(() -> PaymentDto.none(applicationId));
-    }
-
-    /**
-     * US-41 AC1: the poster marks the project complete and the held payment is released to the
-     * applicant. The release is the completion action: no separate "project complete" state
-     * exists, the payment's RELEASED status records it. Only the poster can release, and only
-     * once the applicant can be paid out; marking complete twice returns the released payment
-     * without notifying again. US-42 AC3: a dispute on the booking blocks the release.
-     */
-    public PaymentDto complete(Long userId, Long applicationId) {
-        Application application = findApplication(applicationId);
-        var posting = application.getPosting();
-        var poster = posting.getPoster();
-        if (!poster.getId().equals(userId)) {
-            throw new PaymentNotAllowedException();
-        }
-        Optional<Payment> existing = paymentRepository.findByApplicationId(application.getId());
-        if (existing.isPresent() && existing.get().getStatus() == PaymentStatus.RELEASED) {
-            application.markCompleted();
-            applicationRepository.save(application);
-            return PaymentDto.from(existing.get());
-        }
-        if (existing.isPresent() && existing.get().getStatus() == PaymentStatus.REFUNDED) {
-            // US-38: the project was cancelled and the payment went back to the poster.
-            throw new NoHeldPaymentException(application.getId());
-        }
-        // US-42 AC3: the payment stays held while a dispute is open; an administrator decides (US-47).
-        requireNoOpenDispute(application.getId());
-        if (application.getStatus() != ApplicationStatus.ACCEPTED) {
-            throw new ApplicationNotAcceptedException(application.getId());
-        }
-        BigDecimal amount = posting.getCompensation();
-        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            application.markCompleted();
-            applicationRepository.save(application);
-            return PaymentDto.noPaymentRequired(application.getId());
-        }
-        Payment payment =
-                existing.orElseThrow(() -> new NoHeldPaymentException(application.getId()));
-        User applicant = application.getApplicant();
-        payoutService.requirePayoutDetailsForBooking(applicant.getId(), amount);
-        payment.release();
-        Payment released = paymentRepository.save(payment);
-        application.markCompleted();
-        applicationRepository.save(application);
-        notifyRelease(application, released);
-        return PaymentDto.from(released);
     }
 
     /** US-41 AC3: both the poster and the applicant are told the payment was released. */
@@ -222,14 +164,5 @@ public class PaymentService {
     private Application findApplication(Long applicationId) {
         Optional<Application> found = applicationRepository.findById(applicationId);
         return found.orElseThrow(() -> new ApplicationNotFoundException(applicationId));
-    }
-
-    /** US-42 AC3: the latest booking of the application must not be in dispute. */
-    private void requireNoOpenDispute(Long applicationId) {
-        Optional<Booking> latest = bookingRepository.findFirstByApplicationIdOrderByIdDesc(applicationId);
-        boolean disputed = latest.isPresent() && latest.get().getStatus() == BookingStatus.IN_DISPUTE;
-        if (disputed) {
-            throw new DisputeConflictException(DISPUTE_OPEN_MESSAGE);
-        }
     }
 }

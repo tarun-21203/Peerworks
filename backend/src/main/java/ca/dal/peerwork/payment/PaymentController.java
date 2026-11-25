@@ -42,11 +42,4 @@ public class PaymentController {
             @PathVariable Long applicationId, @AuthenticationPrincipal Long userId) {
         return ResponseEntity.ok(ApiResponse.success(paymentService.paymentStatus(userId, applicationId)));
     }
-
-    /** US-41 AC1: the poster marks the project complete and releases the held payment. */
-    @PostMapping("/application/{applicationId}/complete")
-    public ResponseEntity<ApiResponse<PaymentDto>> complete(
-            @PathVariable Long applicationId, @AuthenticationPrincipal Long userId) {
-        return ResponseEntity.ok(ApiResponse.success(paymentService.complete(userId, applicationId)));
-    }
 }
