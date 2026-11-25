@@ -131,7 +131,7 @@ describe('NotificationsPage', () => {
     expect(await screen.findByText('Now at /applications/7/messages')).toBeInTheDocument();
   });
 
-  // US-32/US-34/US-35/US-38/US-42/US-47: booking, milestone, cancellation and dispute notifications open the project.
+  // US-32/US-34/US-35/US-36/US-38/US-42/US-47: booking, milestone, completion, cancellation and dispute notifications open the project.
   it.each([
     'BOOKING_PROPOSED',
     'BOOKING_DECLINED',
@@ -144,6 +144,7 @@ describe('NotificationsPage', () => {
     'DISPUTE_RAISED',
     'DISPUTE_RESPONDED',
     'DISPUTE_RESOLVED',
+    'PROJECT_COMPLETED',
   ])('opens the project for %s', async (type) => {
     service.getNotifications.mockResolvedValue([notification({ type, relatedId: 7 })]);
 

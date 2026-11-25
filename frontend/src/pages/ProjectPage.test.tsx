@@ -30,6 +30,7 @@ vi.mock('../services/projectService', () => ({
     declineCancellation: vi.fn(),
     confirmMilestone: vi.fn(),
     sendBackMilestone: vi.fn(),
+    completeProject: vi.fn(),
   },
 }));
 
@@ -801,5 +802,65 @@ describe('ProjectPage closed project milestones (US-35 with US-38)', () => {
     expect(within(items[0]).queryByText(/To do/)).toBeNull();
     expect(within(items[1]).getByText(/To do/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Confirm|Send back/ })).toBeNull();
+  });
+});
+
+describe('ProjectPage complete a project (US-36)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  const completed = (milestones: Milestone[]) =>
+    project({ status: 'COMPLETED', booking: booking({ status: 'COMPLETED' }), milestones });
+
+  it('AC1: the poster marks the project complete and it shows as completed', async () => {
+    const done = [milestone({ status: 'COMPLETE' })];
+    service.getProject.mockResolvedValue(inProgress(done));
+    service.completeProject.mockResolvedValue(completed(done));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Mark project complete' }));
+
+    expect(service.completeProject).toHaveBeenCalledWith('7');
+    expect(await screen.findByText('This project is complete.')).toBeInTheDocument();
+    expect(screen.getByText('Completed')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark project complete' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel project' })).not.toBeInTheDocument();
+  });
+
+  it('AC2: open milestones are named when the project cannot be completed yet', async () => {
+    service.getProject.mockResolvedValue(
+      inProgress([milestone({ id: 11, title: 'Week 1 lesson plan', status: 'COMPLETE' }), milestone({ id: 12, title: 'Week 2 quiz' })]),
+    );
+    service.completeProject.mockRejectedValue(
+      apiError(409, { message: 'These milestones are not complete yet: Week 2 quiz.' }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByText('Still open: Week 2 quiz')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Mark project complete' }));
+
+    expect(await screen.findByText('These milestones are not complete yet: Week 2 quiz.')).toBeInTheDocument();
+    expect(screen.getByText('In progress')).toBeInTheDocument();
+  });
+
+  it('only the poster can mark the project complete', async () => {
+    service.getProject.mockResolvedValue({ ...inProgress([]), viewerRole: 'APPLICANT' });
+    renderPage();
+
+    await screen.findByText('Project with Sarah Chen');
+    expect(screen.queryByRole('button', { name: 'Mark project complete' })).not.toBeInTheDocument();
+  });
+
+  it('AC3: a completed project shows its milestones as they were, with no actions', async () => {
+    service.getProject.mockResolvedValue(completed([milestone({ status: 'COMPLETE' })]));
+    renderPage();
+
+    expect(await screen.findByText('This project is complete.')).toBeInTheDocument();
+    expect(screen.getByText(/Complete$/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add milestone' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark done' })).not.toBeInTheDocument();
   });
 });
