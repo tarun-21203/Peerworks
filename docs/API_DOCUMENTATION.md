@@ -514,16 +514,15 @@ they were not selected (see Notification APIs).
 
 ```http
 POST /api/v1/applications/{applicationId}/complete
-POST /api/v1/payments/application/{applicationId}/complete
 GET  /api/v1/reviews/applications/{applicationId}
 POST /api/v1/reviews/applications/{applicationId}
 GET  /api/v1/reviews/users/{userId}
 ```
 
-Only the posting owner can mark an accepted project complete. The applications completion endpoint
-records `completedAt` without changing payment state. The existing payments completion endpoint
-continues to release a held payment and records the project completion. Application responses
-include `completedAt`, which is `null` until completion.
+Only the posting owner can mark a project complete, once its milestones are complete; it also
+releases a held payment. See Complete a Project (US-36) under the project APIs. Completing records
+`completedAt`, and application responses include it (`null` until completion).
+An administrator releasing a disputed payment (US-47) also records it.
 
 The poster and accepted applicant can each submit one review after completion. A review request
 requires an integer `rating` from 1 to 5; `comment` is optional and limited to 2000 characters.
@@ -809,10 +808,10 @@ otherwise), and only once (`409` for a second response). The raiser gets a
 }
 ```
 
-While a dispute is open, the payment cannot be released (`POST .../payments/application/{id}/complete`
-returns `409`), and completing the project or cancelling the booking is not allowed either
-(US-36 and US-38 check the same `IN_DISPUTE` status). Only an administrator closes a dispute:
-see Resolve a Payment Dispute (US-47) under Admin APIs.
+While a dispute is open, the payment cannot be released: completing the project (US-36, which
+releases it) and cancelling the booking (US-38) both check the same `IN_DISPUTE` status and return
+`409`. Only an administrator closes a dispute: see Resolve a Payment Dispute (US-47) under Admin
+APIs.
 
 ### Cancel a Booking (US-38)
 
@@ -850,12 +849,37 @@ request, or anyone not on the project, gets `403`; answering when no request is 
 and so does agreeing once the payment has been released.
 While the project is in dispute (US-42), asking, agreeing and declining all get `409` with the
 dispute message, so a held payment in dispute is never refunded here.
-A held payment ends exactly once: after a refund, `POST /api/v1/payments/application/{id}/complete`
-returns `409` instead of releasing it.
+A held payment ends exactly once: a cancelled project cannot then be completed, so a refunded
+payment is never released.
 All three return the project view.
 
-A completed or cancelled project is closed: its milestones can no longer be edited, removed or
-marked done (`409`), and no new booking can be sent.
+A completed or cancelled project is closed: its milestones can no longer be added, edited, removed
+or marked done (`409`), and no new booking can be sent.
+
+### Complete a Project (US-36)
+
+```http
+POST /api/v1/applications/{applicationId}/complete
+```
+
+The poster marks an `IN_PROGRESS` project complete once every milestone, if there are any, is
+`COMPLETE` (US-35). The booking becomes `COMPLETED` (project status `COMPLETED`), the applicant gets
+a `PROJECT_COMPLETED` notification whose `relatedId` is the application id, and the project view
+is returned. The project is then closed, so its milestones are locked.
+
+Completing is also how a held escrow payment is released (US-41). A `HELD` payment becomes
+`RELEASED` and both people get a `PAYMENT_RELEASED` notification; the applicant must have payout
+details (`409` otherwise, with nothing changed). When the booking has an agreed `amount` that was
+never paid into escrow, completing gets `409`; a booking with no amount completes with no payment.
+This replaces the earlier `POST /api/v1/payments/application/{id}/complete`.
+
+Refused, with nothing changed:
+
+- Milestones not complete yet: `409`, and the message names them, for example
+  `These milestones are not complete yet: Week 2 quiz, Week 3 review.`
+- Not in progress (no confirmed booking, already completed or cancelled): `409`. A request to
+  cancel that is waiting for an answer, or an open dispute (US-42), also gets `409`.
+- The accepted applicant or anyone else: `403`; anonymous `401`.
 
 ### My Projects (US-37)
 
@@ -1167,16 +1191,17 @@ stay as its record.
 │   ├── GET /{id}/project
 │   ├── POST /{id}/bookings
 │   ├── POST /{id}/milestones
-│   ├── POST /{id}/complete
 │   ├── POST /{id}/cancellation
 │   ├── POST /{id}/cancellation/agree
 │   ├── POST /{id}/cancellation/decline
+│   ├── POST /{id}/complete
 │   └── /{id}/messages
 │       ├── GET /
 │       └── POST /
 │
 ├── payments
-│   └── POST /application/{applicationId}/complete
+│   ├── POST /
+│   └── GET /application/{applicationId}
 │
 ├── reviews
 │   ├── GET /applications/{applicationId}
