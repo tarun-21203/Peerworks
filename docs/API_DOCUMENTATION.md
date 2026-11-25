@@ -860,8 +860,8 @@ GET /api/v1/projects
 
 Lists the signed-in student's projects that have a confirmed booking, whether they posted the work
 or were accepted for it. Each project goes by its latest booking: one that is waiting or declined is
-not listed. Projects in progress come first, soonest due first; completed and cancelled ones follow,
-latest due date first. Anonymous requests get `401`.
+not listed. Open projects (in progress or in dispute) come first, soonest due first; completed and
+cancelled ones follow, latest due date first. Anonymous requests get `401`.
 
 ```json
 [
@@ -877,9 +877,9 @@ latest due date first. Anonymous requests get `401`.
 ]
 ```
 
-`status` is `IN_PROGRESS`, `COMPLETED` or `CANCELLED`. `nextDueDate` is the soonest milestone still
-open (to do or awaiting confirmation), otherwise the booking's due date, and `null` once the project
-is closed. `applicationId` opens the project with `GET /api/v1/applications/{applicationId}/project`,
+`status` is `IN_PROGRESS`, `IN_DISPUTE`, `COMPLETED` or `CANCELLED`. `nextDueDate` is
+the soonest milestone still open (to do or awaiting confirmation), otherwise the booking's due date,
+and `null` once the project is closed. `applicationId` opens the project with `GET /api/v1/applications/{applicationId}/project`,
 which has the agreed scope, the due date and every milestone with its status.
 
 ## 10. Notification APIs
