@@ -395,6 +395,9 @@ export default function ApplicantsPage() {
                               )}
                             </Button>
                           </>
+                        ) : paymentStatuses[applicant.id]?.status === 'REFUNDED' ? (
+                          // US-47 (and US-38): the payment went back to the poster; nothing to pay or complete.
+                          <Chip label="Payment refunded" size="small" />
                         ) : paymentStatuses[applicant.id]?.status === 'RELEASED' ? (
                           <Chip
                             label="Payment released"
