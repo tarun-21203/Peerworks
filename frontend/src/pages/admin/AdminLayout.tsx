@@ -13,6 +13,7 @@ import {
   useTheme,
 } from '@mui/material';
 import DashboardIcon from '@mui/icons-material/DashboardRounded';
+import GavelIcon from '@mui/icons-material/GavelRounded';
 import HomeIcon from '@mui/icons-material/HomeRounded';
 import LogoutIcon from '@mui/icons-material/LogoutRounded';
 import MenuIcon from '@mui/icons-material/MenuRounded';
@@ -46,6 +47,7 @@ function AdminNavContent({ onNavigate }: { onNavigate?: () => void }) {
   const isUsers = location.pathname.startsWith('/admin/users');
   const isPosts = location.pathname.startsWith('/admin/posts');
   const isReviews = location.pathname.startsWith('/admin/reviews');
+  const isDisputes = location.pathname.startsWith('/admin/disputes');
 
   const itemSx = (active: boolean) => ({
     py: 1.1,
@@ -109,6 +111,12 @@ function AdminNavContent({ onNavigate }: { onNavigate?: () => void }) {
               <RateReviewIcon sx={{ fontSize: 22 }} />
             </ListItemIcon>
             <ListItemText primary={<Typography sx={labelSx(isReviews)}>Reviews</Typography>} />
+          </ListItemButton>
+          <ListItemButton onClick={() => go('/admin/disputes')} sx={itemSx(isDisputes)}>
+            <ListItemIcon sx={iconSx(isDisputes)}>
+              <GavelIcon sx={{ fontSize: 22 }} />
+            </ListItemIcon>
+            <ListItemText primary={<Typography sx={labelSx(isDisputes)}>Disputes</Typography>} />
           </ListItemButton>
         </List>
       </Box>
