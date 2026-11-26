@@ -398,6 +398,56 @@ first, then the implementation commit, then this record.
   session; 3 backend and 10 frontend tests failed before implementation).
   Implementation commits `e76268c` (reason in the suspended error and
   notification) and `a4638a0` (reason in the suspended popup).
+- US-47 (Resolve a payment dispute): test-first commit `103c91f`
+  (`AdminDisputeIntegrationTest`, 17 tests: an admin sees each open dispute
+  with the project, the amount, both people with their emails, the reason
+  and the other side's response; projects not in dispute are left out; a
+  decided dispute leaves the open list and shows in `?status=RESOLVED` with
+  the outcome, note and who decided; the detail has the agreed scope, the
+  milestones and whether the applicant has payout details; an unknown or
+  never-disputed booking returns 404; releasing makes the payment RELEASED
+  and the project COMPLETED with the application completed for reviews;
+  refunding makes it REFUNDED and the project CANCELLED; releasing without
+  the applicant's payout details returns 409 and keeps the dispute open;
+  deciding twice returns 409 and keeps the first outcome with one
+  notification; deciding a project not in dispute returns 409; an unknown
+  booking returns 404; an unknown outcome or a blank or 501-character note
+  returns 400; a pending request to cancel is cleared; students get 403 and
+  an anonymous caller 401; both students get a `DISPUTE_RESOLVED`
+  notification with the outcome and note, for a release and a refund; and
+  both see the decision on the project; 16 of the 17 failed before
+  implementation, the student and anonymous case already passed through the
+  admin route guard). Further test-first commit `6fc1174`
+  (`ResolveDisputeDialog.test.tsx`, 6 tests: a release and a refund explain
+  where the payment goes and what happens to the project, the trimmed note
+  is sent, a blank or over-500 note is rejected before sending, a failure is
+  shown in the open dialog; `AdminDisputesPage.test.tsx`, 6 tests: open
+  disputes with both people and both accounts, a missing response is named,
+  a dispute opens for review, decided disputes show their outcome and note,
+  an empty decided list, a failed load; `AdminDisputeDetailsPage.test.tsx`,
+  8 tests: both accounts, scope and milestones, release with a note, refund
+  with a note, release disabled without payout details while refund stays
+  available, a refused decision shown in the dialog, a decided dispute with
+  no decision buttons, a load error, back to the list; `ProjectPage.test.tsx`,
+  5 tests: the applicant and poster each see a release and a refund worded
+  for them with the note, and no decision while the dispute is open;
+  `NotificationsPage.test.tsx`, 3 tests: `DISPUTE_RAISED`,
+  `DISPUTE_RESPONDED` and `DISPUTE_RESOLVED` open the project; 27 of the 28
+  failed before implementation, the open-dispute case already passed because
+  no decision was shown yet). Implementation commits `9c80a1e` (V22 dispute
+  decision columns), `46cc8fa` (`DisputeOutcome`), `6cb3c9c`
+  (`Booking.decideDispute`), `58dfe61` (`DisputeRepository`), `71cd907`
+  (resolve request), `3f974e2` (`AdminDisputeDto`), `01d4322` and `ec1f549`
+  (dispute not found to 404), `5e569d0` (`DisputeStatus`), `f3e8ce3`
+  (`DisputeService` list, release and refund with notifications), `7208f72`
+  (endpoints), `2e6df42` (decision on the project view), `6879f33` (admin
+  API client and types), `1243f9b` (booking and payment types), `4b2bd54`
+  (`ResolveDisputeDialog`), `72d13f9` (`DisputeAccounts`), `ddb8072`
+  (disputes page), `4ab1728` (dispute page), `f2fc593` (routes), `dc12cdf`
+  (sidebar), `78b2f0e` (dashboard link), `77e8718` (dispute notifications
+  open the project), `197aae2` (decision on the project page). Test-only fix
+  `0cc4984` (the open dialog hides the page behind it). Refactor `6070300`
+  (dispute labels moved out of the component file for fast refresh).
 
 ## Design principles
 
