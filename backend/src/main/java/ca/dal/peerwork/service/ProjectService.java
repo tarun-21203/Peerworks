@@ -576,7 +576,10 @@ public class ProjectService {
                 booking.getDisputeRaisedAt(),
                 booking.getDisputeResponse(),
                 roleOf(application, booking.getDisputeRespondedBy()),
-                booking.getDisputeRespondedAt());
+                booking.getDisputeRespondedAt(),
+                booking.isDisputeDecided() ? booking.getDisputeOutcome().name() : null,
+                booking.getDisputeDecisionNote(),
+                booking.getDisputeDecidedAt());
     }
 
     /** The side of the project a user id belongs to, or null when no one is recorded. */

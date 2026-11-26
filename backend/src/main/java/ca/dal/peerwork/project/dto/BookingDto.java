@@ -9,6 +9,8 @@ import java.time.LocalDate;
  * is open, disputeReason and disputeRaisedByRole name it and who raised it; disputeResponse and
  * disputeRespondedByRole carry the other side's account once they add it. All four are null when
  * no dispute is open; the two timestamps are null until their side of the dispute is recorded.
+ * US-47: once an administrator decides, disputeOutcome (RELEASE or REFUND), the note and the time
+ * show the decision to both students; the dispute's reason and response stay as its record.
  */
 public record BookingDto(
         Long id,
@@ -22,4 +24,7 @@ public record BookingDto(
         Instant disputeRaisedAt,
         String disputeResponse,
         String disputeRespondedByRole,
-        Instant disputeRespondedAt) {}
+        Instant disputeRespondedAt,
+        String disputeOutcome,
+        String disputeDecisionNote,
+        Instant disputeDecidedAt) {}
