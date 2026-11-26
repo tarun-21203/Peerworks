@@ -703,3 +703,30 @@ describe('ProjectPage confirm or send back a milestone (US-35)', () => {
     expect(await screen.findByText('Only a milestone that is awaiting confirmation can be checked.')).toBeInTheDocument();
   });
 });
+
+describe('ProjectPage closed project milestones (US-35 with US-38)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  it('a confirmed milestone still reads Complete once the project is closed', async () => {
+    service.getProject.mockResolvedValue(
+      project({
+        status: 'CANCELLED',
+        booking: booking({ status: 'CANCELLED' }),
+        milestones: [
+          milestone({ id: 11, title: 'Week 1 lesson plan', status: 'COMPLETE' }),
+          milestone({ id: 12, title: 'Week 2 lesson plan', status: 'TO_DO' }),
+        ],
+      }),
+    );
+    renderPage();
+
+    const list = await screen.findByRole('list', { name: 'Milestones' });
+    const items = within(list).getAllByRole('listitem');
+    expect(within(items[0]).getByText(/Complete/)).toBeInTheDocument();
+    expect(within(items[0]).queryByText(/To do/)).toBeNull();
+    expect(within(items[1]).getByText(/To do/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Confirm|Send back/ })).toBeNull();
+  });
+});

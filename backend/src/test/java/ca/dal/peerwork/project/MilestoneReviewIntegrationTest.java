@@ -56,6 +56,7 @@ class MilestoneReviewIntegrationTest {
     private User outsider;
     private Application accepted;
     private Milestone milestone;
+    private Booking booking;
 
     @BeforeEach
     void setup() {
@@ -80,7 +81,7 @@ class MilestoneReviewIntegrationTest {
         accepted.setStatus(ApplicationStatus.ACCEPTED);
         accepted = applicationRepository.save(accepted);
 
-        Booking booking = new Booking(accepted, "Weekly tutoring for 4 weeks", LocalDate.now().plusDays(30), null);
+        booking = new Booking(accepted, "Weekly tutoring for 4 weeks", LocalDate.now().plusDays(30), null);
         booking.setStatus(BookingStatus.CONFIRMED);
         booking = bookingRepository.save(booking);
 
@@ -195,6 +196,38 @@ class MilestoneReviewIntegrationTest {
                 .andExpect(jsonPath("$.data.sendBackNote", nullValue()));
     }
 
+    // A closed project (cancelled in US-38, completed in US-36) keeps its milestones as they were.
+
+    @Test
+    void confirm_onACancelledProjectConflictsAndChangesNothing() throws Exception {
+        closeProject(BookingStatus.CANCELLED);
+
+        confirm(poster, milestone.getId()).andExpect(status().isConflict());
+
+        assertEquals(MilestoneStatus.AWAITING_CONFIRMATION, currentStatus());
+        assertEquals(0, notificationsOf(applicant).size());
+    }
+
+    @Test
+    void sendBack_onACancelledProjectConflictsAndChangesNothing() throws Exception {
+        closeProject(BookingStatus.CANCELLED);
+
+        sendBack(poster, milestone.getId(), "Redo it").andExpect(status().isConflict());
+
+        assertEquals(MilestoneStatus.AWAITING_CONFIRMATION, currentStatus());
+        assertEquals(0, notificationsOf(applicant).size());
+    }
+
+    @Test
+    void confirmOrSendBack_onACompletedProjectConflicts() throws Exception {
+        closeProject(BookingStatus.COMPLETED);
+
+        confirm(poster, milestone.getId()).andExpect(status().isConflict());
+        sendBack(poster, milestone.getId(), "Redo it").andExpect(status().isConflict());
+
+        assertEquals(MilestoneStatus.AWAITING_CONFIRMATION, currentStatus());
+    }
+
     // AC3: only the poster
 
     @Test
@@ -246,6 +279,12 @@ class MilestoneReviewIntegrationTest {
         Milestone m = milestoneRepository.findById(milestone.getId()).orElseThrow();
         m.setStatus(status);
         milestoneRepository.save(m);
+    }
+
+    private void closeProject(BookingStatus status) {
+        Booking b = bookingRepository.findById(booking.getId()).orElseThrow();
+        b.setStatus(status);
+        bookingRepository.save(b);
     }
 
     private MilestoneStatus currentStatus() {
