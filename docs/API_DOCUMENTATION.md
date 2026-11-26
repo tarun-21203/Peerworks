@@ -661,7 +661,9 @@ gets `403`, an answered booking `409`, an unknown one `404`. Declining sends the
 Response data for `GET .../project`. `viewerRole` is `POSTER` or `APPLICANT`; `status` is
 `AWAITING_BOOKING` (no booking yet, or the last one was declined), `BOOKING_PROPOSED`,
 `IN_PROGRESS` (booking confirmed), `IN_DISPUTE` (a dispute about the held payment is open,
-US-42), `COMPLETED` or `CANCELLED` (US-38); `booking` is the latest booking, or null;
+US-42), `COMPLETED` or `CANCELLED` (US-38, or a dispute decided by an administrator, US-47);
+`booking` is the latest booking, or null; once a dispute is decided, `booking.disputeOutcome` is
+`RELEASE` or `REFUND` with the administrator's note and time (US-47);
 `cancellation` is the open request to cancel (US-38), or null:
 
 ```json
@@ -685,7 +687,10 @@ US-42), `COMPLETED` or `CANCELLED` (US-38); `booking` is the latest booking, or 
     "disputeRaisedAt": null,
     "disputeResponse": null,
     "disputeRespondedByRole": null,
-    "disputeRespondedAt": null
+    "disputeRespondedAt": null,
+    "disputeOutcome": null,
+    "disputeDecisionNote": null,
+    "disputeDecidedAt": null
   },
   "milestones": [
     { "id": 11, "title": "Week 1 lesson plan", "dueDate": "2026-11-23", "status": "TO_DO" }
@@ -806,8 +811,8 @@ otherwise), and only once (`409` for a second response). The raiser gets a
 
 While a dispute is open, the payment cannot be released (`POST .../payments/application/{id}/complete`
 returns `409`), and completing the project or cancelling the booking is not allowed either
-(US-36 and US-38 check the same `IN_DISPUTE` status). Resolution itself is US-47, not this
-story: nothing here closes a dispute.
+(US-36 and US-38 check the same `IN_DISPUTE` status). Only an administrator closes a dispute:
+see Resolve a Payment Dispute (US-47) under Admin APIs.
 
 ### Cancel a Booking (US-38)
 
@@ -940,6 +945,9 @@ ROLE_ADMIN
 | `GET` | `/api/v1/admin/dashboard` | Dashboard statistics |
 | `POST` | `/api/v1/admin/users/{userId}/suspend` | Suspend a user with a short reason (US-46) |
 | `POST` | `/api/v1/admin/users/{userId}/reinstate` | Reinstate a suspended user (US-46) |
+| `GET` | `/api/v1/admin/disputes` | Open payment disputes, or `?status=RESOLVED` for decided ones (US-47) |
+| `GET` | `/api/v1/admin/disputes/{bookingId}` | One dispute with both accounts, scope and milestones (US-47) |
+| `POST` | `/api/v1/admin/disputes/{bookingId}/resolve` | Release the payment to the applicant or refund the poster (US-47) |
 
 Example dashboard response data:
 
@@ -1008,6 +1016,88 @@ While a user is suspended:
 | Student or anonymous caller | `403` / `401` |
 | No such user | `404` |
 | Suspending a suspended user, or reinstating an active one | `409` |
+
+### Resolve a Payment Dispute (US-47)
+
+```http
+GET  /api/v1/admin/disputes
+GET  /api/v1/admin/disputes?status=RESOLVED
+GET  /api/v1/admin/disputes/{bookingId}
+POST /api/v1/admin/disputes/{bookingId}/resolve
+```
+
+An administrator reviews the disputes raised in US-42 and decides where the held payment goes.
+A dispute is addressed by the id of the booking it was raised on. `GET /admin/disputes` lists
+the open disputes (`status=OPEN`, the default), the one waiting longest first; `status=RESOLVED`
+lists the decided ones, the latest decision first. Each row has the project, both people with
+their emails, each side's account, the agreed scope and milestones, and whether the applicant
+has payout details:
+
+```json
+{
+  "bookingId": 5,
+  "applicationId": 7,
+  "postingId": 3,
+  "postingTitle": "Tutor for CSCI 2110",
+  "amount": 20.00,
+  "paymentStatus": "HELD",
+  "scope": "Weekly tutoring for 4 weeks",
+  "dueDate": "2026-12-20",
+  "poster": { "id": 1, "name": "Sarah Chen", "email": "sarah@dal.ca" },
+  "applicant": { "id": 2, "name": "John Doe", "email": "john@dal.ca" },
+  "raisedByRole": "POSTER",
+  "reason": "The work delivered was not what we agreed.",
+  "raisedAt": "2026-11-24T15:10:00Z",
+  "response": "I delivered everything in the scope.",
+  "respondedByRole": "APPLICANT",
+  "respondedAt": "2026-11-24T16:02:00Z",
+  "applicantHasPayoutDetails": true,
+  "milestones": [
+    { "id": 11, "title": "Week 1 tutoring", "dueDate": "2026-12-01", "status": "COMPLETE", "sendBackNote": null }
+  ],
+  "status": "OPEN",
+  "outcome": null,
+  "decisionNote": null,
+  "decidedByName": null,
+  "decidedAt": null
+}
+```
+
+`GET /admin/disputes/{bookingId}` returns one dispute in the same shape, open or decided; a
+booking that was never disputed, or does not exist, gets `404`.
+
+To decide, the administrator sends the outcome and a note both students will see (required, at
+most 500 characters; it is trimmed):
+
+```json
+{
+  "outcome": "RELEASE",
+  "note": "The delivered work matches the agreed scope."
+}
+```
+
+- `RELEASE`: the payment becomes `RELEASED` to the applicant and the project becomes
+  `COMPLETED`, so both students can review each other. The applicant must have payout details,
+  as in US-41.
+- `REFUND`: the payment becomes `REFUNDED` to the poster and the project becomes `CANCELLED`.
+
+Either way the dispute closes (`status: RESOLVED`): the response is the updated dispute with the
+outcome, the note, `decidedByName` and `decidedAt`. Any request to cancel left open is cleared.
+Both students get a `DISPUTE_RESOLVED` notification whose `relatedId` is the application id, e.g.
+"An administrator decided the dispute about "Tutor for CSCI 2110": the payment of 20.00 was
+released to you. Note: The delivered work matches the agreed scope." (the other student reads
+"released to John Doe"). Their project view shows the decision in `booking.disputeOutcome`,
+`booking.disputeDecisionNote` and `booking.disputeDecidedAt`; the dispute's reason and response
+stay as its record.
+
+| Case | Status |
+|---|---|
+| `outcome` is not `RELEASE` or `REFUND`, or the note is blank or longer than 500 characters | `400` |
+| Student or anonymous caller | `403` / `401` |
+| No such booking | `404` |
+| The booking is not in dispute (`There is no open dispute on this booking.`) | `409` |
+| The dispute was already decided (`This dispute has already been decided.`) | `409` |
+| `RELEASE` while the applicant has no payout details | `409` |
 
 ## 12. Complete API Map
 
@@ -1085,6 +1175,9 @@ While a user is suspended:
     ├── GET /users
     ├── POST /users/{id}/suspend
     ├── POST /users/{id}/reinstate
+    ├── GET /disputes
+    ├── GET /disputes/{bookingId}
+    ├── POST /disputes/{bookingId}/resolve
     ├── GET /postings
     └── GET /dashboard
 ```
