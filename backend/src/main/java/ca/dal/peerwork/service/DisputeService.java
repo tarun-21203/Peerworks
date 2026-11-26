@@ -94,15 +94,18 @@ public class DisputeService {
 
     /**
      * AC2: release the held payment to the applicant or refund it to the poster, and close the
-     * dispute. The application row is locked, so two administrators deciding at once cannot both
-     * move the payment. A release needs the applicant's payout details, like US-41's completion.
-     * AC3: both students are told the outcome and the note.
+     * dispute. The application row is locked before the booking is read, so when two
+     * administrators decide at once the second sees the first decision. A release needs the
+     * applicant's payout details, like US-41's completion. AC3: both students are told the outcome
+     * and the note.
      */
     @Transactional
     public AdminDisputeDto resolve(Long bookingId, DisputeOutcome outcome, String note, Long administratorId) {
+        Long applicationId = disputeRepository.findApplicationId(bookingId)
+                .orElseThrow(() -> new BookingNotFoundException(bookingId));
+        Application application = lockApplication(applicationId);
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new BookingNotFoundException(bookingId));
-        Application application = lockApplication(booking.getApplication().getId());
         requireOpenDispute(booking);
         Payment payment = heldPayment(application.getId());
         if (outcome == DisputeOutcome.RELEASE) {

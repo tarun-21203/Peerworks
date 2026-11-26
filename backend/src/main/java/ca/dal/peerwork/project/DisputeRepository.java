@@ -31,6 +31,10 @@ public interface DisputeRepository extends Repository<Booking, Long> {
             """)
     List<Booking> findDecided();
 
+    /** The application a booking belongs to, read without loading the booking itself. */
+    @Query("SELECT b.application.id FROM Booking b WHERE b.id = :bookingId")
+    Optional<Long> findApplicationId(@Param("bookingId") Long bookingId);
+
     /** A booking that is or was in dispute; a booking never disputed is not a dispute. */
     @Query("""
             SELECT b FROM Booking b
