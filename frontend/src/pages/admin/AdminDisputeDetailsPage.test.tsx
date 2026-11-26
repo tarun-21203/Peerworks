@@ -153,7 +153,8 @@ describe('AdminDisputeDetailsPage (US-47)', () => {
 
     expect(await within(screen.getByRole('dialog')).findByText('This dispute has already been decided.'))
       .toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Release to applicant' })).toBeInTheDocument();
+    // The open dialog hides the page behind it from the accessibility tree.
+    expect(screen.getByRole('button', { name: 'Release to applicant', hidden: true })).toBeInTheDocument();
   });
 
   it('a decided dispute shows the outcome, note and who decided, with no decision buttons', async () => {
