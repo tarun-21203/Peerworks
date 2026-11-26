@@ -25,6 +25,9 @@ vi.mock('../services/projectService', () => ({
     markMilestoneDone: vi.fn(),
     raiseDispute: vi.fn(),
     respondToDispute: vi.fn(),
+    requestCancellation: vi.fn(),
+    agreeToCancellation: vi.fn(),
+    declineCancellation: vi.fn(),
     confirmMilestone: vi.fn(),
     sendBackMilestone: vi.fn(),
   },
@@ -61,6 +64,7 @@ function project(overrides: Partial<Project> = {}): Project {
     status: 'AWAITING_BOOKING',
     booking: null,
     milestones: [],
+    cancellation: null,
     ...overrides,
   };
 }
@@ -506,6 +510,112 @@ describe('ProjectPage dispute (US-42)', () => {
 
     await screen.findByText('Weekly tutoring for 4 weeks');
     expect(screen.queryByRole('button', { name: 'Raise a dispute' })).toBeNull();
+  });
+});
+
+describe('ProjectPage cancellation (US-38)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  const inProgress = (overrides: Partial<Project> = {}) =>
+    project({ status: 'IN_PROGRESS', booking: booking({ status: 'CONFIRMED' }), ...overrides });
+
+  const requestedBy = (role: 'POSTER' | 'APPLICANT', reason = 'My course schedule changed.') => ({
+    requestedBy: role,
+    reason,
+    requestedAt: new Date().toISOString(),
+  });
+
+  it('AC1: either person asks to cancel with a short reason', async () => {
+    service.getProject.mockResolvedValue(inProgress());
+    service.requestCancellation.mockResolvedValue(inProgress({ cancellation: requestedBy('POSTER') }));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel project' }));
+    await user.type(screen.getByLabelText('Reason for cancelling'), 'My course schedule changed.');
+    await user.click(screen.getByRole('button', { name: 'Send request' }));
+
+    expect(service.requestCancellation).toHaveBeenCalledWith('7', 'My course schedule changed.');
+    expect(await screen.findByText('You asked to cancel. Waiting for John Doe to answer.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel project' })).not.toBeInTheDocument();
+  });
+
+  it('AC1: a reason is required before the request is sent', async () => {
+    service.getProject.mockResolvedValue(inProgress());
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Cancel project' }));
+    await user.click(screen.getByRole('button', { name: 'Send request' }));
+
+    expect(screen.getByText('Give a short reason')).toBeInTheDocument();
+    expect(service.requestCancellation).not.toHaveBeenCalled();
+  });
+
+  it('AC2: the other person sees the reason and agrees, and the project is cancelled', async () => {
+    service.getProject.mockResolvedValue(inProgress({ viewerRole: 'APPLICANT', cancellation: requestedBy('POSTER') }));
+    service.agreeToCancellation.mockResolvedValue(
+      inProgress({ viewerRole: 'APPLICANT', status: 'CANCELLED', booking: booking({ status: 'CANCELLED' }) }),
+    );
+    const user = userEvent.setup();
+    renderPage();
+
+    expect(await screen.findByText('Sarah Chen asked to cancel this project.')).toBeInTheDocument();
+    expect(screen.getByText('My course schedule changed.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Agree to cancel' }));
+
+    expect(service.agreeToCancellation).toHaveBeenCalledWith('7');
+    expect(await screen.findByText(/This project was cancelled/)).toBeInTheDocument();
+    expect(screen.getByText('Cancelled')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel project' })).not.toBeInTheDocument();
+  });
+
+  it('the other person can keep the project going instead', async () => {
+    service.getProject.mockResolvedValue(inProgress({ cancellation: requestedBy('APPLICANT') }));
+    service.declineCancellation.mockResolvedValue(inProgress());
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole('button', { name: 'Keep project going' }));
+
+    expect(service.declineCancellation).toHaveBeenCalledWith('7');
+    expect(await screen.findByRole('button', { name: 'Cancel project' })).toBeInTheDocument();
+    expect(screen.queryByText('John Doe asked to cancel this project.')).not.toBeInTheDocument();
+  });
+
+  it('AC3: a completed project has no cancel option', async () => {
+    service.getProject.mockResolvedValue(
+      project({ status: 'COMPLETED', booking: booking({ status: 'COMPLETED' }) }),
+    );
+    renderPage();
+
+    expect(await screen.findByText('Completed')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel project' })).not.toBeInTheDocument();
+  });
+
+  it('there is nothing to cancel before the booking is confirmed', async () => {
+    service.getProject.mockResolvedValue(project({ status: 'BOOKING_PROPOSED', booking: booking() }));
+    renderPage();
+
+    expect(await screen.findByText('Waiting for John Doe to confirm')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel project' })).not.toBeInTheDocument();
+  });
+
+  it('a cancelled project still lists its milestones, with no way to change them', async () => {
+    service.getProject.mockResolvedValue(
+      project({
+        status: 'CANCELLED',
+        booking: booking({ status: 'CANCELLED' }),
+        milestones: [{ id: 11, title: 'Week 1 lesson plan', dueDate: '2026-12-01', status: 'TO_DO' }],
+      }),
+    );
+    renderPage();
+
+    expect(await screen.findByText('Week 1 lesson plan')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Edit/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Milestone title')).not.toBeInTheDocument();
   });
 });
 

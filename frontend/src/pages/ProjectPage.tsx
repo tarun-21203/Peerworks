@@ -35,19 +35,22 @@ const STATUS_LABELS: Record<Project['status'], string> = {
   BOOKING_PROPOSED: 'Booking sent',
   IN_PROGRESS: 'In progress',
   IN_DISPUTE: 'In dispute',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
+};
+
+const BOOKING_TO_PROJECT_STATUS: Record<Booking['status'], Project['status']> = {
+  PROPOSED: 'BOOKING_PROPOSED',
+  CONFIRMED: 'IN_PROGRESS',
+  DECLINED: 'AWAITING_BOOKING',
+  IN_DISPUTE: 'IN_DISPUTE',
+  COMPLETED: 'COMPLETED',
+  CANCELLED: 'CANCELLED',
 };
 
 /** The project as it stands once its latest booking is the given one. */
 function withBooking(project: Project, booking: Booking): Project {
-  const status: Project['status'] =
-    booking.status === 'CONFIRMED'
-      ? 'IN_PROGRESS'
-      : booking.status === 'IN_DISPUTE'
-        ? 'IN_DISPUTE'
-        : booking.status === 'PROPOSED'
-          ? 'BOOKING_PROPOSED'
-          : 'AWAITING_BOOKING';
-  return { ...project, booking, status };
+  return { ...project, booking, status: BOOKING_TO_PROJECT_STATUS[booking.status] };
 }
 
 export default function ProjectPage() {
@@ -119,6 +122,7 @@ export default function ProjectPage() {
 
             <BookingSection project={project} onBooking={updateBooking} />
             <MilestoneSection project={project} onMilestones={updateMilestones} />
+            <CancellationSection project={project} onProject={setProject} />
           </>
         )}
       </Box>
@@ -202,11 +206,173 @@ function MilestoneSection({
             canMarkDone={project.viewerRole === 'APPLICANT'}
             canReview={project.viewerRole === 'POSTER'}
           />
+        ) : project.status === 'COMPLETED' || project.status === 'CANCELLED' ? (
+          <ClosedMilestones milestones={project.milestones} />
         ) : (
           <Typography sx={{ color: '#6B7280' }}>Milestones can be added once the booking is confirmed.</Typography>
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** A completed or cancelled project's milestones, as they were left. */
+function ClosedMilestones({ milestones }: { milestones: Milestone[] }) {
+  if (milestones.length === 0) {
+    return <Typography sx={{ color: '#6B7280' }}>No milestones were set.</Typography>;
+  }
+  return (
+    <Stack component="ul" spacing={1} aria-label="Milestones" sx={{ m: 0, p: 0, listStyle: 'none' }}>
+      {milestones.map((milestone) => (
+        <Box component="li" key={milestone.id} sx={{ display: 'flex', gap: 1.5, alignItems: 'baseline', flexWrap: 'wrap' }}>
+          <Typography sx={{ color: '#111827', fontWeight: 600 }}>{milestone.title}</Typography>
+          <Typography sx={{ color: '#6B7280', fontSize: '0.875rem' }}>
+            Due {formatCalendarDate(milestone.dueDate)}
+            {milestone.status === 'AWAITING_CONFIRMATION' ? ' · Marked done' : ' · To do'}
+          </Typography>
+        </Box>
+      ))}
+    </Stack>
+  );
+}
+
+/**
+ * US-38 Cancel a Booking: either person asks to cancel an in-progress project with a reason, and
+ * the other agrees (the project is cancelled and any held payment refunded) or keeps it going. A
+ * completed project has no cancel option.
+ */
+function CancellationSection({ project, onProject }: { project: Project; onProject: (project: Project) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const { cancellation, viewerRole, status } = project;
+  const otherName = viewerRole === 'POSTER' ? project.applicantName : project.posterName;
+  const applicationId = String(project.applicationId);
+
+  async function answer(agree: boolean) {
+    setBusy(true);
+    setError('');
+    try {
+      onProject(
+        agree
+          ? await projectService.agreeToCancellation(applicationId)
+          : await projectService.declineCancellation(applicationId),
+      );
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Could not answer the request. Please try again.'));
+    }
+    setBusy(false);
+  }
+
+  if (status === 'CANCELLED') {
+    return (
+      <Alert severity="info" sx={{ mt: 2.5, borderRadius: '10px' }}>
+        This project was cancelled. Any payment held for it is refunded to the poster.
+      </Alert>
+    );
+  }
+  if (status !== 'IN_PROGRESS') {
+    return null;
+  }
+
+  return (
+    <Card elevation={0} sx={{ ...cardSx, mt: 2.5 }}>
+      <CardContent sx={{ p: { xs: 2.5, md: 3 }, '&:last-child': { pb: { xs: 2.5, md: 3 } } }}>
+        <Typography variant="h6" component="h2" sx={{ fontWeight: 700, color: '#111827', mb: 2 }}>
+          Cancel project
+        </Typography>
+        {error && (
+          <Alert severity="error" sx={{ mb: 2 }}>
+            {error}
+          </Alert>
+        )}
+
+        {!cancellation && <RequestCancellationForm applicationId={applicationId} onProject={onProject} />}
+
+        {cancellation && cancellation.requestedBy === viewerRole && (
+          <Alert severity="info" sx={{ borderRadius: '10px' }}>
+            You asked to cancel. Waiting for {otherName} to answer.
+          </Alert>
+        )}
+
+        {cancellation && cancellation.requestedBy !== viewerRole && (
+          <>
+            <Alert severity="warning" sx={{ borderRadius: '10px', mb: 2 }}>
+              <Typography sx={{ fontWeight: 600 }}>{otherName} asked to cancel this project.</Typography>
+              <Typography sx={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{cancellation.reason}</Typography>
+            </Alert>
+            <Stack direction="row" spacing={1.5}>
+              <Button variant="outlined" color="error" disabled={busy} onClick={() => void answer(true)} sx={{ textTransform: 'none' }}>
+                Agree to cancel
+              </Button>
+              <Button variant="contained" disableElevation disabled={busy} onClick={() => void answer(false)} sx={primaryButtonSx}>
+                Keep project going
+              </Button>
+            </Stack>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function RequestCancellationForm({ applicationId, onProject }: { applicationId: string; onProject: (project: Project) => void }) {
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState('');
+  const [error, setError] = useState('');
+  const [sending, setSending] = useState(false);
+
+  if (!open) {
+    return (
+      <Box>
+        <Typography sx={{ color: '#374151', mb: 1.5 }}>
+          If plans change, ask to cancel. The other person is asked to agree before anything changes.
+        </Typography>
+        <Button variant="outlined" color="error" onClick={() => setOpen(true)} sx={{ textTransform: 'none' }}>
+          Cancel project
+        </Button>
+      </Box>
+    );
+  }
+
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!reason.trim()) {
+      setReasonError('Give a short reason');
+      return;
+    }
+    setReasonError('');
+    setSending(true);
+    setError('');
+    try {
+      onProject(await projectService.requestCancellation(applicationId, reason.trim()));
+    } catch (err) {
+      setError(apiErrorMessage(err, 'Could not send the request. Please try again.'));
+      setSending(false);
+    }
+  }
+
+  return (
+    <Box component="form" onSubmit={handleSubmit} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      {error && <Alert severity="error">{error}</Alert>}
+      <TextField
+        label="Reason for cancelling"
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        error={Boolean(reasonError)}
+        helperText={reasonError}
+        slotProps={{ htmlInput: { maxLength: 500 } }}
+        fullWidth
+      />
+      <Stack direction="row" spacing={1.5}>
+        <Button type="submit" variant="contained" color="error" disableElevation disabled={sending} sx={{ textTransform: 'none' }}>
+          {sending ? 'Sending…' : 'Send request'}
+        </Button>
+        <Button disabled={sending} onClick={() => setOpen(false)} sx={{ textTransform: 'none', color: '#374151' }}>
+          Never mind
+        </Button>
+      </Stack>
+    </Box>
   );
 }
 

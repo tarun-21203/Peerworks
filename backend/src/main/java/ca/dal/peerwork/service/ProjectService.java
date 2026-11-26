@@ -22,6 +22,7 @@ import ca.dal.peerwork.project.Milestone;
 import ca.dal.peerwork.project.MilestoneRepository;
 import ca.dal.peerwork.project.MilestoneStatus;
 import ca.dal.peerwork.project.dto.BookingDto;
+import ca.dal.peerwork.project.dto.CancellationDto;
 import ca.dal.peerwork.project.dto.MilestoneDto;
 import ca.dal.peerwork.project.dto.MilestoneRequest;
 import ca.dal.peerwork.project.dto.ProjectDto;
@@ -38,8 +39,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The project a poster shares with the applicant they accepted: its booking (US-32), the
- * milestones the confirmed booking is broken into (US-33), and marking them done (US-34).
- * A confirmed booking can also go into dispute over its held payment (US-42).
+ * milestones the confirmed booking is broken into (US-33), marking them done (US-34), and
+ * cancelling it by agreement (US-38). A confirmed booking can also go into dispute over its held
+ * payment (US-42).
  */
 @Service
 @Transactional
@@ -52,42 +54,59 @@ public class ProjectService {
     static final String MILESTONE_SENT_BACK = "MILESTONE_SENT_BACK";
     static final String DISPUTE_RAISED = "DISPUTE_RAISED";
     static final String DISPUTE_RESPONDED = "DISPUTE_RESPONDED";
+    static final String CANCELLATION_REQUESTED = "CANCELLATION_REQUESTED";
+    static final String CANCELLATION_DECLINED = "CANCELLATION_DECLINED";
+    static final String PROJECT_CANCELLED = "PROJECT_CANCELLED";
 
     private static final String DISPUTE_RAISED_MESSAGE =
             "%s raised a dispute about \"%s\". The payment stays held until an administrator decides.";
     private static final String DISPUTE_RESPONDED_MESSAGE =
             "%s added their account to the dispute about \"%s\".";
 
-    private static final EnumSet<BookingStatus> LIVE =
-            EnumSet.of(BookingStatus.PROPOSED, BookingStatus.CONFIRMED, BookingStatus.IN_DISPUTE);
+    /** A booking that is waiting, under way or finished: no new one can be sent while one exists. */
+    private static final EnumSet<BookingStatus> LIVE = EnumSet.of(
+            BookingStatus.PROPOSED,
+            BookingStatus.CONFIRMED,
+            BookingStatus.IN_DISPUTE,
+            BookingStatus.COMPLETED,
+            BookingStatus.CANCELLED);
 
-    /** Milestones are listed while the booking is confirmed or in dispute. */
-    private static final EnumSet<BookingStatus> MILESTONES_VISIBLE =
-            EnumSet.of(BookingStatus.CONFIRMED, BookingStatus.IN_DISPUTE);
+    /** A booking that went ahead keeps its milestones on show: under way, disputed or finished. */
+    private static final EnumSet<BookingStatus> MILESTONES_VISIBLE = EnumSet.of(
+            BookingStatus.CONFIRMED,
+            BookingStatus.IN_DISPUTE,
+            BookingStatus.COMPLETED,
+            BookingStatus.CANCELLED);
 
     private final ApplicationRepository applicationRepository;
     private final BookingRepository bookingRepository;
     private final MilestoneRepository milestoneRepository;
     private final PaymentRepository paymentRepository;
     private final NotificationService notificationService;
+    private final PaymentService paymentService;
 
     public ProjectService(
             ApplicationRepository applicationRepository,
             BookingRepository bookingRepository,
             MilestoneRepository milestoneRepository,
             PaymentRepository paymentRepository,
-            NotificationService notificationService) {
+            NotificationService notificationService,
+            PaymentService paymentService) {
         this.applicationRepository = applicationRepository;
         this.bookingRepository = bookingRepository;
         this.milestoneRepository = milestoneRepository;
         this.paymentRepository = paymentRepository;
         this.notificationService = notificationService;
+        this.paymentService = paymentService;
     }
 
     @Transactional(readOnly = true)
     public ProjectDto getProject(Long applicationId, Long userId) {
-        Application application = requireProjectMember(applicationId, userId);
-        Booking booking = latestBooking(applicationId);
+        return projectOf(requireProjectMember(applicationId, userId), userId);
+    }
+
+    private ProjectDto projectOf(Application application, Long userId) {
+        Booking booking = latestBooking(application.getId());
         List<MilestoneDto> milestones = milestonesFor(booking);
         return new ProjectDto(
                 application.getId(),
@@ -98,10 +117,11 @@ public class ProjectService {
                 isPoster(application, userId) ? "POSTER" : "APPLICANT",
                 projectStatus(booking),
                 booking == null ? null : toDto(booking),
-                milestones);
+                milestones,
+                cancellationOf(booking, application));
     }
 
-    /** The milestones stay visible while the booking is confirmed or in dispute. */
+    /** The milestones stay visible once the booking went ahead (MILESTONES_VISIBLE). */
     private List<MilestoneDto> milestonesFor(Booking booking) {
         if (booking == null || !MILESTONES_VISIBLE.contains(booking.getStatus())) {
             return List.of();
@@ -125,7 +145,7 @@ public class ProjectService {
         }
         if (bookingRepository.existsByApplicationIdAndStatusIn(applicationId, LIVE)) {
             throw new BookingConflictException(
-                    "This project already has a booking that is waiting for an answer or confirmed.");
+                    "This project already has a booking that is waiting for an answer, confirmed or closed.");
         }
         Booking booking = bookingRepository.save(
                 new Booking(application, request.scope().trim(), request.dueDate(), request.amount()));
@@ -292,6 +312,7 @@ public class ProjectService {
         if (!isApplicant(application, userId)) {
             throw new ProjectAccessDeniedException();
         }
+        requireOpenProject(milestone);
         if (milestone.getStatus() != MilestoneStatus.TO_DO) {
             throw new MilestoneConflictException("This milestone is already marked done.");
         }
@@ -355,10 +376,130 @@ public class ProjectService {
         Milestone milestone = milestoneRepository.findByIdForUpdate(milestoneId)
                 .orElseThrow(() -> new MilestoneNotFoundException(milestoneId));
         requireMember(milestone.getBooking().getApplication(), userId);
+        requireOpenProject(milestone);
         if (milestone.getStatus() != MilestoneStatus.TO_DO) {
             throw new MilestoneConflictException("Only a milestone that is still to do can be changed.");
         }
         return milestone;
+    }
+
+    /** A completed or cancelled project's milestones stay as they were. */
+    private static void requireOpenProject(Milestone milestone) {
+        BookingStatus status = milestone.getBooking().getStatus();
+        if (status == BookingStatus.COMPLETED || status == BookingStatus.CANCELLED) {
+            throw new MilestoneConflictException("This project is closed, so its milestones can no longer change.");
+        }
+    }
+
+    // US-38: cancelling a project by agreement
+
+    /**
+     * AC1/AC3: either person asks to cancel an in-progress project; the other is asked to agree.
+     * A project in dispute cannot be cancelled (US-42).
+     */
+    public ProjectDto requestCancellation(Long applicationId, String reason, Long userId) {
+        Application application = lockedProject(applicationId, userId);
+        Booking booking = latestBooking(applicationId);
+        if (booking != null) {
+            requireNotDisputed(booking);
+        }
+        if (booking == null || booking.getStatus() != BookingStatus.CONFIRMED) {
+            throw new BookingConflictException("Only a project that is in progress can be cancelled.");
+        }
+        if (booking.hasCancellationRequest()) {
+            throw new BookingConflictException("A request to cancel this project is already waiting for an answer.");
+        }
+        requireUnpaid(applicationId);
+        User requester = isPoster(application, userId) ? poster(application) : application.getApplicant();
+        booking.requestCancellation(requester, reason.trim());
+        notificationService.createNotification(
+                otherPerson(application, userId),
+                CANCELLATION_REQUESTED,
+                requester.getName() + " asked to cancel \"" + application.getPosting().getTitle()
+                        + "\". Open the project to agree or keep it going.",
+                applicationId);
+        return projectOf(application, userId);
+    }
+
+    /** AC2: the other person agrees; the project is cancelled and any held payment refunded. */
+    public ProjectDto agreeToCancellation(Long applicationId, Long userId) {
+        Application application = lockedProject(applicationId, userId);
+        Booking booking = openRequestToAnswer(applicationId, userId);
+        requireUnpaid(applicationId);
+        booking.setStatus(BookingStatus.CANCELLED);
+        booking.clearCancellationRequest();
+        paymentService.refundHeldPayment(applicationId);
+        notificationService.createNotification(
+                otherPerson(application, userId),
+                PROJECT_CANCELLED,
+                nameOf(application, userId) + " agreed to cancel \"" + application.getPosting().getTitle()
+                        + "\". Any payment held for it is refunded to the poster.",
+                applicationId);
+        return projectOf(application, userId);
+    }
+
+    /** A project whose payment was already released has been paid for, so it cannot be cancelled. */
+    private void requireUnpaid(Long applicationId) {
+        if (paymentService.isReleased(applicationId)) {
+            throw new BookingConflictException(
+                    "The payment for this project has already been released, so it can no longer be cancelled.");
+        }
+    }
+
+    /** The other person keeps the project going; the requester hears so. */
+    public ProjectDto declineCancellation(Long applicationId, Long userId) {
+        Application application = lockedProject(applicationId, userId);
+        Booking booking = openRequestToAnswer(applicationId, userId);
+        booking.clearCancellationRequest();
+        notificationService.createNotification(
+                otherPerson(application, userId),
+                CANCELLATION_DECLINED,
+                nameOf(application, userId) + " wants to keep \"" + application.getPosting().getTitle()
+                        + "\" going, so it was not cancelled.",
+                applicationId);
+        return projectOf(application, userId);
+    }
+
+    /** The application row is locked, so a request and its answer run one after the other. */
+    private Application lockedProject(Long applicationId, Long userId) {
+        Application application = applicationRepository.findByIdForUpdate(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        requireMember(application, userId);
+        return application;
+    }
+
+    /**
+     * Only the person who did not ask answers, and only while a request is open. A dispute raised
+     * after the request was sent puts it on hold until an administrator decides (US-42).
+     */
+    private Booking openRequestToAnswer(Long applicationId, Long userId) {
+        Booking booking = latestBooking(applicationId);
+        if (booking != null) {
+            requireNotDisputed(booking);
+        }
+        if (booking == null || booking.getStatus() != BookingStatus.CONFIRMED || !booking.hasCancellationRequest()) {
+            throw new BookingConflictException("There is no request to cancel this project.");
+        }
+        if (userId.equals(booking.getCancelRequestedBy().getId())) {
+            throw new ProjectAccessDeniedException();
+        }
+        return booking;
+    }
+
+    private User otherPerson(Application application, Long userId) {
+        return isPoster(application, userId) ? application.getApplicant() : poster(application);
+    }
+
+    private String nameOf(Application application, Long userId) {
+        return isPoster(application, userId) ? poster(application).getName() : application.getApplicant().getName();
+    }
+
+    private CancellationDto cancellationOf(Booking booking, Application application) {
+        if (booking == null || !booking.hasCancellationRequest()) {
+            return null;
+        }
+        String requestedBy = isPoster(application, booking.getCancelRequestedBy().getId()) ? "POSTER" : "APPLICANT";
+        return new CancellationDto(requestedBy, booking.getCancelReason(), booking.getCancelRequestedAt());
     }
 
     // Who is on the project
@@ -415,6 +556,8 @@ public class ProjectService {
             case PROPOSED -> "BOOKING_PROPOSED";
             case DECLINED -> "AWAITING_BOOKING";
             case IN_DISPUTE -> "IN_DISPUTE";
+            case COMPLETED -> "COMPLETED";
+            case CANCELLED -> "CANCELLED";
         };
     }
 

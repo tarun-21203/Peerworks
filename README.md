@@ -539,6 +539,33 @@ flow, and `ProjectController` only maps HTTP to the service.
   applicant seeing no Confirm or Send back already held and is kept as a
   guard). Implementation commits `5690268` (note column, now V21, confirm and
   send-back API) and `149e439` (Confirm and Send back on the project page).
+- US-38 (Cancel a booking): test-first commit `06fd555`
+  (`CancelBookingIntegrationTest`, 15 tests: either person asks to cancel an
+  in-progress project with a reason and the other is notified; a reason of
+  at most 500 characters is required; only an in-progress project, one open
+  request at a time; outsiders 403, anonymous 401; the other person agrees,
+  the project is cancelled, a held payment is refunded and the requester is
+  notified, with or without a payment; the requester cannot answer their own
+  request; declining keeps the project going and notifies the requester; a
+  completed project cannot be cancelled; a cancelled project's milestones are
+  frozen and it gets no new booking. The tests failed to compile before
+  implementation). Further test-first commit `26d4d41`
+  (`ProjectPage.test.tsx`, 7 cancellation tests, and the three cancellation
+  notification links; "nothing to cancel before the booking is confirmed"
+  already held and is kept as a guard). Implementation commits `bcc1214`
+  (V16 cancellation columns and API, escrow refund) and `3d708e8` (cancel
+  on the project page). Further test-first commit `91c240e`
+  (`PaymentTransitionTest`, 2 tests, and 3 more in `CancelBookingIntegrationTest`:
+  a held payment is released or refunded once, never both; a refunded payment
+  cannot then be released, and a project whose payment was released cannot be
+  cancelled, whether or not a request is already open. 5 tests failed before
+  the fix). Implementation commit `67bd311` (escrow guards). Further
+  test-first commit `4375f83` (3 more in `CancelBookingIntegrationTest`: a
+  project in dispute cannot be asked to cancel, and a request sent before the
+  dispute cannot be agreed to, both with the US-42 dispute message; 2 tests
+  failed before the fix. A disputed project is not closed, so its milestones
+  still change; that one already held and is kept as a guard). Implementation
+  commit `6eec611` (calls US-42's `requireNotDisputed` before cancelling).
 
 ## Project layout
 
