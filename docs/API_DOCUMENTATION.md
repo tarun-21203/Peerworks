@@ -766,7 +766,9 @@ Both return the updated milestone, for example:
 `note` is required and at most 500 characters (`400` with `fieldErrors.note`). Only the poster
 can confirm or send back: the accepted applicant or anyone else gets `403` and nothing
 changes. A milestone that is not awaiting confirmation gets `409`, with no notification. An
-unknown milestone gets `404`. Both notifications' `relatedId` is the application id.
+unknown milestone gets `404`. A completed or cancelled project (US-36, US-38) is closed, so
+confirming or sending back any of its milestones gets `409` and nothing changes. Both
+notifications' `relatedId` is the application id.
 
 ### Raise a Payment Dispute (US-42)
 

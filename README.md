@@ -538,7 +538,13 @@ flow, and `ProjectController` only maps HTTP to the service.
   (`ProjectPage.test.tsx`, 6 tests, and the two new notification links; the
   applicant seeing no Confirm or Send back already held and is kept as a
   guard). Implementation commits `5690268` (note column, now V21, confirm and
-  send-back API) and `149e439` (Confirm and Send back on the project page).
+  send-back API) and `149e439` (Confirm and Send back on the project page). Further test-first commit
+  `4d6b3a5` (3 more in `MilestoneReviewIntegrationTest`: a cancelled or
+  completed project's milestones cannot be confirmed or sent back, 409 and
+  nothing changes; 1 more in `ProjectPage.test.tsx`: a confirmed milestone
+  still reads Complete once the project is closed. All 4 failed before the
+  fix). Implementation commit `2cf1f73` (calls US-38's `requireOpenProject`,
+  and the closed milestone list labels Complete).
 - US-38 (Cancel a booking): test-first commit `06fd555`
   (`CancelBookingIntegrationTest`, 15 tests: either person asks to cancel an
   in-progress project with a reason and the other is notified; a reason of
