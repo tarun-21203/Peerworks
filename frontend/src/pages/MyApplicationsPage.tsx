@@ -364,6 +364,10 @@ function ApplicationCard({ application, payment }: { application: Application; p
                 sx={{ '& .MuiChip-label': { color: '#FFFFFF !important' } }}
               />
             )}
+            {/* US-47 (and US-38): the applicant sees the payment went back to the poster. */}
+            {application.status === 'ACCEPTED' && payment?.status === 'REFUNDED' && (
+              <Chip label="Payment refunded" />
+            )}
             <Typography
               aria-live="polite"
               sx={{
