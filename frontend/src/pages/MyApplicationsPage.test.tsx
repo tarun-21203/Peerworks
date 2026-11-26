@@ -7,7 +7,8 @@ import MyApplicationsPage from './MyApplicationsPage';
 import { applicationService } from '../services/applicationService';
 import { paymentService } from '../services/paymentService';
 import { payoutService } from '../services/payoutService';
-import type { Application, Payment, PayoutDetails } from '../types';
+import { reviewService } from '../services/reviewService';
+import type { Application, Payment, PayoutDetails, Review } from '../types';
 
 vi.mock('../components/Layout', () => ({
   default: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -32,9 +33,18 @@ vi.mock('../services/payoutService', () => ({
   },
 }));
 
+vi.mock('../services/reviewService', () => ({
+  reviewService: {
+    getApplicationStatus: vi.fn(),
+    createReview: vi.fn(),
+    getUserReviews: vi.fn(),
+  },
+}));
+
 const service = vi.mocked(applicationService);
 const payment = vi.mocked(paymentService);
 const payout = vi.mocked(payoutService);
+const reviews = vi.mocked(reviewService);
 
 function payoutDetails(): PayoutDetails {
   return {
@@ -96,6 +106,7 @@ function application(overrides: Record<string, unknown>): Application {
     posterName: null,
     posterEmail: null,
     createdAt: new Date().toISOString(),
+    completedAt: null,
     ...overrides,
   } as Application;
 }
@@ -354,5 +365,90 @@ describe('MyApplicationsPage payments (US-41)', () => {
     const card = await cardFor('Accepted job');
     expect(await within(card).findByText('Payment held')).toBeInTheDocument();
     expect(within(card).queryByText('Payment released')).toBeNull();
+  });
+});
+
+describe('MyApplicationsPage reviews', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    payment.getPaymentStatus.mockResolvedValue(releasedPayment(2));
+    payout.getPayoutStatus.mockResolvedValue({ hasDetails: false });
+    service.getMyApplications.mockResolvedValue([
+      application({
+        id: 2,
+        postingId: 12,
+        postingTitle: 'Completed job',
+        status: 'ACCEPTED',
+        posterName: 'Sarah Chen',
+        posterEmail: 'sarah@dal.ca',
+        completedAt: new Date().toISOString(),
+      }),
+    ]);
+    reviews.getApplicationStatus.mockResolvedValue({
+      applicationId: 2,
+      completedAt: new Date().toISOString(),
+      canReview: true,
+      hasReviewed: false,
+    });
+    reviews.createReview.mockResolvedValue({
+      id: 1,
+      applicationId: 2,
+      postingId: 12,
+      postingTitle: 'Completed job',
+      reviewerId: 5,
+      reviewerName: 'John Doe',
+      revieweeId: 1,
+      revieweeName: 'Sarah Chen',
+      rating: 5,
+      comment: 'Great work',
+      createdAt: new Date().toISOString(),
+    } satisfies Review);
+  });
+
+  it('lets the accepted applicant submit one review after completion', async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    const card = await cardFor('Completed job');
+    expect(await within(card).findByRole('group', { name: 'Review Sarah Chen' })).toBeInTheDocument();
+    await user.click(within(card).getByRole('radio', { name: '5 Stars' }));
+    await user.type(within(card).getByLabelText('Comment (optional)'), 'Great work');
+    await user.click(within(card).getByRole('button', { name: 'Submit review' }));
+
+    expect(reviews.createReview).toHaveBeenCalledWith(2, { rating: 5, comment: 'Great work' });
+    expect(await within(card).findByText('Review submitted. Thank you.')).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Submit review' })).toBeNull();
+  });
+
+  it('does not show a review form for an incomplete application', async () => {
+    service.getMyApplications.mockResolvedValue([
+      application({
+        id: 2,
+        postingId: 12,
+        postingTitle: 'Active job',
+        status: 'ACCEPTED',
+        posterName: 'Sarah Chen',
+        completedAt: null,
+      }),
+    ]);
+    renderPage();
+
+    const card = await cardFor('Active job');
+    expect(within(card).queryByRole('button', { name: 'Submit review' })).toBeNull();
+    expect(reviews.getApplicationStatus).not.toHaveBeenCalled();
+  });
+
+  it('shows that the review was already submitted instead of offering another form', async () => {
+    reviews.getApplicationStatus.mockResolvedValue({
+      applicationId: 2,
+      completedAt: new Date().toISOString(),
+      canReview: false,
+      hasReviewed: true,
+    });
+    renderPage();
+
+    const card = await cardFor('Completed job');
+    expect(await within(card).findByText('You have already reviewed Sarah Chen.')).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Submit review' })).toBeNull();
   });
 });

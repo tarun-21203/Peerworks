@@ -17,7 +17,7 @@ export interface PostingSummary {
   timeCommitment: string;
   commitmentType: CommitmentType;
   compensation: number;
-  status: 'OPEN' | 'FILLED' | 'CLOSED';
+  status: 'OPEN' | 'FILLED' | 'CLOSED' | 'REMOVED';
   posterId: number;
   posterName: string;
   posterDepartment: string;
@@ -106,6 +106,7 @@ export interface Application {
   posterName: string | null;
   posterEmail: string | null;
   createdAt: string;
+  completedAt: string | null;
 }
 
 /** US-32: the agreed work the poster sends to the applicant they accepted. */
@@ -172,6 +173,39 @@ export interface MilestoneInput {
 
 export interface ApplyPostingInput {
   shortNote: string;
+}
+
+export interface Review {
+  id: number;
+  applicationId: number;
+  postingId: number;
+  postingTitle: string;
+  reviewerId: number;
+  reviewerName: string;
+  revieweeId: number;
+  revieweeName: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+export interface ApplicationReviewStatus {
+  applicationId: number;
+  completedAt: string | null;
+  canReview: boolean;
+  hasReviewed: boolean;
+}
+
+export interface CreateReviewInput {
+  rating: number;
+  comment?: string | null;
+}
+
+export interface ReviewSummary {
+  userId: number;
+  averageRating: number;
+  reviewCount: number;
+  reviews: Review[];
 }
 
 // US-39: an escrow payment held for an accepted application. Payments are

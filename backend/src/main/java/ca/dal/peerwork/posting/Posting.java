@@ -61,6 +61,12 @@ public class Posting {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "removed_at")
+    private Instant removedAt;
+
+    @Column(name = "removal_reason", length = 500)
+    private String removalReason;
+
     protected Posting() {}
 
     public Posting(
@@ -170,6 +176,20 @@ public class Posting {
 
     public void setStatus(PostingStatus status) {
         this.status = status;
+    }
+
+    public Instant getRemovedAt() {
+        return removedAt;
+    }
+
+    public String getRemovalReason() {
+        return removalReason;
+    }
+
+    public void remove(String reason) {
+        this.status = PostingStatus.REMOVED;
+        this.removedAt = Instant.now();
+        this.removalReason = reason;
     }
 
     public Instant getCreatedAt() {

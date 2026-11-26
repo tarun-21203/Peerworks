@@ -13,6 +13,7 @@ import {
 } from '@mui/material';
 import Layout from '../components/Layout';
 import PayoutForm from '../components/PayoutForm';
+import ReviewForm from '../components/ReviewForm';
 import { apiErrorMessage } from '../lib/api';
 import { applicationService } from '../services/applicationService';
 import { paymentService } from '../services/paymentService';
@@ -441,6 +442,12 @@ function ApplicationCard({ application, payment }: { application: Application; p
           >
             Open project
           </Button>
+        )}
+        {application.status === 'ACCEPTED' && application.completedAt && (
+          <ReviewForm
+            applicationId={application.id}
+            revieweeName={application.posterName || 'the poster'}
+          />
         )}
       </CardContent>
     </Card>

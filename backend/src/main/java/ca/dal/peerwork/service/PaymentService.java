@@ -124,6 +124,8 @@ public class PaymentService {
         }
         Optional<Payment> existing = paymentRepository.findByApplicationId(application.getId());
         if (existing.isPresent() && existing.get().getStatus() == PaymentStatus.RELEASED) {
+            application.markCompleted();
+            applicationRepository.save(application);
             return PaymentDto.from(existing.get());
         }
         // US-42 AC3: the payment stays held while a dispute is open; an administrator decides (US-47).
@@ -133,6 +135,8 @@ public class PaymentService {
         }
         BigDecimal amount = posting.getCompensation();
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            application.markCompleted();
+            applicationRepository.save(application);
             return PaymentDto.noPaymentRequired(application.getId());
         }
         Payment payment =
@@ -141,6 +145,8 @@ public class PaymentService {
         payoutService.requirePayoutDetailsForBooking(applicant.getId(), amount);
         payment.release();
         Payment released = paymentRepository.save(payment);
+        application.markCompleted();
+        applicationRepository.save(application);
         notifyRelease(application, released);
         return PaymentDto.from(released);
     }

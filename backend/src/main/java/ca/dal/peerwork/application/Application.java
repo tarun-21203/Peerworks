@@ -46,6 +46,9 @@ public class Application {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(name = "completed_at")
+    private Instant completedAt;
+
     protected Application() {}
 
     public Application(Posting posting, User applicant, String message) {
@@ -108,5 +111,15 @@ public class Application {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+
+    public Instant getCompletedAt() {
+        return completedAt;
+    }
+
+    public void markCompleted() {
+        if (completedAt == null) {
+            completedAt = Instant.now();
+        }
     }
 }

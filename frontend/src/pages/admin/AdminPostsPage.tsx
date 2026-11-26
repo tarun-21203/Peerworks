@@ -22,9 +22,9 @@ export default function AdminPostsPage() {
   }, []);
 
   const statusLabel = (status: PostingSummary['status']) =>
-    status === 'OPEN' ? 'Open' : status === 'FILLED' ? 'Filled' : 'Closed';
+    status === 'OPEN' ? 'Open' : status === 'FILLED' ? 'Filled' : status === 'REMOVED' ? 'Removed' : 'Closed';
   const statusColor = (status: PostingSummary['status']) =>
-    status === 'OPEN' ? 'success' : status === 'FILLED' ? 'warning' : 'default';
+    status === 'OPEN' ? 'success' : status === 'FILLED' ? 'warning' : status === 'REMOVED' ? 'error' : 'default';
 
   return (
     <Box>

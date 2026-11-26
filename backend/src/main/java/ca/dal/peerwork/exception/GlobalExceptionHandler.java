@@ -14,6 +14,10 @@ import ca.dal.peerwork.exception.DomainExceptions.PaymentDeclinedException;
 import ca.dal.peerwork.exception.DomainExceptions.PaymentNotAllowedException;
 import ca.dal.peerwork.exception.DomainExceptions.PayoutDetailsNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.PayoutDetailsRequiredException;
+import ca.dal.peerwork.exception.DomainExceptions.DuplicateReviewException;
+import ca.dal.peerwork.exception.DomainExceptions.ProjectNotCompletedException;
+import ca.dal.peerwork.exception.DomainExceptions.ReviewNotFoundException;
+import ca.dal.peerwork.exception.DomainExceptions.ReviewNotAllowedException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Instant;
@@ -81,6 +85,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({
         DomainExceptions.PostingNotFoundException.class,
         DomainExceptions.UserNotFoundException.class,
+        ReviewNotFoundException.class,
         PayoutDetailsNotFoundException.class
     })
     public ResponseEntity<ApiError> handleNotFound(RuntimeException ex, HttpServletRequest request) {
@@ -103,7 +108,9 @@ public class GlobalExceptionHandler {
         ApplicationNotPendingException.class,
         ApplicationNotAcceptedException.class,
         NoHeldPaymentException.class,
-        PayoutDetailsRequiredException.class
+        PayoutDetailsRequiredException.class,
+        ProjectNotCompletedException.class,
+        DuplicateReviewException.class
     })
     public ResponseEntity<ApiError> handleApplicationAcceptanceConflict(
             RuntimeException ex, HttpServletRequest request) {
@@ -129,6 +136,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({
         DomainExceptions.UnauthorizedPostingAccessException.class,
         DomainExceptions.ConversationAccessDeniedException.class,
+        ReviewNotAllowedException.class,
         PaymentNotAllowedException.class
     })
     public ResponseEntity<ApiError> handleUnauthorizedPosting(RuntimeException ex, HttpServletRequest request) {

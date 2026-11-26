@@ -20,6 +20,7 @@ import ca.dal.peerwork.profile.Profile;
 import ca.dal.peerwork.profile.ProfileRepository;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
+import ca.dal.peerwork.user.Role;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -107,6 +108,9 @@ public class PostingService {
     public PostingDetailDto getPostingDetails(Long postingId, Long currentUserId) {
         Posting posting = postingRepository.findById(postingId)
                 .orElseThrow(() -> new PostingNotFoundException(postingId));
+        if (posting.getStatus() == PostingStatus.REMOVED && !isAdministrator(currentUserId)) {
+            throw new PostingNotFoundException(postingId);
+        }
 
         String department = profileRepository.findByUserId(posting.getPoster().getId())
                 .map(Profile::getDepartment)
@@ -211,10 +215,19 @@ public class PostingService {
         return posting;
     }
 
+    private boolean isAdministrator(Long userId) {
+        return userId != null
+                && userRepository.findById(userId)
+                        .map(user -> user.getRole() == Role.ADMIN)
+                        .orElse(false);
+    }
+
     /** US-09: the poster's own postings, newest first, with status, applicants and how many to review. */
     @Transactional(readOnly = true)
     public List<MyPostingDto> getUserPostings(Long userId) {
-        List<Posting> postings = postingRepository.findByPosterId(userId);
+        List<Posting> postings = postingRepository.findByPosterId(userId).stream()
+                .filter(posting -> posting.getStatus() != PostingStatus.REMOVED)
+                .toList();
         if (postings.isEmpty()) {
             return List.of();
         }
