@@ -12,7 +12,8 @@ import {
   Typography,
 } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBackRounded';
-import DisputeAccounts, { amountLabel } from '../../components/DisputeAccounts';
+import DisputeAccounts from '../../components/DisputeAccounts';
+import { amountLabel } from '../../utils/disputes';
 import ResolveDisputeDialog from '../../components/ResolveDisputeDialog';
 import { adminService, type AdminDispute, type DisputeOutcome } from '../../services/adminService';
 import { apiErrorMessage } from '../../lib/api';

@@ -12,7 +12,8 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import DisputeAccounts, { amountLabel, outcomeLabel } from '../../components/DisputeAccounts';
+import DisputeAccounts from '../../components/DisputeAccounts';
+import { amountLabel, outcomeLabel } from '../../utils/disputes';
 import { adminService, type AdminDispute } from '../../services/adminService';
 import { apiErrorMessage } from '../../lib/api';
 import { formatRelativeTime } from '../../utils/formatters';
