@@ -409,6 +409,21 @@ describe('ApplicantsPage payments (US-41)', () => {
     expect(card.queryByRole('button', { name: 'Pay into escrow' })).toBeNull();
   });
 
+  // US-47 (and US-38): a refunded payment went back to the poster, so there is nothing to pay or complete.
+  it('shows the refunded chip instead of the pay and complete buttons once refunded', async () => {
+    service.getPostingApplications.mockResolvedValue([
+      applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),
+    ]);
+    payment.getPaymentStatus.mockResolvedValue({ ...releasedPayment(8), status: 'REFUNDED' });
+
+    renderPage();
+
+    const card = within(await cardFor('John Doe'));
+    expect(await card.findByText('Payment refunded')).toBeInTheDocument();
+    expect(card.queryByRole('button', { name: 'Mark project complete' })).toBeNull();
+    expect(card.queryByRole('button', { name: 'Pay into escrow' })).toBeNull();
+  });
+
   it('releases the payment and shows the released chip', async () => {
     service.getPostingApplications.mockResolvedValue([
       applicant({ id: 8, applicantName: 'John Doe', status: 'ACCEPTED' }),

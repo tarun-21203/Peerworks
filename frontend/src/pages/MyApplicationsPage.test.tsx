@@ -357,6 +357,17 @@ describe('MyApplicationsPage payments (US-41)', () => {
     expect(await within(card).findByText('Payment released')).toBeInTheDocument();
   });
 
+  // US-47 (and US-38): the applicant sees the payment went back to the poster.
+  it('shows a refunded payment on an accepted application', async () => {
+    payment.getPaymentStatus.mockResolvedValue({ ...releasedPayment(2), status: 'REFUNDED' });
+
+    renderPage();
+
+    const card = await cardFor('Accepted job');
+    expect(await within(card).findByText('Payment refunded')).toBeInTheDocument();
+    expect(within(card).queryByText('Payment released')).toBeNull();
+  });
+
   it('shows no released payment while the payment is still held', async () => {
     payment.getPaymentStatus.mockResolvedValue(heldPayment(2));
 
