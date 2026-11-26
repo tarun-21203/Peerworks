@@ -66,6 +66,21 @@ public class Booking {
     @Column(name = "dispute_responded_at")
     private Instant disputeRespondedAt;
 
+    /** US-47: the administrator's decision on the dispute. All null until it is decided. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "dispute_outcome", length = 20)
+    private DisputeOutcome disputeOutcome;
+
+    @Column(name = "dispute_decision_note", length = 500)
+    private String disputeDecisionNote;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "dispute_decided_by")
+    private User disputeDecidedBy;
+
+    @Column(name = "dispute_decided_at")
+    private Instant disputeDecidedAt;
+
     /** US-38: who asked to cancel, why and when; all null when no request is open. */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "cancel_requested_by")
@@ -211,5 +226,39 @@ public class Booking {
         this.cancelRequestedBy = null;
         this.cancelReason = null;
         this.cancelRequestedAt = null;
+    }
+
+    public DisputeOutcome getDisputeOutcome() {
+        return disputeOutcome;
+    }
+
+    public String getDisputeDecisionNote() {
+        return disputeDecisionNote;
+    }
+
+    public User getDisputeDecidedBy() {
+        return disputeDecidedBy;
+    }
+
+    public Instant getDisputeDecidedAt() {
+        return disputeDecidedAt;
+    }
+
+    public boolean isDisputeDecided() {
+        return disputeOutcome != null;
+    }
+
+    /**
+     * US-47 AC2: an administrator decides the open dispute and it closes. A release completes the
+     * project and a refund cancels it; any request to cancel left open is no longer needed. The
+     * dispute's reason and response stay as the record of what was decided.
+     */
+    public void decideDispute(DisputeOutcome outcome, String note, User administrator) {
+        this.status = outcome == DisputeOutcome.RELEASE ? BookingStatus.COMPLETED : BookingStatus.CANCELLED;
+        this.disputeOutcome = outcome;
+        this.disputeDecisionNote = note;
+        this.disputeDecidedBy = administrator;
+        this.disputeDecidedAt = Instant.now();
+        clearCancellationRequest();
     }
 }
