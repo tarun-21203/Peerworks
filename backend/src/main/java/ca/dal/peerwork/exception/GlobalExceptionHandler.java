@@ -149,7 +149,11 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.FORBIDDEN, ex.getMessage(), request);
     }
 
-    @ExceptionHandler({DomainExceptions.BookingNotFoundException.class, DomainExceptions.MilestoneNotFoundException.class})
+    @ExceptionHandler({
+        DomainExceptions.BookingNotFoundException.class,
+        DomainExceptions.MilestoneNotFoundException.class,
+        DomainExceptions.DisputeNotFoundException.class
+    })
     public ResponseEntity<ApiError> handleProjectNotFound(RuntimeException ex, HttpServletRequest request) {
         return error(HttpStatus.NOT_FOUND, ex.getMessage(), request);
     }
