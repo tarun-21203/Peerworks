@@ -216,6 +216,12 @@ function MilestoneSection({
   );
 }
 
+const CLOSED_MILESTONE_LABELS: Record<Milestone['status'], string> = {
+  TO_DO: ' · To do',
+  AWAITING_CONFIRMATION: ' · Marked done',
+  COMPLETE: ' · Complete',
+};
+
 /** A completed or cancelled project's milestones, as they were left. */
 function ClosedMilestones({ milestones }: { milestones: Milestone[] }) {
   if (milestones.length === 0) {
@@ -228,7 +234,7 @@ function ClosedMilestones({ milestones }: { milestones: Milestone[] }) {
           <Typography sx={{ color: '#111827', fontWeight: 600 }}>{milestone.title}</Typography>
           <Typography sx={{ color: '#6B7280', fontSize: '0.875rem' }}>
             Due {formatCalendarDate(milestone.dueDate)}
-            {milestone.status === 'AWAITING_CONFIRMATION' ? ' · Marked done' : ' · To do'}
+            {CLOSED_MILESTONE_LABELS[milestone.status]}
           </Typography>
         </Box>
       ))}

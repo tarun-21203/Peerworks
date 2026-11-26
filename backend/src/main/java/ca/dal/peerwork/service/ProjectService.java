@@ -365,6 +365,7 @@ public class ProjectService {
         if (!isPoster(application, userId)) {
             throw new ProjectAccessDeniedException();
         }
+        requireOpenProject(milestone);
         if (milestone.getStatus() != MilestoneStatus.AWAITING_CONFIRMATION) {
             throw new MilestoneConflictException("Only a milestone that is awaiting confirmation can be checked.");
         }
