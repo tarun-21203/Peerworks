@@ -23,7 +23,7 @@ they only accept work that meets what was agreed.
 ## Constraints
 
 - Built on US-34 (merged to `dev` as !39); the MR targets `dev`.
-  Migration is V18 (V16 is taken by US-38, V17 by US-42).
+  Migration is V21 (V16 is taken by US-38; dev has V17, V19 and V20).
 - Follow existing patterns: `ApiResponse`, `DomainExceptions` +
   `GlobalExceptionHandler`, `NotificationService.createNotification`, TDD with the
   failing-test commit first and hashes in the README.
@@ -39,7 +39,7 @@ they only accept work that meets what was agreed.
 
 ## Design
 
-- `MilestoneStatus` gains `COMPLETE`. V18 adds `send_back_note VARCHAR(500) NULL`.
+- `MilestoneStatus` gains `COMPLETE`. V21 adds `send_back_note VARCHAR(500) NULL`.
 - `POST /milestones/{id}/confirm` — poster only (403), `AWAITING_CONFIRMATION` only
   (409). Sets `COMPLETE`, notifies the applicant (`MILESTONE_CONFIRMED`).
 - `POST /milestones/{id}/send-back` `{ "note": "..." }` — note required, ≤500 chars

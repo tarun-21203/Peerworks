@@ -537,7 +537,7 @@ flow, and `ProjectController` only maps HTTP to the service.
   anonymous 401 already held). Further test-first commit `2bc729b`
   (`ProjectPage.test.tsx`, 6 tests, and the two new notification links; the
   applicant seeing no Confirm or Send back already held and is kept as a
-  guard). Implementation commits `5690268` (note column, now V18, confirm and
+  guard). Implementation commits `5690268` (note column, now V21, confirm and
   send-back API) and `149e439` (Confirm and Send back on the project page).
 
 ## Project layout
