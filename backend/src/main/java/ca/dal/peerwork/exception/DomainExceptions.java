@@ -198,6 +198,13 @@ public final class DomainExceptions {
         }
     }
 
+    /** US-47: no dispute was ever raised on this booking, or the booking does not exist. */
+    public static class DisputeNotFoundException extends RuntimeException {
+        public DisputeNotFoundException(Long bookingId) {
+            super("Dispute not found for booking with id: " + bookingId);
+        }
+    }
+
     /** US-33: milestones are set once the booking is confirmed. */
     public static class BookingNotConfirmedException extends RuntimeException {
         public BookingNotConfirmedException() {
