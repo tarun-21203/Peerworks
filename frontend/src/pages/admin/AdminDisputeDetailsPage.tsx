@@ -39,7 +39,9 @@ export default function AdminDisputeDetailsPage() {
   const [dispute, setDispute] = useState<AdminDispute | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [deciding, setDeciding] = useState<DisputeOutcome | null>(null);
+  // The chosen outcome stays set while the dialog closes, so its wording does not change mid-fade.
+  const [outcome, setOutcome] = useState<DisputeOutcome>('RELEASE');
+  const [dialogOpen, setDialogOpen] = useState(false);
 
   useEffect(() => {
     if (!bookingId) return;
@@ -50,11 +52,16 @@ export default function AdminDisputeDetailsPage() {
       .finally(() => setLoading(false));
   }, [bookingId]);
 
+  const choose = (chosen: DisputeOutcome) => {
+    setOutcome(chosen);
+    setDialogOpen(true);
+  };
+
   const decide = async (note: string) => {
-    if (!dispute || !deciding) return;
-    const result = await adminService.resolveDispute(dispute.bookingId, deciding, note);
+    if (!dispute) return;
+    const result = await adminService.resolveDispute(dispute.bookingId, outcome, note);
     setDispute(result);
-    setDeciding(null);
+    setDialogOpen(false);
   };
 
   return (
@@ -128,7 +135,7 @@ export default function AdminDisputeDetailsPage() {
                 Decision
               </Typography>
               {dispute.status === 'OPEN' ? (
-                <OpenDecision dispute={dispute} onDecide={setDeciding} />
+                <OpenDecision dispute={dispute} onDecide={choose} />
               ) : (
                 <Decided dispute={dispute} />
               )}
@@ -136,13 +143,13 @@ export default function AdminDisputeDetailsPage() {
           </Card>
 
           <ResolveDisputeDialog
-            open={deciding !== null}
-            outcome={deciding ?? 'RELEASE'}
+            open={dialogOpen}
+            outcome={outcome}
             postingTitle={dispute.postingTitle}
             amount={dispute.amount}
             posterName={dispute.poster.name}
             applicantName={dispute.applicant.name}
-            onCancel={() => setDeciding(null)}
+            onCancel={() => setDialogOpen(false)}
             onConfirm={decide}
           />
         </>
