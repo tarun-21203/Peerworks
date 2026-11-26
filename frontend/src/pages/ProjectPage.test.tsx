@@ -49,6 +49,9 @@ function booking(overrides: Partial<Booking> = {}): Booking {
     disputeResponse: null,
     disputeRespondedByRole: null,
     disputeRespondedAt: null,
+    disputeOutcome: null,
+    disputeDecisionNote: null,
+    disputeDecidedAt: null,
     ...overrides,
   };
 }
@@ -510,6 +513,76 @@ describe('ProjectPage dispute (US-42)', () => {
 
     await screen.findByText('Weekly tutoring for 4 weeks');
     expect(screen.queryByRole('button', { name: 'Raise a dispute' })).toBeNull();
+  });
+});
+
+describe('ProjectPage dispute decision (US-47)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  function decided(outcome: 'RELEASE' | 'REFUND', viewerRole: 'POSTER' | 'APPLICANT'): Project {
+    const status = outcome === 'RELEASE' ? 'COMPLETED' : 'CANCELLED';
+    return project({
+      viewerRole,
+      status,
+      booking: booking({
+        status,
+        disputeReason: 'The work delivered was not what we agreed.',
+        disputeRaisedByRole: 'POSTER',
+        disputeOutcome: outcome,
+        disputeDecisionNote: 'The delivered work matches the agreed scope.',
+        disputeDecidedAt: new Date().toISOString(),
+      }),
+    });
+  }
+
+  it('AC3: the applicant sees the payment was released to them, with the note', async () => {
+    service.getProject.mockResolvedValue(decided('RELEASE', 'APPLICANT'));
+    renderPage();
+
+    const decision = await screen.findByRole('region', { name: 'Dispute decision' });
+    expect(within(decision).getByText('An administrator decided this dispute. The payment was released to you.'))
+      .toBeInTheDocument();
+    expect(within(decision).getByText('The delivered work matches the agreed scope.')).toBeInTheDocument();
+    expect(within(decision).getByText('The work delivered was not what we agreed.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Raise a dispute' })).toBeNull();
+  });
+
+  it('AC3: the poster sees the payment was released to the applicant', async () => {
+    service.getProject.mockResolvedValue(decided('RELEASE', 'POSTER'));
+    renderPage();
+
+    const decision = await screen.findByRole('region', { name: 'Dispute decision' });
+    expect(within(decision).getByText('An administrator decided this dispute. The payment was released to John Doe.'))
+      .toBeInTheDocument();
+  });
+
+  it('AC3: a refund tells the poster it came back to them and the applicant who got it', async () => {
+    service.getProject.mockResolvedValue(decided('REFUND', 'POSTER'));
+    renderPage();
+    const forPoster = await screen.findByRole('region', { name: 'Dispute decision' });
+    expect(within(forPoster).getByText('An administrator decided this dispute. The payment was refunded to you.'))
+      .toBeInTheDocument();
+  });
+
+  it('AC3: the applicant sees a refund went to the poster', async () => {
+    service.getProject.mockResolvedValue(decided('REFUND', 'APPLICANT'));
+    renderPage();
+    const forApplicant = await screen.findByRole('region', { name: 'Dispute decision' });
+    expect(within(forApplicant).getByText('An administrator decided this dispute. The payment was refunded to Sarah Chen.'))
+      .toBeInTheDocument();
+  });
+
+  it('no decision is shown while the dispute is still open', async () => {
+    service.getProject.mockResolvedValue(project({
+      status: 'IN_DISPUTE',
+      booking: booking({ status: 'IN_DISPUTE', disputeReason: 'Late work.', disputeRaisedByRole: 'POSTER' }),
+    }));
+    renderPage();
+
+    await screen.findByText('Late work.');
+    expect(screen.queryByRole('region', { name: 'Dispute decision' })).toBeNull();
   });
 });
 
