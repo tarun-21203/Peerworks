@@ -126,6 +126,10 @@ export interface Booking {
   disputeResponse: string | null;
   disputeRespondedByRole: 'POSTER' | 'APPLICANT' | null;
   disputeRespondedAt: string | null;
+  // US-47: an administrator's decision; null while the dispute is open or if there never was one.
+  disputeOutcome: 'RELEASE' | 'REFUND' | null;
+  disputeDecisionNote: string | null;
+  disputeDecidedAt: string | null;
 }
 
 export interface ProposeBookingInput {
@@ -225,7 +229,8 @@ export interface Payment {
   id: number | null;
   applicationId: number;
   amount: number | null;
-  status: 'HELD' | 'NONE' | 'NO_PAYMENT_REQUIRED' | 'RELEASED';
+  // REFUNDED once a cancellation (US-38) or a dispute decision (US-47) returns it to the poster.
+  status: 'HELD' | 'NONE' | 'NO_PAYMENT_REQUIRED' | 'RELEASED' | 'REFUNDED';
   gatewayReference: string | null;
   cardLast4: string | null;
   createdAt: string | null;
