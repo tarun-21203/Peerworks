@@ -12,6 +12,7 @@ import HomeIcon from '@mui/icons-material/HomeRounded';
 import AddIcon from '@mui/icons-material/AddRounded';
 import AssignmentIcon from '@mui/icons-material/AssignmentOutlined';
 import WorkOutlineIcon from '@mui/icons-material/WorkOutlineRounded';
+import TaskAltIcon from '@mui/icons-material/TaskAltRounded';
 import PersonOutlineIcon from '@mui/icons-material/PersonOutlineRounded';
 import NotificationsNoneIcon from '@mui/icons-material/NotificationsNoneRounded';
 import ChatBubbleOutlineIcon from '@mui/icons-material/ChatBubbleOutlineRounded';
@@ -95,6 +96,13 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       path: '/my-postings',
       icon: <WorkOutlineIcon sx={{ fontSize: 22 }} />,
       activeIcon: <WorkOutlineIcon sx={{ fontSize: 22, color: '#1B4D3E' }} />,
+    },
+    // US-37: every project with a confirmed booking, as poster or applicant
+    {
+      label: 'My projects',
+      path: '/my-projects',
+      icon: <TaskAltIcon sx={{ fontSize: 22 }} />,
+      activeIcon: <TaskAltIcon sx={{ fontSize: 22, color: '#1B4D3E' }} />,
     },
     {
       label: 'Profile',

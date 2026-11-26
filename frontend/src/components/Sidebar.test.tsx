@@ -1,5 +1,6 @@
 import { act, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Sidebar from './Sidebar';
 import { NOTIFICATIONS_READ_EVENT, notificationService } from '../services/notificationService';
@@ -79,5 +80,32 @@ describe('Sidebar Messages link', () => {
     renderSidebar();
 
     expect(await screen.findByRole('button', { name: 'Messages' })).toBeInTheDocument();
+  });
+});
+
+// US-37: My projects sits in the sidebar next to My applications and My postings.
+describe('Sidebar My projects link', () => {
+  afterEach(() => {
+    vi.resetAllMocks();
+  });
+
+  function Location() {
+    return <span data-testid="location">{useLocation().pathname}</span>;
+  }
+
+  it('opens My projects', async () => {
+    getUnreadCount.mockResolvedValue(0);
+    render(
+      <MemoryRouter initialEntries={['/postings']}>
+        <Sidebar />
+        <Routes>
+          <Route path="*" element={<Location />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await userEvent.click(screen.getByText('My projects'));
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/my-projects');
   });
 });

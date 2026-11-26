@@ -17,14 +17,16 @@ import {
 import PeopleAltOutlinedIcon from '@mui/icons-material/PeopleAltOutlined';
 import Layout from '../components/Layout';
 import { postingService } from '../services/postingService';
-import type { MyPosting } from '../types';
+import { projectService } from '../services/projectService';
+import type { MyPosting, ProjectSummary } from '../types';
 import { formatRelativeTime } from '../utils/formatters';
 
 /**
  * US-09 View My Postings, per the Figma "08 My postings" frame: each of the poster's postings with
  * its status, applicant count and how many applications are still to review. "View applicants"
  * opens the applicants route for that posting; the applicants page itself comes with US-16.
- * Open postings can be edited or closed (US-10); closing asks for confirmation first.
+ * Open postings can be edited or closed (US-10); closing asks for confirmation first. A posting
+ * with a confirmed booking links to its project (US-37).
  */
 const STATUS_STYLES: Record<MyPosting['status'], { label: string; bg: string; color: string }> = {
   OPEN: { label: 'Open', bg: '#D1FAE5', color: '#065F46' },
@@ -38,6 +40,7 @@ export default function MyPostingsPage() {
   const [postings, setPostings] = useState<MyPosting[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [toClose, setToClose] = useState<MyPosting | null>(null);
   const [closing, setClosing] = useState(false);
   const [closeError, setCloseError] = useState('');
@@ -70,6 +73,13 @@ export default function MyPostingsPage() {
       .finally(() => {
         if (active) setLoading(false);
       });
+    // US-37 AC3: the projects on these postings; without them the postings still show.
+    projectService
+      .getMyProjects()
+      .then((data) => {
+        if (active) setProjects(data.filter((project) => project.viewerRole === 'POSTER'));
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -140,7 +150,12 @@ export default function MyPostingsPage() {
         {!loading && !error && postings.length > 0 && (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             {postings.map((posting) => (
-              <MyPostingCard key={posting.id} posting={posting} onClose={() => setToClose(posting)} />
+              <MyPostingCard
+                key={posting.id}
+                posting={posting}
+                projects={projects.filter((project) => project.postingId === posting.id)}
+                onClose={() => setToClose(posting)}
+              />
             ))}
           </Box>
         )}
@@ -178,7 +193,15 @@ export default function MyPostingsPage() {
   );
 }
 
-function MyPostingCard({ posting, onClose }: { posting: MyPosting; onClose: () => void }) {
+function MyPostingCard({
+  posting,
+  projects,
+  onClose,
+}: {
+  posting: MyPosting;
+  projects: ProjectSummary[];
+  onClose: () => void;
+}) {
   const status = STATUS_STYLES[posting.status];
   return (
     <Card elevation={0} sx={cardSx}>
@@ -240,6 +263,18 @@ function MyPostingCard({ posting, onClose }: { posting: MyPosting; onClose: () =
           >
             View applicants
           </Button>
+          {projects.map((project) => (
+            <Button
+              key={project.applicationId}
+              component={RouterLink}
+              to={`/applications/${project.applicationId}/project`}
+              size="small"
+              aria-label={`Open project with ${project.otherPersonName}`}
+              sx={textButtonSx}
+            >
+              Open project
+            </Button>
+          ))}
           <Button component={RouterLink} to={`/postings/${posting.id}`} size="small" sx={textButtonSx}>
             Open posting
           </Button>

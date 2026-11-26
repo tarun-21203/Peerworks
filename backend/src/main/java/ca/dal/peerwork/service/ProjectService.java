@@ -26,22 +26,26 @@ import ca.dal.peerwork.project.dto.CancellationDto;
 import ca.dal.peerwork.project.dto.MilestoneDto;
 import ca.dal.peerwork.project.dto.MilestoneRequest;
 import ca.dal.peerwork.project.dto.ProjectDto;
+import ca.dal.peerwork.project.dto.ProjectSummaryDto;
 import ca.dal.peerwork.project.dto.ProposeBookingRequest;
 import ca.dal.peerwork.project.dto.RaiseDisputeRequest;
 import ca.dal.peerwork.project.dto.RespondDisputeRequest;
 import ca.dal.peerwork.user.User;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The project a poster shares with the applicant they accepted: its booking (US-32), the
- * milestones the confirmed booking is broken into (US-33), marking them done (US-34), and
- * cancelling it by agreement (US-38). A confirmed booking can also go into dispute over its held
- * payment (US-42).
+ * milestones the confirmed booking is broken into (US-33), marking them done (US-34),
+ * cancelling it by agreement (US-38), and the list of a student's projects (US-37). A confirmed
+ * booking can also go into dispute over its held payment (US-42).
  */
 @Service
 @Transactional
@@ -103,6 +107,63 @@ public class ProjectService {
     @Transactional(readOnly = true)
     public ProjectDto getProject(Long applicationId, Long userId) {
         return projectOf(requireProjectMember(applicationId, userId), userId);
+    }
+
+    // US-37: my projects
+
+    /** Bookings that went ahead: their project is under way or finished. */
+    private static final EnumSet<BookingStatus> WENT_AHEAD =
+            EnumSet.of(BookingStatus.CONFIRMED, BookingStatus.IN_DISPUTE, BookingStatus.COMPLETED,
+                    BookingStatus.CANCELLED);
+
+    /** Milestones still to be finished; the soonest one is what is due next. */
+    private static final EnumSet<MilestoneStatus> OPEN_MILESTONES =
+            EnumSet.of(MilestoneStatus.TO_DO, MilestoneStatus.AWAITING_CONFIRMATION);
+
+    /**
+     * AC1: every project with a confirmed booking, as poster or applicant. Open projects (in
+     * progress or in dispute) come first, the soonest due first; closed ones follow, the latest
+     * due date first.
+     */
+    @Transactional(readOnly = true)
+    public List<ProjectSummaryDto> listMyProjects(Long userId) {
+        List<Booking> bookings = bookingRepository.findLatestForMember(userId, WENT_AHEAD);
+        Stream<ProjectSummaryDto> open = bookings.stream()
+                .filter(booking -> !isClosed(booking.getStatus()))
+                .map(booking -> summaryOf(booking, userId))
+                .sorted(Comparator.comparing(ProjectSummaryDto::nextDueDate)
+                        .thenComparing(ProjectSummaryDto::applicationId));
+        Stream<ProjectSummaryDto> closed = bookings.stream()
+                .filter(booking -> isClosed(booking.getStatus()))
+                .sorted(Comparator.comparing(Booking::getDueDate).reversed())
+                .map(booking -> summaryOf(booking, userId));
+        return Stream.concat(open, closed).toList();
+    }
+
+    private ProjectSummaryDto summaryOf(Booking booking, Long userId) {
+        Application application = booking.getApplication();
+        boolean viewerIsPoster = isPoster(application, userId);
+        User other = viewerIsPoster ? application.getApplicant() : poster(application);
+        return new ProjectSummaryDto(
+                application.getId(),
+                application.getPosting().getId(),
+                application.getPosting().getTitle(),
+                viewerIsPoster ? "POSTER" : "APPLICANT",
+                other.getName(),
+                projectStatus(booking),
+                nextDueDate(booking));
+    }
+
+    /** The soonest open milestone, otherwise the booking's due date; nothing once it is closed. */
+    private LocalDate nextDueDate(Booking booking) {
+        if (isClosed(booking.getStatus())) {
+            return null;
+        }
+        return milestoneRepository.findByBookingIdOrderByDueDateAscIdAsc(booking.getId()).stream()
+                .filter(milestone -> OPEN_MILESTONES.contains(milestone.getStatus()))
+                .map(Milestone::getDueDate)
+                .findFirst()
+                .orElse(booking.getDueDate());
     }
 
     private ProjectDto projectOf(Application application, Long userId) {
@@ -386,10 +447,14 @@ public class ProjectService {
 
     /** A completed or cancelled project's milestones stay as they were. */
     private static void requireOpenProject(Milestone milestone) {
-        BookingStatus status = milestone.getBooking().getStatus();
-        if (status == BookingStatus.COMPLETED || status == BookingStatus.CANCELLED) {
+        if (isClosed(milestone.getBooking().getStatus())) {
             throw new MilestoneConflictException("This project is closed, so its milestones can no longer change.");
         }
+    }
+
+    /** A completed or cancelled project is closed; one in progress or in dispute is still open. */
+    private static boolean isClosed(BookingStatus status) {
+        return status == BookingStatus.COMPLETED || status == BookingStatus.CANCELLED;
     }
 
     // US-38: cancelling a project by agreement

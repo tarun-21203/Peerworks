@@ -25,6 +25,7 @@ import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import MyPostingsPage from './pages/MyPostingsPage';
 import MyApplicationsPage from './pages/MyApplicationsPage';
+import MyProjectsPage from './pages/MyProjectsPage';
 import NotificationsPage from './pages/NotificationsPage';
 import MessagesPage from './pages/MessagesPage';
 import PostingDetailsPage from './pages/PostingDetailsPage';
@@ -124,6 +125,15 @@ export default function App() {
             element={
               <ProtectedRoute>
                 <MyApplicationsPage />
+              </ProtectedRoute>
+            }
+          />
+          {/* US-37: every project with a confirmed booking */}
+          <Route
+            path="/my-projects"
+            element={
+              <ProtectedRoute>
+                <MyProjectsPage />
               </ProtectedRoute>
             }
           />

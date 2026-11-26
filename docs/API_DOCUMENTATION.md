@@ -857,6 +857,36 @@ All three return the project view.
 A completed or cancelled project is closed: its milestones can no longer be edited, removed or
 marked done (`409`), and no new booking can be sent.
 
+### My Projects (US-37)
+
+```http
+GET /api/v1/projects
+```
+
+Lists the signed-in student's projects that have a confirmed booking, whether they posted the work
+or were accepted for it. Each project goes by its latest booking: one that is waiting or declined is
+not listed. Open projects (in progress or in dispute) come first, soonest due first; completed and
+cancelled ones follow, latest due date first. Anonymous requests get `401`.
+
+```json
+[
+  {
+    "applicationId": 12,
+    "postingId": 4,
+    "postingTitle": "Tutor for CSCI 2110",
+    "viewerRole": "APPLICANT",
+    "otherPersonName": "Sarah Chen",
+    "status": "IN_PROGRESS",
+    "nextDueDate": "2026-12-05"
+  }
+]
+```
+
+`status` is `IN_PROGRESS`, `IN_DISPUTE`, `COMPLETED` or `CANCELLED`. `nextDueDate` is
+the soonest milestone still open (to do or awaiting confirmation), otherwise the booking's due date,
+and `null` once the project is closed. `applicationId` opens the project with `GET /api/v1/applications/{applicationId}/project`,
+which has the agreed scope, the due date and every milestone with its status.
+
 ## 10. Notification APIs
 
 | Method | Endpoint | Purpose |
@@ -1152,6 +1182,9 @@ stay as its record.
 │   ├── GET /applications/{applicationId}
 │   ├── POST /applications/{applicationId}
 │   └── GET /users/{userId}
+│
+├── projects
+│   └── GET /
 │
 ├── bookings
 │   ├── POST /{id}/confirm

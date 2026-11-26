@@ -163,6 +163,17 @@ export interface Project {
   cancellation: Cancellation | null;
 }
 
+/** US-37: one row of My projects; nextDueDate is null once the project is closed. */
+export interface ProjectSummary {
+  applicationId: number;
+  postingId: number;
+  postingTitle: string;
+  viewerRole: 'POSTER' | 'APPLICANT';
+  otherPersonName: string;
+  status: 'IN_PROGRESS' | 'IN_DISPUTE' | 'COMPLETED' | 'CANCELLED';
+  nextDueDate: string | null;
+}
+
 /** US-38: one person asked to cancel; the other is asked to agree. */
 export interface Cancellation {
   requestedBy: 'POSTER' | 'APPLICANT';

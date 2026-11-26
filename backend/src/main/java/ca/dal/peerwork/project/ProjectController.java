@@ -6,12 +6,14 @@ import ca.dal.peerwork.project.dto.CancellationRequest;
 import ca.dal.peerwork.project.dto.MilestoneDto;
 import ca.dal.peerwork.project.dto.MilestoneRequest;
 import ca.dal.peerwork.project.dto.ProjectDto;
+import ca.dal.peerwork.project.dto.ProjectSummaryDto;
 import ca.dal.peerwork.project.dto.ProposeBookingRequest;
 import ca.dal.peerwork.project.dto.SendBackMilestoneRequest;
 import ca.dal.peerwork.project.dto.RaiseDisputeRequest;
 import ca.dal.peerwork.project.dto.RespondDisputeRequest;
 import ca.dal.peerwork.service.ProjectService;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -33,6 +35,13 @@ public class ProjectController {
 
     public ProjectController(ProjectService projectService) {
         this.projectService = projectService;
+    }
+
+    /** US-37: the signed-in student's projects with a confirmed booking, as poster or applicant. */
+    @GetMapping("/projects")
+    public ResponseEntity<ApiResponse<List<ProjectSummaryDto>>> listMyProjects(
+            @AuthenticationPrincipal Long currentUserId) {
+        return ResponseEntity.ok(ApiResponse.success(projectService.listMyProjects(currentUserId)));
     }
 
     @GetMapping("/applications/{applicationId}/project")
