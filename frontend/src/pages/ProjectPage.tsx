@@ -159,6 +159,8 @@ function BookingSection({ project, onBooking }: { project: Project; onBooking: (
           <DisputeSection project={project} booking={booking} onBooking={onBooking} />
         )}
 
+        {booking?.disputeOutcome && <DisputeDecision project={project} booking={booking} />}
+
         {declined &&
           (isPoster ? (
             <Alert severity="warning" sx={{ mb: 2, borderRadius: '10px' }}>
@@ -472,6 +474,38 @@ function RaiseDispute({ booking, onBooking }: { booking: Booking; onBooking: (bo
           {busy ? 'Raising…' : 'Raise dispute'}
         </Button>
       </Box>
+    </Box>
+  );
+}
+
+/**
+ * US-47 AC3: an administrator decided the dispute. Both students see where the payment went, the
+ * administrator's note, and the reason the dispute was raised for.
+ */
+function DisputeDecision({ project, booking }: { project: Project; booking: Booking }) {
+  const released = booking.disputeOutcome === 'RELEASE';
+  const receiverRole = released ? 'APPLICANT' : 'POSTER';
+  const receiver =
+    project.viewerRole === receiverRole ? 'you' : released ? project.applicantName : project.posterName;
+  const raisedByName = booking.disputeRaisedByRole === 'POSTER' ? project.posterName : project.applicantName;
+
+  return (
+    <Box component="section" aria-label="Dispute decision" sx={{ mt: 2.5 }}>
+      <Alert severity={released ? 'success' : 'info'} sx={{ mb: 2, borderRadius: '10px' }}>
+        {`An administrator decided this dispute. The payment was ${released ? 'released' : 'refunded'} to ${receiver}.`}
+      </Alert>
+      {booking.disputeDecisionNote && (
+        <Box sx={{ mb: 1.5 }}>
+          <Typography sx={{ color: '#6B7280', fontSize: '0.875rem', fontWeight: 600 }}>Administrator&apos;s note</Typography>
+          <Typography sx={{ color: '#111827', whiteSpace: 'pre-wrap' }}>{booking.disputeDecisionNote}</Typography>
+        </Box>
+      )}
+      {booking.disputeReason && (
+        <Box>
+          <Typography sx={{ color: '#6B7280', fontSize: '0.875rem', fontWeight: 600 }}>Dispute raised by {raisedByName}</Typography>
+          <Typography sx={{ color: '#111827', whiteSpace: 'pre-wrap' }}>{booking.disputeReason}</Typography>
+        </Box>
+      )}
     </Box>
   );
 }
