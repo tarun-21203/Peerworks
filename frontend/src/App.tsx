@@ -7,6 +7,8 @@ import ProtectedRoute from './auth/ProtectedRoute';
 import SuspendedSessionGuard from './auth/SuspendedSessionGuard';
 import { afterLoginPath } from './auth/redirect';
 import Layout from './components/Layout';
+import AdminDisputeDetailsPage from './pages/admin/AdminDisputeDetailsPage';
+import AdminDisputesPage from './pages/admin/AdminDisputesPage';
 import AdminHomePage from './pages/admin/AdminHomePage';
 import AdminLayout from './pages/admin/AdminLayout';
 import AdminPostsPage from './pages/admin/AdminPostsPage';
@@ -95,6 +97,9 @@ export default function App() {
             <Route path="posts" element={<AdminPostsPage />} />
             <Route path="posts/:postId" element={<AdminPostingDetailsPage />} />
             <Route path="reviews" element={<AdminReviewsPage />} />
+            {/* US-47: payment disputes to decide */}
+            <Route path="disputes" element={<AdminDisputesPage />} />
+            <Route path="disputes/:bookingId" element={<AdminDisputeDetailsPage />} />
           </Route>
 
           {/* Postings feed and details (US-11); the main page after log in */}
