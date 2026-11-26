@@ -447,7 +447,15 @@ first, then the implementation commit, then this record.
   (sidebar), `78b2f0e` (dashboard link), `77e8718` (dispute notifications
   open the project), `197aae2` (decision on the project page). Test-only fix
   `0cc4984` (the open dialog hides the page behind it). Refactor `6070300`
-  (dispute labels moved out of the component file for fast refresh).
+  (dispute labels moved out of the component file for fast refresh). Fixes
+  `1198e5a` (the project is locked before the dispute is read, so a second
+  decision sees the first) and `bd4eb94` (the decision dialog keeps its
+  wording while it closes). Follow-up, a refunded payment is shown instead of
+  pay and complete: test-first commit `a870c04` (`ViewApplicantsPage.test.tsx`:
+  the poster sees a refunded chip and no pay or complete button;
+  `MyApplicationsPage.test.tsx`: the applicant sees the refunded chip; both
+  failed before implementation). Implementation commits `6bd48dd` (poster)
+  and `8806a76` (applicant).
 
 ## Design principles
 
