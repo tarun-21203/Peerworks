@@ -77,6 +77,11 @@ export default function AdminHomePage() {
       detail: 'Review user feedback and moderate inappropriate content.',
       to: '/admin/reviews',
     },
+    {
+      title: 'Disputes',
+      detail: 'Decide payment disputes: release to the applicant or refund the poster.',
+      to: '/admin/disputes',
+    },
   ];
 
   return (
