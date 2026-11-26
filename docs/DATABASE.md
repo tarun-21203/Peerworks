@@ -39,8 +39,8 @@ Stores the core account and authentication information for each PeerWork user.
 | `role` | User role such as `STUDENT` or `ADMIN` |
 | `created_at` | Account creation timestamp |
 | `updated_at` | Last account update timestamp |
-| `suspended_at` | When an administrator suspended the account; `NULL` while active (US-46, V13) |
-| `suspension_reason` | The administrator's short reason, up to 500 characters; `NULL` while active (US-46, V13) |
+| `suspended_at` | When an administrator suspended the account; `NULL` while active (US-46, V19) |
+| `suspension_reason` | The administrator's short reason, up to 500 characters; `NULL` while active (US-46, V19) |
 
 A suspended user cannot log in, and their open postings are left out of the
 feed until an administrator reinstates them, which clears both columns.
@@ -196,6 +196,25 @@ The dated steps a confirmed booking is broken into (US-33, migration V15; note c
 | `send_back_note` | US-35: the poster's note when they sent it back (at most 500 characters); null otherwise, cleared when it is marked done again |
 | `created_at` / `updated_at` | Timestamps |
 
+### 3.11 `bookings` (dispute columns)
+
+The agreed work between a poster and their accepted applicant (US-32, V14). A confirmed booking
+can go into dispute over its held payment (US-42, V17), and an administrator decides it
+(US-47, V22). Only the dispute columns are listed here.
+
+| Attribute | Purpose |
+|---|---|
+| `dispute_raised_by` / `dispute_reason` / `dispute_raised_at` | US-42: who raised the dispute, their reason (at most 500 characters) and when |
+| `dispute_responded_by` / `dispute_response` / `dispute_responded_at` | US-42: the other side's account (at most 500 characters) and when |
+| `dispute_outcome` | US-47: `RELEASE` (paid to the applicant) or `REFUND` (back to the poster); `NULL` until decided |
+| `dispute_decision_note` | US-47: the administrator's note to both students, at most 500 characters |
+| `dispute_decided_by` | US-47: foreign key to the administrator who decided (`ON DELETE SET NULL`) |
+| `dispute_decided_at` | US-47: when the dispute was decided |
+
+A dispute is open while the booking is `IN_DISPUTE`. Deciding it sets the outcome columns and
+moves the booking to `COMPLETED` (release) or `CANCELLED` (refund), and the payment to
+`RELEASED` or `REFUNDED`. The reason and response are kept as the record of the decision.
+
 ## 4. Relationship Summary
 
 | Relationship | Cardinality | Reason |
@@ -234,6 +253,17 @@ DECLINED
 TO_DO                  added, or sent back by the poster (US-33, US-35)
 AWAITING_CONFIRMATION  the accepted applicant marked it done (US-34)
 COMPLETE               the poster confirmed it (US-35)
+```
+
+### Booking Status
+
+```text
+PROPOSED     sent by the poster, waiting for the applicant (US-32)
+CONFIRMED    the applicant confirmed; the project is in progress (US-32)
+DECLINED     the applicant declined (US-32)
+IN_DISPUTE   a dispute about the held payment is open (US-42)
+COMPLETED    finished; also when an administrator releases a disputed payment (US-47)
+CANCELLED    cancelled by agreement (US-38), or a disputed payment refunded (US-47)
 ```
 
 ### User Roles
