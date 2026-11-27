@@ -32,6 +32,7 @@ import ca.dal.peerwork.user.UserRepository;
 import ca.dal.peerwork.user.VerificationTokenRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,7 +65,9 @@ class ReviewIntegrationTest {
     @Autowired JwtService jwtService;
     @Autowired PasswordEncoder passwordEncoder;
 
+    // Cleaned after each test too, so the rows left here do not reach the next test class.
     @BeforeEach
+    @AfterEach
     void clean() {
         reviewRepository.deleteAll();
         payoutRepository.deleteAll();
