@@ -456,6 +456,130 @@ first, then the implementation commit, then this record.
   `MyApplicationsPage.test.tsx`: the applicant sees the refunded chip; both
   failed before implementation). Implementation commits `6bd48dd` (poster)
   and `8806a76` (applicant).
+- US-32 (Confirm a booking): test-first commit `2970af5`
+  (`BookingIntegrationTest`, 15 tests: the poster proposes a booking with or
+  without an amount and the applicant is notified, scope and due date are
+  required, only the poster proposes and only to the accepted applicant, one
+  live booking at a time, the applicant confirms and the project is in
+  progress, only the accepted applicant answers and only once, declining
+  notifies the poster and allows a new booking, the project is hidden from
+  others, anonymous 401, unknown application or booking 404. The tests failed
+  to compile before implementation). Further test-first commit `6d5fca7`
+  (`ProjectPage.test.tsx`, 8 tests, plus "Open project" links in My
+  Applications and View Applicants and booking notification links).
+  Implementation commits `1fe1eb0` (bookings table, now V14, booking and project
+  API) and `12e5417` (project page and links).
+- US-33 (Set milestones): test-first commit `fa7f05a`
+  (`MilestoneIntegrationTest`, 11 tests: either person adds a milestone and
+  both see it as to do, soonest due first; title and due date are required
+  when adding and editing; none before the booking is confirmed; the other
+  person's edit shows on the project; removing takes it off; a milestone that
+  is no longer to do cannot be changed; outsiders 403, unknown milestone 404.
+  The tests failed to compile before implementation). Further test-first
+  commit `f68cf6f` (`ProjectPage.test.tsx`, 6 milestone tests). Implementation
+  commits `2ae0dc1` (milestones table, now V15, and API) and `57a757a` (milestones
+  on the project page).
+- US-34 (Mark a milestone done): test-first commit `db0c468`
+  (`MilestoneDoneIntegrationTest`, 6 tests: the accepted applicant marks a
+  to-do milestone done, it awaits confirmation and the poster is notified;
+  marking it twice is a 409 with one notification; the poster and anyone else
+  are not allowed and nothing changes; anonymous 401; unknown milestone 404.
+  The five behaviour tests failed before implementation). Further test-first
+  commit `f498b51` (`ProjectPage.test.tsx` mark-done tests and the
+  `MILESTONE_DONE` notification link; two of them, the poster seeing no Mark
+  done button and an awaiting milestone being locked, already held from US-33
+  and are kept as guards). Implementation commits `b791eac` (mark-done API)
+  and `44bfe6c` (Mark done on the project page).
+- US-35 (Confirm or send back a milestone): test-first commit `965bece`
+  (`MilestoneReviewIntegrationTest`, 13 tests: the poster confirms an awaiting
+  milestone and it is complete, the applicant is notified; the poster sends it
+  back with a note, it is to do again, the applicant is notified and reads the
+  note on the project; the note is required and at most 500 characters; a
+  milestone that is not awaiting confirmation is a 409 with no notification;
+  a complete milestone cannot be edited or sent back; marking it done again
+  clears the note; the applicant and anyone else are not allowed; anonymous
+  401; unknown milestone 404. Twelve failed before implementation; the
+  anonymous 401 already held). Further test-first commit `2bc729b`
+  (`ProjectPage.test.tsx`, 6 tests, and the two new notification links; the
+  applicant seeing no Confirm or Send back already held and is kept as a
+  guard). Implementation commits `5690268` (note column, now V21, confirm and
+  send-back API) and `149e439` (Confirm and Send back on the project page). Further test-first commit
+  `4d6b3a5` (3 more in `MilestoneReviewIntegrationTest`: a cancelled or
+  completed project's milestones cannot be confirmed or sent back, 409 and
+  nothing changes; 1 more in `ProjectPage.test.tsx`: a confirmed milestone
+  still reads Complete once the project is closed. All 4 failed before the
+  fix). Implementation commit `2cf1f73` (calls US-38's `requireOpenProject`,
+  and the closed milestone list labels Complete).
+- US-38 (Cancel a booking): test-first commit `06fd555`
+  (`CancelBookingIntegrationTest`, 15 tests: either person asks to cancel an
+  in-progress project with a reason and the other is notified; a reason of
+  at most 500 characters is required; only an in-progress project, one open
+  request at a time; outsiders 403, anonymous 401; the other person agrees,
+  the project is cancelled, a held payment is refunded and the requester is
+  notified, with or without a payment; the requester cannot answer their own
+  request; declining keeps the project going and notifies the requester; a
+  completed project cannot be cancelled; a cancelled project's milestones are
+  frozen and it gets no new booking. The tests failed to compile before
+  implementation). Further test-first commit `26d4d41`
+  (`ProjectPage.test.tsx`, 7 cancellation tests, and the three cancellation
+  notification links; "nothing to cancel before the booking is confirmed"
+  already held and is kept as a guard). Implementation commits `bcc1214`
+  (V16 cancellation columns and API, escrow refund) and `3d708e8` (cancel
+  on the project page). Further test-first commit `91c240e`
+  (`PaymentTransitionTest`, 2 tests, and 3 more in `CancelBookingIntegrationTest`:
+  a held payment is released or refunded once, never both; a refunded payment
+  cannot then be released, and a project whose payment was released cannot be
+  cancelled, whether or not a request is already open. 5 tests failed before
+  the fix). Implementation commit `67bd311` (escrow guards). Further
+  test-first commit `4375f83` (3 more in `CancelBookingIntegrationTest`: a
+  project in dispute cannot be asked to cancel, and a request sent before the
+  dispute cannot be agreed to, both with the US-42 dispute message; 2 tests
+  failed before the fix. A disputed project is not closed, so its milestones
+  still change; that one already held and is kept as a guard). Implementation
+  commit `6eec611` (calls US-42's `requireNotDisputed` before cancelling).
+- US-37 (Track my projects): test-first commit `81ee033`
+  (`MyProjectsIntegrationTest`, 8 tests: projects with a confirmed booking are
+  listed as poster or applicant with the posting title, the other person, the
+  next due date (the soonest open milestone, otherwise the booking due date)
+  and the status; completed and cancelled projects follow with nothing due;
+  waiting, declined or missing bookings are not listed; each project shows
+  once by its latest booking; others' projects are not listed and sign-in is
+  needed; a listed project opens with its scope, due date and milestones. All
+  8 failed before implementation). Further test-first commit `be94f86`
+  (`MyProjectsPage.test.tsx`, 5 tests; the My projects sidebar link; the
+  project link on My Postings. "Postings still show when the projects cannot
+  be loaded" already held and is kept as a guard; My Applications already
+  linked accepted applications to their project). Implementation commits
+  `bce35b4` (my-projects API), `f348b99` (fetching my projects), `a711dcc`
+  (My Projects page), `3fe2683` (sidebar link) and `48da7e2` (project link on
+  My Postings). Further test-first
+  commits `77ec695` (`MyProjectsIntegrationTest`: a project in dispute is listed
+  with the open projects, keeps its next due date and shows as in dispute) and
+  `6a83bc6` (`MyProjectsPage.test.tsx`: a project in dispute shows with its next
+  due date instead of a blank page); both failed before the fix. Implementation
+  commits `fb39fe3` (my-projects API) and `8f89761` (My Projects page).
+- US-36 (Complete a project): test-first commit `cf59ea7`
+  (`CompleteProjectIntegrationTest`, 11 tests: the poster completes an
+  in-progress project whose milestones, if any, are all complete, it becomes
+  completed and the applicant is notified; open milestones are named and
+  nothing changes; a completed project's milestones can no longer be added or
+  changed by either person; only the poster (403 otherwise, anonymous 401);
+  only while in progress, not twice, not while a request to cancel is waiting;
+  the held payment is released and both are notified, refused without payout
+  details or when an agreed amount was never paid; refused while in dispute.
+  10 failed before implementation; "only the poster" already held and is kept
+  as a guard. In the same commit `ReviewIntegrationTest` (US-43) completes
+  through a confirmed booking, gets the project back and cannot complete
+  twice; 6 of its 8 failed). Implementation commit `3bf9da7` (complete API on
+  the project, which records `completedAt` for reviews and releases through
+  US-41; it replaces the applications complete route of US-43).
+  Further test-first commit `c81c477` (`ProjectPage.test.tsx`, 4 tests, and
+  the `PROJECT_COMPLETED` notification link; "only the poster sees the button"
+  already held and is kept as a guard). Implementation commit `80b51e9` (Mark
+  project complete on the project page). The US-41 release tests now go
+  through completing the project (`c7a41d9`), and the old payments complete
+  endpoint and the View Applicants complete button are removed (`f816e7f`,
+  `52960e0`).
 
 ## Design principles
 
@@ -582,130 +706,6 @@ flow, and `ProjectController` only maps HTTP to the service.
   entities whose accessors each read one field, which raises LCOM without
   meaning the class does two jobs. `BookingStatus`, `MilestoneStatus` and
   `PaymentStatus` are -1.0 (enums with no methods, so LCOM does not apply).
-- US-32 (Confirm a booking): test-first commit `2970af5`
-  (`BookingIntegrationTest`, 15 tests: the poster proposes a booking with or
-  without an amount and the applicant is notified, scope and due date are
-  required, only the poster proposes and only to the accepted applicant, one
-  live booking at a time, the applicant confirms and the project is in
-  progress, only the accepted applicant answers and only once, declining
-  notifies the poster and allows a new booking, the project is hidden from
-  others, anonymous 401, unknown application or booking 404. The tests failed
-  to compile before implementation). Further test-first commit `6d5fca7`
-  (`ProjectPage.test.tsx`, 8 tests, plus "Open project" links in My
-  Applications and View Applicants and booking notification links).
-  Implementation commits `1fe1eb0` (bookings table, now V14, booking and project
-  API) and `12e5417` (project page and links).
-- US-33 (Set milestones): test-first commit `fa7f05a`
-  (`MilestoneIntegrationTest`, 11 tests: either person adds a milestone and
-  both see it as to do, soonest due first; title and due date are required
-  when adding and editing; none before the booking is confirmed; the other
-  person's edit shows on the project; removing takes it off; a milestone that
-  is no longer to do cannot be changed; outsiders 403, unknown milestone 404.
-  The tests failed to compile before implementation). Further test-first
-  commit `f68cf6f` (`ProjectPage.test.tsx`, 6 milestone tests). Implementation
-  commits `2ae0dc1` (milestones table, now V15, and API) and `57a757a` (milestones
-  on the project page).
-- US-34 (Mark a milestone done): test-first commit `db0c468`
-  (`MilestoneDoneIntegrationTest`, 6 tests: the accepted applicant marks a
-  to-do milestone done, it awaits confirmation and the poster is notified;
-  marking it twice is a 409 with one notification; the poster and anyone else
-  are not allowed and nothing changes; anonymous 401; unknown milestone 404.
-  The five behaviour tests failed before implementation). Further test-first
-  commit `f498b51` (`ProjectPage.test.tsx` mark-done tests and the
-  `MILESTONE_DONE` notification link; two of them, the poster seeing no Mark
-  done button and an awaiting milestone being locked, already held from US-33
-  and are kept as guards). Implementation commits `b791eac` (mark-done API)
-  and `44bfe6c` (Mark done on the project page).
-- US-35 (Confirm or send back a milestone): test-first commit `965bece`
-  (`MilestoneReviewIntegrationTest`, 13 tests: the poster confirms an awaiting
-  milestone and it is complete, the applicant is notified; the poster sends it
-  back with a note, it is to do again, the applicant is notified and reads the
-  note on the project; the note is required and at most 500 characters; a
-  milestone that is not awaiting confirmation is a 409 with no notification;
-  a complete milestone cannot be edited or sent back; marking it done again
-  clears the note; the applicant and anyone else are not allowed; anonymous
-  401; unknown milestone 404. Twelve failed before implementation; the
-  anonymous 401 already held). Further test-first commit `2bc729b`
-  (`ProjectPage.test.tsx`, 6 tests, and the two new notification links; the
-  applicant seeing no Confirm or Send back already held and is kept as a
-  guard). Implementation commits `5690268` (note column, now V21, confirm and
-  send-back API) and `149e439` (Confirm and Send back on the project page). Further test-first commit
-  `4d6b3a5` (3 more in `MilestoneReviewIntegrationTest`: a cancelled or
-  completed project's milestones cannot be confirmed or sent back, 409 and
-  nothing changes; 1 more in `ProjectPage.test.tsx`: a confirmed milestone
-  still reads Complete once the project is closed. All 4 failed before the
-  fix). Implementation commit `2cf1f73` (calls US-38's `requireOpenProject`,
-  and the closed milestone list labels Complete).
-- US-38 (Cancel a booking): test-first commit `06fd555`
-  (`CancelBookingIntegrationTest`, 15 tests: either person asks to cancel an
-  in-progress project with a reason and the other is notified; a reason of
-  at most 500 characters is required; only an in-progress project, one open
-  request at a time; outsiders 403, anonymous 401; the other person agrees,
-  the project is cancelled, a held payment is refunded and the requester is
-  notified, with or without a payment; the requester cannot answer their own
-  request; declining keeps the project going and notifies the requester; a
-  completed project cannot be cancelled; a cancelled project's milestones are
-  frozen and it gets no new booking. The tests failed to compile before
-  implementation). Further test-first commit `26d4d41`
-  (`ProjectPage.test.tsx`, 7 cancellation tests, and the three cancellation
-  notification links; "nothing to cancel before the booking is confirmed"
-  already held and is kept as a guard). Implementation commits `bcc1214`
-  (V16 cancellation columns and API, escrow refund) and `3d708e8` (cancel
-  on the project page). Further test-first commit `91c240e`
-  (`PaymentTransitionTest`, 2 tests, and 3 more in `CancelBookingIntegrationTest`:
-  a held payment is released or refunded once, never both; a refunded payment
-  cannot then be released, and a project whose payment was released cannot be
-  cancelled, whether or not a request is already open. 5 tests failed before
-  the fix). Implementation commit `67bd311` (escrow guards). Further
-  test-first commit `4375f83` (3 more in `CancelBookingIntegrationTest`: a
-  project in dispute cannot be asked to cancel, and a request sent before the
-  dispute cannot be agreed to, both with the US-42 dispute message; 2 tests
-  failed before the fix. A disputed project is not closed, so its milestones
-  still change; that one already held and is kept as a guard). Implementation
-  commit `6eec611` (calls US-42's `requireNotDisputed` before cancelling).
-- US-37 (Track my projects): test-first commit `81ee033`
-  (`MyProjectsIntegrationTest`, 8 tests: projects with a confirmed booking are
-  listed as poster or applicant with the posting title, the other person, the
-  next due date (the soonest open milestone, otherwise the booking due date)
-  and the status; completed and cancelled projects follow with nothing due;
-  waiting, declined or missing bookings are not listed; each project shows
-  once by its latest booking; others' projects are not listed and sign-in is
-  needed; a listed project opens with its scope, due date and milestones. All
-  8 failed before implementation). Further test-first commit `be94f86`
-  (`MyProjectsPage.test.tsx`, 5 tests; the My projects sidebar link; the
-  project link on My Postings. "Postings still show when the projects cannot
-  be loaded" already held and is kept as a guard; My Applications already
-  linked accepted applications to their project). Implementation commits
-  `bce35b4` (my-projects API), `f348b99` (fetching my projects), `a711dcc`
-  (My Projects page), `3fe2683` (sidebar link) and `48da7e2` (project link on
-  My Postings). Further test-first
-  commits `77ec695` (`MyProjectsIntegrationTest`: a project in dispute is listed
-  with the open projects, keeps its next due date and shows as in dispute) and
-  `6a83bc6` (`MyProjectsPage.test.tsx`: a project in dispute shows with its next
-  due date instead of a blank page); both failed before the fix. Implementation
-  commits `fb39fe3` (my-projects API) and `8f89761` (My Projects page).
-- US-36 (Complete a project): test-first commit `cf59ea7`
-  (`CompleteProjectIntegrationTest`, 11 tests: the poster completes an
-  in-progress project whose milestones, if any, are all complete, it becomes
-  completed and the applicant is notified; open milestones are named and
-  nothing changes; a completed project's milestones can no longer be added or
-  changed by either person; only the poster (403 otherwise, anonymous 401);
-  only while in progress, not twice, not while a request to cancel is waiting;
-  the held payment is released and both are notified, refused without payout
-  details or when an agreed amount was never paid; refused while in dispute.
-  10 failed before implementation; "only the poster" already held and is kept
-  as a guard. In the same commit `ReviewIntegrationTest` (US-43) completes
-  through a confirmed booking, gets the project back and cannot complete
-  twice; 6 of its 8 failed). Implementation commit `3bf9da7` (complete API on
-  the project, which records `completedAt` for reviews and releases through
-  US-41; it replaces the applications complete route of US-43).
-  Further test-first commit `c81c477` (`ProjectPage.test.tsx`, 4 tests, and
-  the `PROJECT_COMPLETED` notification link; "only the poster sees the button"
-  already held and is kept as a guard). Implementation commit `80b51e9` (Mark
-  project complete on the project page). The US-41 release tests now go
-  through completing the project (`c7a41d9`), and the old payments complete
-  endpoint and the View Applicants complete button are removed (`f816e7f`,
-  `52960e0`).
 
 ## Project layout
 
