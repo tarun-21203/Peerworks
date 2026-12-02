@@ -79,11 +79,11 @@ public class ProjectService {
             "A request to cancel this project is waiting for an answer, so it cannot be completed yet.";
     private static final String OPEN_MILESTONES_MESSAGE = "These milestones are not complete yet: %s.";
     private static final String PROJECT_COMPLETED_MESSAGE = "%s marked \"%s\" complete.";
-    private static final String CANCEL_ALREADY_WAITING_MESSAGE =
+    private static final String ALREADY_WAITING_MESSAGE =
             "A request to cancel this project is already waiting for an answer.";
     private static final String ALREADY_RELEASED_MESSAGE =
             "The payment for this project has already been released, so it can no longer be cancelled.";
-    private static final String CANCELLATION_REQUESTED_MESSAGE =
+    private static final String CANCEL_REQUESTED_MESSAGE =
             "%s asked to cancel \"%s\". Open the project to agree or keep it going.";
     private static final String PROJECT_CANCELLED_MESSAGE =
             "%s agreed to cancel \"%s\". Any payment held for it is refunded to the poster.";
@@ -554,12 +554,12 @@ public class ProjectService {
             throw new BookingConflictException("Only a project that is in progress can be cancelled.");
         }
         if (booking.hasCancellationRequest()) {
-            throw new BookingConflictException(CANCEL_ALREADY_WAITING_MESSAGE);
+            throw new BookingConflictException(ALREADY_WAITING_MESSAGE);
         }
         requireUnpaid(applicationId);
         User requester = userById(application, userId);
         booking.requestCancellation(requester, reason.trim());
-        String message = String.format(CANCELLATION_REQUESTED_MESSAGE, requester.getName(), titleOf(application));
+        String message = String.format(CANCEL_REQUESTED_MESSAGE, requester.getName(), titleOf(application));
         notifyOther(application, userId, CANCELLATION_REQUESTED, message);
         return projectOf(application, userId);
     }
