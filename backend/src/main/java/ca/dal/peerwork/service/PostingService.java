@@ -209,7 +209,8 @@ public class PostingService {
     private Posting findOwnPosting(Long postingId, Long posterId) {
         Posting posting = postingRepository.findById(postingId)
                 .orElseThrow(() -> new PostingNotFoundException(postingId));
-        if (!posting.getPoster().getId().equals(posterId)) {
+        User poster = posting.getPoster();
+        if (!poster.getId().equals(posterId)) {
             throw new UnauthorizedPostingAccessException();
         }
         return posting;
