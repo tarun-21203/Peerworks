@@ -72,7 +72,9 @@ public class MessageService {
         String readOnlyReason = readOnlyReason(application);
         List<Message> saved = messageRepository.findByApplicationId(applicationId);
         if (!saved.isEmpty()) {
-            saved.get(0).getConversation().markReadBy(userId, saved.get(saved.size() - 1).getId());
+            Conversation conversation = saved.get(0).getConversation();
+            Message latest = saved.get(saved.size() - 1);
+            conversation.markReadBy(userId, latest.getId());
         }
         notificationService.markAsReadFor(userId, NEW_MESSAGE, applicationId);
         List<MessageDto> messages = saved.stream()
@@ -116,21 +118,24 @@ public class MessageService {
     @Transactional(readOnly = true)
     public List<ConversationSummaryDto> listConversations(Long userId) {
         Set<Long> unread = new HashSet<>(messageRepository.findUnreadConversationIdsForUser(userId));
-        return messageRepository.findLatestPerConversationForUser(userId).stream()
-                .map(latest -> {
-                    Conversation conversation = latest.getConversation();
-                    Application application = conversation.getApplication();
-                    Posting posting = application.getPosting();
-                    return new ConversationSummaryDto(
-                            application.getId(),
-                            posting.getId(),
-                            posting.getTitle(),
-                            otherPerson(application, userId).getName(),
-                            latest.getBody(),
-                            latest.getCreatedAt(),
-                            unread.contains(conversation.getId()));
-                })
-                .toList();
+        List<Message> latestMessages = messageRepository.findLatestPerConversationForUser(userId);
+        return latestMessages.stream().map(latest -> summaryOf(latest, userId, unread)).toList();
+    }
+
+    /** One row of the list: the conversation's latest message and whether it holds unread ones. */
+    private ConversationSummaryDto summaryOf(Message latest, Long userId, Set<Long> unread) {
+        Conversation conversation = latest.getConversation();
+        Application application = conversation.getApplication();
+        Posting posting = application.getPosting();
+        User other = otherPerson(application, userId);
+        return new ConversationSummaryDto(
+                application.getId(),
+                posting.getId(),
+                posting.getTitle(),
+                other.getName(),
+                latest.getBody(),
+                latest.getCreatedAt(),
+                unread.contains(conversation.getId()));
     }
 
     /** US-31 AC 1: one unread notification per conversation, however many messages arrive before it is read. */

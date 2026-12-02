@@ -1,6 +1,8 @@
 package ca.dal.peerwork.message;
 
 import ca.dal.peerwork.application.Application;
+import ca.dal.peerwork.posting.Posting;
+import ca.dal.peerwork.user.User;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -66,9 +68,12 @@ public class Conversation {
 
     /** US-30 AC 3: the reader has now seen everything up to and including {@code messageId}. */
     public void markReadBy(Long userId, Long messageId) {
-        if (userId.equals(application.getPosting().getPoster().getId())) {
+        Posting posting = application.getPosting();
+        User poster = posting.getPoster();
+        User applicant = application.getApplicant();
+        if (userId.equals(poster.getId())) {
             posterLastReadMessageId = later(posterLastReadMessageId, messageId);
-        } else if (userId.equals(application.getApplicant().getId())) {
+        } else if (userId.equals(applicant.getId())) {
             applicantLastReadMessageId = later(applicantLastReadMessageId, messageId);
         }
     }
