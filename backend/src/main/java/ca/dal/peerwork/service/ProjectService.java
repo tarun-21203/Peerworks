@@ -34,6 +34,7 @@ import ca.dal.peerwork.project.dto.RespondDisputeRequest;
 import ca.dal.peerwork.user.User;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
@@ -159,12 +160,15 @@ public class ProjectService {
     public List<ProjectSummaryDto> listMyProjects(Long userId) {
         List<Booking> bookings = bookingRepository.findLatestForMember(userId, WENT_AHEAD);
         Map<Boolean, List<Booking>> byClosed =
-                bookings.stream().collect(Collectors.partitioningBy(booking -> isClosed(booking.getStatus())));
-        Stream<ProjectSummaryDto> open =
-                byClosed.get(false).stream().map(booking -> summaryOf(booking, userId)).sorted(SOONEST_DUE_FIRST);
-        Stream<ProjectSummaryDto> closed =
-                byClosed.get(true).stream().sorted(LATEST_DUE_FIRST).map(booking -> summaryOf(booking, userId));
-        return Stream.concat(open, closed).toList();
+                bookings.stream().collect(Collectors.partitioningBy(ProjectService::isClosed));
+        Stream<ProjectSummaryDto> open = summaries(byClosed.get(false), userId).sorted(SOONEST_DUE_FIRST);
+        List<Booking> closedBookings = new ArrayList<>(byClosed.get(true));
+        closedBookings.sort(LATEST_DUE_FIRST);
+        return Stream.concat(open, summaries(closedBookings, userId)).toList();
+    }
+
+    private Stream<ProjectSummaryDto> summaries(List<Booking> bookings, Long userId) {
+        return bookings.stream().map(booking -> summaryOf(booking, userId));
     }
 
     private ProjectSummaryDto summaryOf(Booking booking, Long userId) {
@@ -488,6 +492,10 @@ public class ProjectService {
         if (isClosed(booking.getStatus())) {
             throw new MilestoneConflictException(CLOSED_PROJECT_MESSAGE);
         }
+    }
+
+    private static boolean isClosed(Booking booking) {
+        return isClosed(booking.getStatus());
     }
 
     /** A completed or cancelled project is closed; one in progress or in dispute is still open. */
