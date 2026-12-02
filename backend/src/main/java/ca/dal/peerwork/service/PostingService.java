@@ -225,31 +225,38 @@ public class PostingService {
     /** US-09: the poster's own postings, newest first, with status, applicants and how many to review. */
     @Transactional(readOnly = true)
     public List<MyPostingDto> getUserPostings(Long userId) {
-        List<Posting> postings = postingRepository.findByPosterId(userId).stream()
-                .filter(posting -> posting.getStatus() != PostingStatus.REMOVED)
-                .toList();
+        List<Posting> own = postingRepository.findByPosterId(userId);
+        List<Posting> postings =
+                own.stream().filter(posting -> posting.getStatus() != PostingStatus.REMOVED).toList();
         if (postings.isEmpty()) {
             return List.of();
         }
-        Map<Long, PostingApplicantCount> counts = applicationRepository
-                .countByPostingIds(postings.stream().map(Posting::getId).toList(), ApplicationStatus.PENDING)
-                .stream()
-                .collect(Collectors.toMap(PostingApplicantCount::getPostingId, count -> count));
+        List<Long> postingIds = postings.stream().map(Posting::getId).toList();
+        List<PostingApplicantCount> rows =
+                applicationRepository.countByPostingIds(postingIds, ApplicationStatus.PENDING);
+        Map<Long, PostingApplicantCount> counts =
+                rows.stream().collect(Collectors.toMap(PostingApplicantCount::getPostingId, count -> count));
+        return postings.stream().map(posting -> myPostingOf(posting, counts.get(posting.getId()))).toList();
+    }
 
-        return postings.stream()
-                .map(p -> new MyPostingDto(
-                        p.getId(),
-                        p.getTitle(),
-                        p.getSkillNeeded(),
-                        p.getDomain(),
-                        p.getTimeCommitment(),
-                        p.getCommitmentType().name(),
-                        p.getCompensation(),
-                        p.getStatus().name(),
-                        p.getCreatedAt(),
-                        counts.containsKey(p.getId()) ? counts.get(p.getId()).getApplicantCount() : 0L,
-                        counts.containsKey(p.getId()) ? counts.get(p.getId()).getToReviewCount() : 0L))
-                .toList();
+    /** One of the poster's postings with its applicants; a posting nobody applied to has no count row. */
+    private static MyPostingDto myPostingOf(Posting posting, PostingApplicantCount count) {
+        long applicants = count == null ? 0L : count.getApplicantCount();
+        long toReview = count == null ? 0L : count.getToReviewCount();
+        CommitmentType commitmentType = posting.getCommitmentType();
+        PostingStatus status = posting.getStatus();
+        return new MyPostingDto(
+                posting.getId(),
+                posting.getTitle(),
+                posting.getSkillNeeded(),
+                posting.getDomain(),
+                posting.getTimeCommitment(),
+                commitmentType.name(),
+                posting.getCompensation(),
+                status.name(),
+                posting.getCreatedAt(),
+                applicants,
+                toReview);
     }
 
     private PostingSummaryDto mapToSummary(Posting p, Map<Long, String> departments) {
