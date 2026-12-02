@@ -21,6 +21,7 @@ import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -64,8 +65,8 @@ public class MessageService {
      * Opening it marks it as read for the reader (US-30 AC 3), along with its notification (US-31).
      */
     public ConversationDto getConversation(Long applicationId, Long userId) {
-        Application application = applicationRepository.findById(applicationId)
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Optional<Application> found = applicationRepository.findById(applicationId);
+        Application application = found.orElseThrow(() -> new ApplicationNotFoundException(applicationId));
         requireParticipant(application, userId);
 
         String readOnlyReason = readOnlyReason(application);
@@ -78,11 +79,12 @@ public class MessageService {
                 .map(message -> toDto(message, userId))
                 .toList();
         Posting posting = application.getPosting();
+        User other = otherPerson(application, userId);
         return new ConversationDto(
                 application.getId(),
                 posting.getId(),
                 posting.getTitle(),
-                otherPerson(application, userId).getName(),
+                other.getName(),
                 readOnlyReason == null,
                 readOnlyReason,
                 messages);
@@ -91,16 +93,15 @@ public class MessageService {
     /** AC 1: the first message creates the conversation; AC 3: a read-only one refuses new messages. */
     public MessageDto sendMessage(Long applicationId, SendMessageRequest request, Long senderId) {
         // Locking the application keeps two first messages from creating two conversations.
-        Application application = applicationRepository.findByIdForUpdate(applicationId)
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Optional<Application> found = applicationRepository.findByIdForUpdate(applicationId);
+        Application application = found.orElseThrow(() -> new ApplicationNotFoundException(applicationId));
         requireParticipant(application, senderId);
         if (readOnlyReason(application) != null) {
             throw new ConversationReadOnlyException();
         }
 
         User sender = userRepository.findById(senderId).orElseThrow(() -> new UserNotFoundException(senderId));
-        Conversation conversation = conversationRepository.findByApplicationId(applicationId)
-                .orElseGet(() -> conversationRepository.save(new Conversation(application)));
+        Conversation conversation = conversationFor(application);
         Message saved = messageRepository.save(new Message(conversation, sender, request.body().trim()));
         // The sender has seen the conversation up to their own message.
         conversation.markReadBy(senderId, saved.getId());
@@ -142,12 +143,22 @@ public class MessageService {
         notificationService.createNotification(recipient, NEW_MESSAGE, message, application.getId());
     }
 
+    /** The application's conversation; the first message creates it. */
+    private Conversation conversationFor(Application application) {
+        Optional<Conversation> existing = conversationRepository.findByApplicationId(application.getId());
+        return existing.orElseGet(() -> conversationRepository.save(new Conversation(application)));
+    }
+
     private void requireParticipant(Application application, Long userId) {
-        Long posterId = application.getPosting().getPoster().getId();
-        Long applicantId = application.getApplicant().getId();
-        if (userId == null || !(userId.equals(posterId) || userId.equals(applicantId))) {
+        if (userId == null || !isParticipant(application, userId)) {
             throw new ConversationAccessDeniedException();
         }
+    }
+
+    private static boolean isParticipant(Application application, Long userId) {
+        User poster = posterOf(application);
+        User applicant = application.getApplicant();
+        return userId.equals(poster.getId()) || userId.equals(applicant.getId());
     }
 
     /** Null while both people can still write; otherwise the reason the conversation is read-only. */
@@ -156,16 +167,24 @@ public class MessageService {
             return null;
         }
         Posting posting = application.getPosting();
-        boolean filled = posting.getStatus() == PostingStatus.FILLED
-                || applicationRepository.existsByPostingIdAndStatus(posting.getId(), ApplicationStatus.ACCEPTED);
-        if (filled) {
+        if (posting.getStatus() == PostingStatus.FILLED || acceptedSomeoneElse(posting)) {
             return FILLED_BY_SOMEONE_ELSE_REASON;
         }
         return application.getStatus() == ApplicationStatus.DECLINED ? DECLINED_REASON : null;
     }
 
+    /** The posting went to another applicant. */
+    private boolean acceptedSomeoneElse(Posting posting) {
+        return applicationRepository.existsByPostingIdAndStatus(posting.getId(), ApplicationStatus.ACCEPTED);
+    }
+
+    private static User posterOf(Application application) {
+        Posting posting = application.getPosting();
+        return posting.getPoster();
+    }
+
     private User otherPerson(Application application, Long userId) {
-        User poster = application.getPosting().getPoster();
+        User poster = posterOf(application);
         return poster.getId().equals(userId) ? application.getApplicant() : poster;
     }
 
