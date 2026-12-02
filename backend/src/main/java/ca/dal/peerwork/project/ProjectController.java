@@ -179,7 +179,7 @@ public class ProjectController {
     @PostMapping("/applications/{applicationId}/complete")
     public ResponseEntity<ApiResponse<ProjectDto>> completeProject(
             @PathVariable Long applicationId, @AuthenticationPrincipal Long currentUserId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Project completed", projectService.completeProject(applicationId, currentUserId)));
+        ProjectDto project = projectService.completeProject(applicationId, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("Project completed", project));
     }
 }

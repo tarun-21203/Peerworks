@@ -72,6 +72,11 @@ public class ProjectService {
     private static final String DISPUTE_RESPONDED_MESSAGE =
             "%s added their account to the dispute about \"%s\".";
 
+    private static final String NOT_IN_PROGRESS_MESSAGE = "Only a project that is in progress can be completed.";
+    private static final String CANCEL_WAITING_MESSAGE =
+            "A request to cancel this project is waiting for an answer, so it cannot be completed yet.";
+    private static final String OPEN_MILESTONES_MESSAGE = "These milestones are not complete yet: %s.";
+    private static final String PROJECT_COMPLETED_MESSAGE = "%s marked \"%s\" complete.";
     private static final String CANCEL_ALREADY_WAITING_MESSAGE =
             "A request to cancel this project is already waiting for an answer.";
     private static final String ALREADY_RELEASED_MESSAGE =
@@ -199,6 +204,12 @@ public class ProjectService {
                 booking == null ? null : toDto(booking),
                 milestones,
                 cancellationOf(booking, application));
+    }
+
+    /** The booking's milestones not yet complete, the soonest due first. */
+    private List<Milestone> openMilestones(Booking booking) {
+        List<Milestone> milestones = milestoneRepository.findByBookingIdOrderByDueDateAscIdAsc(booking.getId());
+        return milestones.stream().filter(milestone -> OPEN_MILESTONES.contains(milestone.getStatus())).toList();
     }
 
     /** The milestones stay visible once the booking went ahead (MILESTONES_VISIBLE). */
@@ -503,31 +514,23 @@ public class ProjectService {
         if (booking != null) {
             requireNotDisputed(booking);
         }
-        if (booking == null || booking.getStatus() != BookingStatus.CONFIRMED) {
-            throw new BookingConflictException("Only a project that is in progress can be completed.");
+        if (!isInProgress(booking)) {
+            throw new BookingConflictException(NOT_IN_PROGRESS_MESSAGE);
         }
         if (booking.hasCancellationRequest()) {
-            throw new BookingConflictException(
-                    "A request to cancel this project is waiting for an answer, so it cannot be completed yet.");
+            throw new BookingConflictException(CANCEL_WAITING_MESSAGE);
         }
-        List<String> open = milestoneRepository.findByBookingIdOrderByDueDateAscIdAsc(booking.getId()).stream()
-                .filter(milestone -> milestone.getStatus() != MilestoneStatus.COMPLETE)
-                .map(Milestone::getTitle)
-                .toList();
+        List<String> open = openMilestones(booking).stream().map(Milestone::getTitle).toList();
         if (!open.isEmpty()) {
-            throw new BookingConflictException(
-                    "These milestones are not complete yet: " + String.join(", ", open) + ".");
+            throw new BookingConflictException(String.format(OPEN_MILESTONES_MESSAGE, String.join(", ", open)));
         }
         paymentService.releaseOnCompletion(applicationId, booking.getAmount());
         booking.setStatus(BookingStatus.COMPLETED);
         // Both can now review each other (US-43).
         application.markCompleted();
-        notificationService.createNotification(
-                application.getApplicant(),
-                PROJECT_COMPLETED,
-                poster(application).getName() + " marked \"" + application.getPosting().getTitle()
-                        + "\" complete.",
-                applicationId);
+        String name = actorName(application, userId);
+        String message = String.format(PROJECT_COMPLETED_MESSAGE, name, titleOf(application));
+        notifyOther(application, userId, PROJECT_COMPLETED, message);
         return projectOf(application, userId);
     }
 

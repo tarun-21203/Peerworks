@@ -129,8 +129,7 @@ public class PaymentService {
      * no agreed amount there is nothing to do.
      */
     public void releaseOnCompletion(Long applicationId, BigDecimal agreedAmount) {
-        Optional<Payment> held = paymentRepository.findByApplicationId(applicationId)
-                .filter(payment -> payment.getStatus() == PaymentStatus.HELD);
+        Optional<Payment> held = heldPayment(applicationId);
         if (held.isEmpty()) {
             if (agreedAmount != null && agreedAmount.compareTo(BigDecimal.ZERO) > 0) {
                 throw new NoHeldPaymentException(applicationId);
@@ -139,7 +138,8 @@ public class PaymentService {
         }
         Payment payment = held.get();
         Application application = payment.getApplication();
-        payoutService.requirePayoutDetailsForBooking(application.getApplicant().getId(), payment.getAmount());
+        User applicant = application.getApplicant();
+        payoutService.requirePayoutDetailsForBooking(applicant.getId(), payment.getAmount());
         payment.release();
         notifyRelease(application, paymentRepository.save(payment));
     }
