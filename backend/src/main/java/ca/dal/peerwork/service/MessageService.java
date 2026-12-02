@@ -40,6 +40,7 @@ public class MessageService {
     static final String DECLINED_REASON = "This application was declined.";
     static final String FILLED_BY_SOMEONE_ELSE_REASON = "This posting was filled by someone else.";
     static final String NEW_MESSAGE = "NEW_MESSAGE";
+    private static final String NEW_MESSAGE_TEXT = "%s sent you a message about \"%s\"";
 
     private final ApplicationRepository applicationRepository;
     private final ConversationRepository conversationRepository;
@@ -144,7 +145,8 @@ public class MessageService {
         if (notificationService.hasUnread(recipient.getId(), NEW_MESSAGE, application.getId())) {
             return;
         }
-        String message = sender.getName() + " sent you a message about \"" + application.getPosting().getTitle() + "\"";
+        Posting posting = application.getPosting();
+        String message = String.format(NEW_MESSAGE_TEXT, sender.getName(), posting.getTitle());
         notificationService.createNotification(recipient, NEW_MESSAGE, message, application.getId());
     }
 

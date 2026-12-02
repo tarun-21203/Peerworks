@@ -31,8 +31,9 @@ public class NotificationService {
 
     /** Reads the user's notifications of this type about the same thing, e.g. when they open it. */
     public void markAsReadFor(Long userId, String type, Long relatedId) {
-        notificationRepository.findByUserIdAndTypeAndRelatedIdAndIsReadFalse(userId, type, relatedId)
-                .forEach(n -> n.setRead(true));
+        List<Notification> unread =
+                notificationRepository.findByUserIdAndTypeAndRelatedIdAndIsReadFalse(userId, type, relatedId);
+        unread.forEach(notification -> notification.setRead(true));
     }
 
     @Transactional(readOnly = true)
