@@ -149,16 +149,19 @@ public class PaymentService {
      * simulated, so the refund only marks the record; nothing is held means nothing to do.
      */
     public void refundHeldPayment(Long applicationId) {
-        paymentRepository.findByApplicationId(applicationId)
-                .filter(payment -> payment.getStatus() == PaymentStatus.HELD)
-                .ifPresent(Payment::refund);
+        heldPayment(applicationId).ifPresent(Payment::refund);
     }
 
     /** US-38: once a payment is released, the project it paid for can no longer be cancelled. */
     public boolean isReleased(Long applicationId) {
-        return paymentRepository.findByApplicationId(applicationId)
-                .map(payment -> payment.getStatus() == PaymentStatus.RELEASED)
-                .orElse(false);
+        Optional<Payment> payment = paymentRepository.findByApplicationId(applicationId);
+        return payment.map(found -> found.getStatus() == PaymentStatus.RELEASED).orElse(false);
+    }
+
+    /** The application's payment while it is still held in escrow. */
+    private Optional<Payment> heldPayment(Long applicationId) {
+        Optional<Payment> payment = paymentRepository.findByApplicationId(applicationId);
+        return payment.filter(found -> found.getStatus() == PaymentStatus.HELD);
     }
 
     private Application findApplication(Long applicationId) {

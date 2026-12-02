@@ -15,6 +15,7 @@ import ca.dal.peerwork.exception.DomainExceptions.ProjectAccessDeniedException;
 import ca.dal.peerwork.payment.Payment;
 import ca.dal.peerwork.payment.PaymentRepository;
 import ca.dal.peerwork.payment.PaymentStatus;
+import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.project.Booking;
 import ca.dal.peerwork.project.BookingRepository;
 import ca.dal.peerwork.project.BookingStatus;
@@ -70,6 +71,17 @@ public class ProjectService {
             "%s raised a dispute about \"%s\". The payment stays held until an administrator decides.";
     private static final String DISPUTE_RESPONDED_MESSAGE =
             "%s added their account to the dispute about \"%s\".";
+
+    private static final String CANCEL_ALREADY_WAITING_MESSAGE =
+            "A request to cancel this project is already waiting for an answer.";
+    private static final String ALREADY_RELEASED_MESSAGE =
+            "The payment for this project has already been released, so it can no longer be cancelled.";
+    private static final String CANCELLATION_REQUESTED_MESSAGE =
+            "%s asked to cancel \"%s\". Open the project to agree or keep it going.";
+    private static final String PROJECT_CANCELLED_MESSAGE =
+            "%s agreed to cancel \"%s\". Any payment held for it is refunded to the poster.";
+    private static final String CANCELLATION_DECLINED_MESSAGE =
+            "%s wants to keep \"%s\" going, so it was not cancelled.";
 
     /** A booking that is waiting, under way or finished: no new one can be sent while one exists. */
     private static final EnumSet<BookingStatus> LIVE = EnumSet.of(
@@ -173,12 +185,15 @@ public class ProjectService {
     private ProjectDto projectOf(Application application, Long userId) {
         Booking booking = latestBooking(application.getId());
         List<MilestoneDto> milestones = milestonesFor(booking);
+        Posting posting = application.getPosting();
+        User poster = poster(application);
+        User applicant = application.getApplicant();
         return new ProjectDto(
                 application.getId(),
-                application.getPosting().getId(),
-                application.getPosting().getTitle(),
-                poster(application).getName(),
-                application.getApplicant().getName(),
+                posting.getId(),
+                posting.getTitle(),
+                poster.getName(),
+                applicant.getName(),
                 isPoster(application, userId) ? "POSTER" : "APPLICANT",
                 projectStatus(booking),
                 booking == null ? null : toDto(booking),
@@ -454,7 +469,8 @@ public class ProjectService {
 
     /** A completed or cancelled project's milestones stay as they were. */
     private static void requireOpenProject(Milestone milestone) {
-        if (isClosed(milestone.getBooking().getStatus())) {
+        Booking booking = milestone.getBooking();
+        if (isClosed(booking.getStatus())) {
             throw new MilestoneConflictException(CLOSED_PROJECT_MESSAGE);
         }
     }
@@ -462,6 +478,11 @@ public class ProjectService {
     /** A completed or cancelled project is closed; one in progress or in dispute is still open. */
     private static boolean isClosed(BookingStatus status) {
         return status == BookingStatus.COMPLETED || status == BookingStatus.CANCELLED;
+    }
+
+    /** A booking the applicant confirmed that is not closed or in dispute. */
+    private static boolean isInProgress(Booking booking) {
+        return booking != null && booking.getStatus() == BookingStatus.CONFIRMED;
     }
 
     // US-36: completing a project
@@ -522,21 +543,17 @@ public class ProjectService {
         if (booking != null) {
             requireNotDisputed(booking);
         }
-        if (booking == null || booking.getStatus() != BookingStatus.CONFIRMED) {
+        if (!isInProgress(booking)) {
             throw new BookingConflictException("Only a project that is in progress can be cancelled.");
         }
         if (booking.hasCancellationRequest()) {
-            throw new BookingConflictException("A request to cancel this project is already waiting for an answer.");
+            throw new BookingConflictException(CANCEL_ALREADY_WAITING_MESSAGE);
         }
         requireUnpaid(applicationId);
-        User requester = isPoster(application, userId) ? poster(application) : application.getApplicant();
+        User requester = userById(application, userId);
         booking.requestCancellation(requester, reason.trim());
-        notificationService.createNotification(
-                otherPerson(application, userId),
-                CANCELLATION_REQUESTED,
-                requester.getName() + " asked to cancel \"" + application.getPosting().getTitle()
-                        + "\". Open the project to agree or keep it going.",
-                applicationId);
+        String message = String.format(CANCELLATION_REQUESTED_MESSAGE, requester.getName(), titleOf(application));
+        notifyOther(application, userId, CANCELLATION_REQUESTED, message);
         return projectOf(application, userId);
     }
 
@@ -548,20 +565,16 @@ public class ProjectService {
         booking.setStatus(BookingStatus.CANCELLED);
         booking.clearCancellationRequest();
         paymentService.refundHeldPayment(applicationId);
-        notificationService.createNotification(
-                otherPerson(application, userId),
-                PROJECT_CANCELLED,
-                nameOf(application, userId) + " agreed to cancel \"" + application.getPosting().getTitle()
-                        + "\". Any payment held for it is refunded to the poster.",
-                applicationId);
+        String name = actorName(application, userId);
+        String message = String.format(PROJECT_CANCELLED_MESSAGE, name, titleOf(application));
+        notifyOther(application, userId, PROJECT_CANCELLED, message);
         return projectOf(application, userId);
     }
 
     /** A project whose payment was already released has been paid for, so it cannot be cancelled. */
     private void requireUnpaid(Long applicationId) {
         if (paymentService.isReleased(applicationId)) {
-            throw new BookingConflictException(
-                    "The payment for this project has already been released, so it can no longer be cancelled.");
+            throw new BookingConflictException(ALREADY_RELEASED_MESSAGE);
         }
     }
 
@@ -570,19 +583,16 @@ public class ProjectService {
         Application application = lockedProject(applicationId, userId);
         Booking booking = openRequestToAnswer(applicationId, userId);
         booking.clearCancellationRequest();
-        notificationService.createNotification(
-                otherPerson(application, userId),
-                CANCELLATION_DECLINED,
-                nameOf(application, userId) + " wants to keep \"" + application.getPosting().getTitle()
-                        + "\" going, so it was not cancelled.",
-                applicationId);
+        String name = actorName(application, userId);
+        String message = String.format(CANCELLATION_DECLINED_MESSAGE, name, titleOf(application));
+        notifyOther(application, userId, CANCELLATION_DECLINED, message);
         return projectOf(application, userId);
     }
 
     /** The application row is locked, so a request and its answer run one after the other. */
     private Application lockedProject(Long applicationId, Long userId) {
-        Application application = applicationRepository.findByIdForUpdate(applicationId)
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Optional<Application> found = applicationRepository.findByIdForUpdate(applicationId);
+        Application application = found.orElseThrow(() -> new ApplicationNotFoundException(applicationId));
         requireMember(application, userId);
         return application;
     }
@@ -596,10 +606,11 @@ public class ProjectService {
         if (booking != null) {
             requireNotDisputed(booking);
         }
-        if (booking == null || booking.getStatus() != BookingStatus.CONFIRMED || !booking.hasCancellationRequest()) {
+        if (!isInProgress(booking) || !booking.hasCancellationRequest()) {
             throw new BookingConflictException("There is no request to cancel this project.");
         }
-        if (userId.equals(booking.getCancelRequestedBy().getId())) {
+        User requester = booking.getCancelRequestedBy();
+        if (userId.equals(requester.getId())) {
             throw new ProjectAccessDeniedException();
         }
         return booking;
@@ -609,15 +620,17 @@ public class ProjectService {
         return isPoster(application, userId) ? application.getApplicant() : poster(application);
     }
 
-    private String nameOf(Application application, Long userId) {
-        return isPoster(application, userId) ? poster(application).getName() : application.getApplicant().getName();
+    /** Tells the other person on the project what this user did. */
+    private void notifyOther(Application application, Long userId, String type, String message) {
+        notificationService.createNotification(otherPerson(application, userId), type, message, application.getId());
     }
 
     private CancellationDto cancellationOf(Booking booking, Application application) {
         if (booking == null || !booking.hasCancellationRequest()) {
             return null;
         }
-        String requestedBy = isPoster(application, booking.getCancelRequestedBy().getId()) ? "POSTER" : "APPLICANT";
+        User requester = booking.getCancelRequestedBy();
+        String requestedBy = isPoster(application, requester.getId()) ? "POSTER" : "APPLICANT";
         return new CancellationDto(requestedBy, booking.getCancelReason(), booking.getCancelRequestedAt());
     }
 

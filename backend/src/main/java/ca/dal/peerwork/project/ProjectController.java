@@ -156,23 +156,22 @@ public class ProjectController {
             @PathVariable Long applicationId,
             @Valid @RequestBody CancellationRequest request,
             @AuthenticationPrincipal Long currentUserId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Cancellation requested",
-                projectService.requestCancellation(applicationId, request.reason(), currentUserId)));
+        ProjectDto project = projectService.requestCancellation(applicationId, request.reason(), currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("Cancellation requested", project));
     }
 
     @PostMapping("/applications/{applicationId}/cancellation/agree")
     public ResponseEntity<ApiResponse<ProjectDto>> agreeToCancellation(
             @PathVariable Long applicationId, @AuthenticationPrincipal Long currentUserId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Project cancelled", projectService.agreeToCancellation(applicationId, currentUserId)));
+        ProjectDto project = projectService.agreeToCancellation(applicationId, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("Project cancelled", project));
     }
 
     @PostMapping("/applications/{applicationId}/cancellation/decline")
     public ResponseEntity<ApiResponse<ProjectDto>> declineCancellation(
             @PathVariable Long applicationId, @AuthenticationPrincipal Long currentUserId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Cancellation declined", projectService.declineCancellation(applicationId, currentUserId)));
+        ProjectDto project = projectService.declineCancellation(applicationId, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("Cancellation declined", project));
     }
 
     // US-36: completing a project
