@@ -549,6 +549,39 @@ flow, and `ProjectController` only maps HTTP to the service.
   remaining findings are justified in the CSV (tool false positives such as
   the exception and enum abstractions, and the established
   controller-service-domain layering the architecture smells report).
+- Code smells for US-07, US-09, US-10, US-29, US-30, US-31, US-36, US-37
+  and US-38: DesigniteJava 2.9.1 was run over the whole backend on
+  2026-12-01, and each finding in code these stories added (found with
+  `git blame`) has a disposition and a justification in
+  `docs/quality/US-<number>-<story>-smells.csv`, one file per story. Fixed
+  during the review, in one or two commits per story (`20f6a88` US-09,
+  `12d98e5` US-10, `4b2321b` US-29, `114c6cc` US-30, `cbd59ef` US-31,
+  `8e1b393` US-36, `ddec41a` and `a1ed5ef` US-37, `daffb92` and `498c01b`
+  US-38): every Law of Demeter violation (27) and complex conditional (2),
+  and 27 of the 31 long statements. Three of the fixes moved a shorter record
+  constructor or collector into a new helper that is still reported, so 7
+  long statements remain. The objects a chain passed through are now named
+  locals or come from one helper (`posterOf`, `userById`, `actorName`,
+  `titleOf`); long notification and conflict texts are named format
+  constants sent through `notifyOther`; and checks that were repeated are
+  shared (`isInProgress`, `openMilestones`, `heldPayment`). The duplicate
+  `nameOf` was removed in favour of the existing `actorName`. The remaining
+  long statements are record constructors with one argument per field and
+  one collector call, and are justified in the CSVs. So are the test
+  findings: the missing assertions are MockMvc `andExpect` checks the
+  detector does not count, and the assertion roulette and eager tests each
+  check one behaviour. `ProjectService` is reported as insufficiently
+  modularised (52 methods across the project stories); splitting it is
+  recorded as deferred in the US-37 CSV because it spans several members'
+  stories. Cohesion (LCOM) for the main service, controller and entity
+  classes these stories changed: `PostingService` 0.0, `PostingController`
+  0.0, `MessageService` 0.0, `MessageController` 0.0,
+  `ConversationController` 0.0, `NotificationService` 0.0, `ProjectService`
+  0.08, `ProjectController` 0.0, `PaymentService` 0.0, `Payment` 0.2,
+  `Booking` 0.31, `Conversation` 0.5 and `Message` 0.5. The last two are JPA
+  entities whose accessors each read one field, which raises LCOM without
+  meaning the class does two jobs. `BookingStatus`, `MilestoneStatus` and
+  `PaymentStatus` are -1.0 (enums with no methods, so LCOM does not apply).
 - US-32 (Confirm a booking): test-first commit `2970af5`
   (`BookingIntegrationTest`, 15 tests: the poster proposes a booking with or
   without an amount and the applicant is notified, scope and due date are
