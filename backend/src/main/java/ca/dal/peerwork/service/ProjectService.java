@@ -37,7 +37,9 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -137,6 +139,13 @@ public class ProjectService {
             EnumSet.of(BookingStatus.CONFIRMED, BookingStatus.IN_DISPUTE, BookingStatus.COMPLETED,
                     BookingStatus.CANCELLED);
 
+    /** Open projects: the soonest due first. */
+    private static final Comparator<ProjectSummaryDto> SOONEST_DUE_FIRST =
+            Comparator.comparing(ProjectSummaryDto::nextDueDate).thenComparing(ProjectSummaryDto::applicationId);
+
+    /** Closed projects: the latest due date first. */
+    private static final Comparator<Booking> LATEST_DUE_FIRST = Comparator.comparing(Booking::getDueDate).reversed();
+
     /** Milestones still to be finished; the soonest one is what is due next. */
     private static final EnumSet<MilestoneStatus> OPEN_MILESTONES =
             EnumSet.of(MilestoneStatus.TO_DO, MilestoneStatus.AWAITING_CONFIRMATION);
@@ -149,26 +158,24 @@ public class ProjectService {
     @Transactional(readOnly = true)
     public List<ProjectSummaryDto> listMyProjects(Long userId) {
         List<Booking> bookings = bookingRepository.findLatestForMember(userId, WENT_AHEAD);
-        Stream<ProjectSummaryDto> open = bookings.stream()
-                .filter(booking -> !isClosed(booking.getStatus()))
-                .map(booking -> summaryOf(booking, userId))
-                .sorted(Comparator.comparing(ProjectSummaryDto::nextDueDate)
-                        .thenComparing(ProjectSummaryDto::applicationId));
-        Stream<ProjectSummaryDto> closed = bookings.stream()
-                .filter(booking -> isClosed(booking.getStatus()))
-                .sorted(Comparator.comparing(Booking::getDueDate).reversed())
-                .map(booking -> summaryOf(booking, userId));
+        Map<Boolean, List<Booking>> byClosed =
+                bookings.stream().collect(Collectors.partitioningBy(booking -> isClosed(booking.getStatus())));
+        Stream<ProjectSummaryDto> open =
+                byClosed.get(false).stream().map(booking -> summaryOf(booking, userId)).sorted(SOONEST_DUE_FIRST);
+        Stream<ProjectSummaryDto> closed =
+                byClosed.get(true).stream().sorted(LATEST_DUE_FIRST).map(booking -> summaryOf(booking, userId));
         return Stream.concat(open, closed).toList();
     }
 
     private ProjectSummaryDto summaryOf(Booking booking, Long userId) {
         Application application = booking.getApplication();
         boolean viewerIsPoster = isPoster(application, userId);
-        User other = viewerIsPoster ? application.getApplicant() : poster(application);
+        User other = otherPerson(application, userId);
+        Posting posting = application.getPosting();
         return new ProjectSummaryDto(
                 application.getId(),
-                application.getPosting().getId(),
-                application.getPosting().getTitle(),
+                posting.getId(),
+                posting.getTitle(),
                 viewerIsPoster ? "POSTER" : "APPLICANT",
                 other.getName(),
                 projectStatus(booking),
@@ -180,11 +187,8 @@ public class ProjectService {
         if (isClosed(booking.getStatus())) {
             return null;
         }
-        return milestoneRepository.findByBookingIdOrderByDueDateAscIdAsc(booking.getId()).stream()
-                .filter(milestone -> OPEN_MILESTONES.contains(milestone.getStatus()))
-                .map(Milestone::getDueDate)
-                .findFirst()
-                .orElse(booking.getDueDate());
+        Optional<LocalDate> soonestOpen = openMilestones(booking).stream().map(Milestone::getDueDate).findFirst();
+        return soonestOpen.orElse(booking.getDueDate());
     }
 
     private ProjectDto projectOf(Application application, Long userId) {
