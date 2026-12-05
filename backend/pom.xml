@@ -150,6 +150,24 @@
                     </execution>
                 </executions>
             </plugin>
+            <!-- Static analysis (PMD): invoked explicitly by the
+                 `code-quality` CI job as `mvn pmd:pmd` with the CodeClimate
+                 renderer, so its report can be published as a GitLab Code
+                 Quality report. Not bound to any lifecycle phase, so
+                 `mvn test` / `mvn package` are unaffected. The classic
+                 GitLab Code-Quality template cannot run on the Dal runner:
+                 its CodeClimate engines are pulled from Docker Hub and the
+                 pull is denied there (verified Dec 5, pipelines #471007
+                 and #471010). -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-pmd-plugin</artifactId>
+                <version>3.28.0</version>
+                <configuration>
+                    <targetJdk>21</targetJdk>
+                    <sourceEncoding>UTF-8</sourceEncoding>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>
