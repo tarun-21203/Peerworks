@@ -1,32 +1,39 @@
-# React + TypeScript + Vite
+# PeerWork frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19 + TypeScript single-page app for PeerWork, built with Vite 8 and
+Material UI 9. Full setup, including the backend and database, is in the
+[project README](../README.md).
 
-Currently, two official plugins are available:
+## Commands
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Run these from this `frontend/` folder (Node.js 22 or newer):
 
-## React Compiler
+| Command | What it does |
+| ------- | ------------ |
+| `npm ci` | Install the exact dependency versions from `package-lock.json` |
+| `npm run dev` | Dev server at <http://localhost:5173>; `/api` is proxied to the backend on port 8080 |
+| `npx tsc --noEmit` | Type check |
+| `npm test` | Vitest component and service tests (jsdom) |
+| `npm run lint` | oxlint (rules in `.oxlintrc.json`) |
+| `npm run build` | Type check, then production build into `dist/` |
+| `npm run preview` | Serve the production build locally |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Configuration
 
-## Expanding the Oxlint configuration
+The app calls the API at `/api/v1` on its own origin, which works with the
+dev-server proxy locally and with Caddy in production. To call a backend
+elsewhere, copy `.env.example` to `.env` and set `VITE_API_BASE_URL`.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+## Structure
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+| Folder | Contents |
+| ------ | -------- |
+| `src/pages/` | One component per route (admin screens in `pages/admin/`) |
+| `src/components/` | Shared UI: layout, sidebar, forms and dialogs |
+| `src/services/` | One API client per feature; pages call these, never Axios directly |
+| `src/lib/api.ts` | The shared Axios instance: base URL, JWT header, suspension interceptor |
+| `src/auth/` | `AuthContext` and the route guards (`ProtectedRoute`, `AdminRoute`, `SuspendedSessionGuard`) |
+| `src/types/` | TypeScript types for API data |
+| `src/test/` | Test setup and helpers |
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Tests sit next to the code they test as `*.test.tsx` / `*.test.ts`.

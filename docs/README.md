@@ -1,53 +1,60 @@
 # PeerWork — Technical Documentation
 
-This directory contains the official technical documentation and finalized design artifacts for the PeerWork application.
-
-PeerWork is a Dalhousie-focused peer-to-peer job board where students can create project/job postings, discover opportunities, apply to postings, review applications, and receive application and matching notifications.
+This directory holds the technical documentation and design artifacts for
+PeerWork, the Dalhousie peer-to-peer job board. Setup, dependencies, build,
+test and deployment instructions are in the [project README](../README.md).
 
 ## Documentation Structure
 
 | Document | Purpose |
 |---|---|
-| [Application Architecture](ARCHITECTURE.md) | Frontend, REST API, Spring Boot layers, security, database, and email service architecture |
-| [User Flow](USER_FLOW.md) | Complete user journey and page/navigation workflows |
-| [Data Flow](DATA_FLOW.md) | Request/response flow between pages, APIs, backend layers, database, and notification services |
-| [Database Design](DATABASE.md) | ER design, tables, attributes, relationships, status values, and design rationale |
-| [REST API Documentation](API_DOCUMENTATION.md) | API conventions, endpoints, authentication, authorization, request/response formats, and backend API structure |
+| [Usage Scenarios](USAGE_SCENARIOS.md) | Every implemented feature as a step-by-step scenario, with a table mapping all 48 user stories to their scenario |
+| [User Flow](USER_FLOW.md) | Page-level user journey, navigation, and the admin suspension and dispute flows |
+| [Application Architecture](ARCHITECTURE.md) | Frontend routes, backend packages and layers, security, email, DTO and API boundaries |
+| [REST API Documentation](API_DOCUMENTATION.md) | Every endpoint: request and response formats, authorization and error codes |
+| [Database Design](DATABASE.md) | Tables, columns, relationships, status values, migrations and design rationale |
+| [Data Flow](DATA_FLOW.md) | How requests and data move between pages, APIs, services, the database and the mail server |
+| [Deployment](DEPLOYMENT.md) | CI deploy job, one-time VM provisioning, CI/CD variables, verification |
+| [Security](SECURITY.md) | Branch protection, merge request approvals, secrets and application security |
+| [Code quality reports](quality/) | DesigniteJava smell reports, one CSV per story, each finding with a disposition and justification |
 
-## Finalized Design Images
+The `superpowers/` folder keeps the design specs and implementation plans
+written before the booking and milestone stories (US-32 to US-35) were built.
+
+## Design Images
 
 ### Application Architecture
 
 ![PeerWork Application Architecture](images/peerwork-application-architecture.png)
 
-Shows the application architecture only: React + TypeScript frontend, REST API, Spring Boot backend layers, MySQL, and Spring Boot Mail/SMTP.
+The React + TypeScript frontend, the REST API, the Spring Boot backend
+layers, MySQL, and Spring Boot Mail/SMTP.
 
-### Complete User Journey
+### User Flow
 
-![PeerWork Complete User Journey](images/peerwork-user-journey.png)
+![PeerWork User Flow](images/peerwork-user-flow.png)
 
-Shows the complete page-level user journey from landing/sign-up/login through postings, applications, profile, and notifications.
+The page-level user journey from landing, sign-up and login through
+postings, applications, profile and notifications.
 
 ### Database Schema
 
 ![PeerWork Database Schema](images/peerwork-database-schema.png)
 
-Shows the finalized nine-table relational database design and its relationships.
-
-
-## Source Design Artifact
-
-`PeerWork-Database-Design.pdf` contains the database design, data-flow design, and API structure baseline used for this documentation.
+The core relational design (users, profiles, interest and skill tags,
+postings, applications, notifications). The tables added later for reviews,
+messaging, projects and payments are described in [Database Design](DATABASE.md).
 
 ## Architecture Principle
 
-Every feature should follow the application layering rule:
+Every feature follows the application layering rule:
 
 ```text
 React → REST API → Controller → Service → Repository → MySQL
 ```
 
-Responses travel back through the corresponding layers, with DTOs used at the API boundary rather than exposing JPA entities directly.
+Responses travel back through the corresponding layers, with DTOs used at the
+API boundary rather than exposing JPA entities directly.
 
 ## Current API Version
 
