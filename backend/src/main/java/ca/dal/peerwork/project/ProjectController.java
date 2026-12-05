@@ -111,8 +111,8 @@ public class ProjectController {
             @PathVariable Long milestoneId,
             @Valid @RequestBody MilestoneRequest request,
             @AuthenticationPrincipal Long currentUserId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Milestone updated", projectService.updateMilestone(milestoneId, request, currentUserId)));
+        MilestoneDto milestone = projectService.updateMilestone(milestoneId, request, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("Milestone updated", milestone));
     }
 
     /** US-34: the accepted applicant marks a milestone done for the poster to check. */

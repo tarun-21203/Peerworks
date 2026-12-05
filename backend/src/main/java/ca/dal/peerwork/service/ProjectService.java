@@ -474,14 +474,25 @@ public class ProjectService {
 
     /** Locks the row, so an edit or removal cannot slip in while it is being marked done. */
     private Milestone changeableMilestone(Long milestoneId, Long userId) {
-        Milestone milestone = milestoneRepository.findByIdForUpdate(milestoneId)
-                .orElseThrow(() -> new MilestoneNotFoundException(milestoneId));
-        requireMember(milestone.getBooking().getApplication(), userId);
+        Milestone milestone = lockedMilestone(milestoneId);
+        requireMember(applicationOf(milestone), userId);
         requireOpenProject(milestone);
         if (milestone.getStatus() != MilestoneStatus.TO_DO) {
             throw new MilestoneConflictException("Only a milestone that is still to do can be changed.");
         }
         return milestone;
+    }
+
+    /** The milestone row, locked until the transaction ends. */
+    private Milestone lockedMilestone(Long milestoneId) {
+        Optional<Milestone> found = milestoneRepository.findByIdForUpdate(milestoneId);
+        return found.orElseThrow(() -> new MilestoneNotFoundException(milestoneId));
+    }
+
+    /** The application of the project the milestone belongs to. */
+    private static Application applicationOf(Milestone milestone) {
+        Booking booking = milestone.getBooking();
+        return booking.getApplication();
     }
 
     /** A completed or cancelled project's milestones stay as they were. */
