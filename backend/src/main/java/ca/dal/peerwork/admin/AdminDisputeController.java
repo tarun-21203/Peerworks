@@ -49,7 +49,7 @@ public class AdminDisputeController {
             @PathVariable Long bookingId,
             @Valid @RequestBody ResolveDisputeRequest request,
             @AuthenticationPrincipal Long administratorId) {
-        return disputeService.resolve(
-                bookingId, DisputeOutcome.valueOf(request.outcome()), request.note(), administratorId);
+        DisputeOutcome outcome = DisputeOutcome.valueOf(request.outcome());
+        return disputeService.resolve(bookingId, outcome, request.note(), administratorId);
     }
 }
