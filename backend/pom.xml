@@ -111,12 +111,29 @@
             </plugin>
             <!-- Test coverage (JaCoCo): prepare-agent instruments the tests,
                  report writes target/site/jacoco/jacoco.xml + HTML after the
-                 test phase. No check goal yet — the gate comes once the
-                 measured coverage is known. -->
+                 test phase. The 0.75 line-coverage gate lives in the rules
+                 below and is enforced by CI with an explicit
+                 `mvn jacoco:check` run after the tests — it is deliberately
+                 NOT bound to a lifecycle phase, so `mvn package -DskipTests`
+                 (no execution data) cannot fail on it. -->
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
                 <version>0.8.12</version>
+                <configuration>
+                    <rules>
+                        <rule>
+                            <element>BUNDLE</element>
+                            <limits>
+                                <limit>
+                                    <counter>LINE</counter>
+                                    <value>COVEREDRATIO</value>
+                                    <minimum>0.75</minimum>
+                                </limit>
+                            </limits>
+                        </rule>
+                    </rules>
+                </configuration>
                 <executions>
                     <execution>
                         <id>prepare-agent</id>
