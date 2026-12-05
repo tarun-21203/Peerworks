@@ -72,11 +72,17 @@ public class ProfileService {
     }
 
     private ProfileResponse save(Profile profile, ProfileRequest request) {
-        profile.getUser().setName(request.name().trim());
+        User user = profile.getUser();
+        user.setName(request.name().trim());
         profile.setDepartment(request.department().trim());
-        profile.setBio(StringUtils.hasText(request.bio()) ? request.bio().trim() : null);
-        tagService.replaceUserTags(profile.getUser().getId(), request.interestIds(), request.skillIds());
+        profile.setBio(trimmedOrNull(request.bio()));
+        tagService.replaceUserTags(user.getId(), request.interestIds(), request.skillIds());
         return toResponse(profileRepository.save(profile));
+    }
+
+    /** The bio is optional: a blank one is stored as null, not as an empty string. */
+    private static String trimmedOrNull(String text) {
+        return StringUtils.hasText(text) ? text.trim() : null;
     }
 
     private Profile findProfile(Long userId) {
@@ -85,7 +91,12 @@ public class ProfileService {
 
     private boolean isComplete(Profile profile) {
         return StringUtils.hasText(profile.getDepartment())
-                && tagService.hasInterests(profile.getUser().getId());
+                && tagService.hasInterests(userIdOf(profile));
+    }
+
+    private static Long userIdOf(Profile profile) {
+        User user = profile.getUser();
+        return user.getId();
     }
 
     private ProfileResponse toResponse(Profile profile) {
