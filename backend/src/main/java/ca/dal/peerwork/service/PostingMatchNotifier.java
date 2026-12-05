@@ -4,7 +4,9 @@ import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.posting.PostingPublishedEvent;
 import ca.dal.peerwork.posting.PostingRepository;
 import ca.dal.peerwork.posting.PostingStatus;
+import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +27,8 @@ public class PostingMatchNotifier {
     /** Notification type for a matching posting; the related id is the posting. */
     public static final String POSTING_MATCH = "POSTING_MATCH";
 
+    private static final String MATCH_MESSAGE = "New %s posting matches your profile: \"%s\"";
+
     private final PostingRepository postingRepository;
     private final UserRepository userRepository;
     private final TagService tagService;
@@ -44,18 +48,30 @@ public class PostingMatchNotifier {
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void onPostingPublished(PostingPublishedEvent event) {
-        postingRepository.findById(event.postingId())
-                .filter(posting -> posting.getStatus() == PostingStatus.OPEN)
-                .ifPresent(this::notifyMatchingStudents);
+        Optional<Posting> posting = postingRepository.findById(event.postingId());
+        posting.filter(PostingMatchNotifier::isOpen).ifPresent(this::notifyMatchingStudents);
+    }
+
+    private static boolean isOpen(Posting posting) {
+        return posting.getStatus() == PostingStatus.OPEN;
     }
 
     private void notifyMatchingStudents(Posting posting) {
-        Long posterId = posting.getPoster().getId();
-        String message = "New " + posting.getDomain() + " posting matches your profile: \""
-                + posting.getTitle() + "\"";
+        Long posterId = posterIdOf(posting);
+        Long postingId = posting.getId();
+        String message = String.format(MATCH_MESSAGE, posting.getDomain(), posting.getTitle());
         tagService.usersTaggedWith(posting.getDomain(), posting.getSkillNeeded()).stream()
                 .filter(userId -> !userId.equals(posterId))
-                .forEach(userId -> notificationService.createNotification(
-                        userRepository.getReferenceById(userId), POSTING_MATCH, message, posting.getId()));
+                .forEach(userId -> notifyStudent(userId, message, postingId));
+    }
+
+    private void notifyStudent(Long userId, String message, Long postingId) {
+        User student = userRepository.getReferenceById(userId);
+        notificationService.createNotification(student, POSTING_MATCH, message, postingId);
+    }
+
+    private static Long posterIdOf(Posting posting) {
+        User poster = posting.getPoster();
+        return poster.getId();
     }
 }
