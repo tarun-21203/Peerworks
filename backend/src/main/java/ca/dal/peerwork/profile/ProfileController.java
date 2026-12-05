@@ -34,7 +34,8 @@ public class ProfileController {
     @PostMapping
     public ResponseEntity<ProfileResponse> create(
             @AuthenticationPrincipal Long userId, @Valid @RequestBody ProfileRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(profileService.create(userId, request));
+        ProfileResponse created = profileService.create(userId, request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @PutMapping("/me")
