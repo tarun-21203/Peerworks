@@ -165,7 +165,6 @@
                 <version>3.28.0</version>
                 <configuration>
                     <targetJdk>21</targetJdk>
-                    <sourceEncoding>UTF-8</sourceEncoding>
                 </configuration>
             </plugin>
         </plugins>
