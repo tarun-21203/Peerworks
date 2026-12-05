@@ -60,15 +60,25 @@ backend-test:
     key: maven-peerwork
     paths:
       - .m2/repository
+  # GitLab reads the pipeline coverage from this line in the job log.
+  coverage: '/LINE_COVERAGE: (\d+\.\d+)%/'
   script:
     - cd backend
     - mvn -B -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository test
+    - |
+      # Overall line coverage from the JaCoCo XML report (report-level
+      # LINE counter is the first match in jacoco.xml).
+      eval $(grep -m1 '<counter type="LINE"' target/site/jacoco/jacoco.xml | sed -E 's/.*missed="([0-9]+)" covered="([0-9]+)".*/MISSED=\1 COVERED=\2/')
+      TOTAL=$((MISSED + COVERED))
+      PCT=$(awk -v c="$COVERED" -v t="$TOTAL" 'BEGIN { printf "%.2f", (t>0 ? 100*c/t : 0) }')
+      echo "LINE_COVERAGE: $PCT%"
   artifacts:
     when: always
     reports:
       junit: backend/target/surefire-reports/TEST-*.xml
     paths:
       - backend/target/surefire-reports/
+      - backend/target/site/jacoco/
 
 backend-build:
   stage: build
@@ -236,5 +246,9 @@ deploy:
 # --- Security scanning -------------------------------------------------------
 # GitLab Secret Detection scans every pipeline for accidentally committed
 # credentials. Findings appear under Secure > Secret Detection.
+# GitLab Code Quality runs the default CodeClimate-based analysis; findings
+# appear under the merge request's Code Quality tab. (Classic template,
+# verified to resolve on this instance via the CI lint API.)
 include:
   - template: Security/Secret-Detection.gitlab-ci.yml
+  - template: Code-Quality.gitlab-ci.yml
