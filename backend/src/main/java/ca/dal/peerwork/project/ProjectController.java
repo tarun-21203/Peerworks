@@ -62,15 +62,15 @@ public class ProjectController {
     @PostMapping("/bookings/{bookingId}/confirm")
     public ResponseEntity<ApiResponse<BookingDto>> confirmBooking(
             @PathVariable Long bookingId, @AuthenticationPrincipal Long currentUserId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Booking confirmed", projectService.confirmBooking(bookingId, currentUserId)));
+        BookingDto booking = projectService.confirmBooking(bookingId, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("Booking confirmed", booking));
     }
 
     @PostMapping("/bookings/{bookingId}/decline")
     public ResponseEntity<ApiResponse<BookingDto>> declineBooking(
             @PathVariable Long bookingId, @AuthenticationPrincipal Long currentUserId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Booking declined", projectService.declineBooking(bookingId, currentUserId)));
+        BookingDto booking = projectService.declineBooking(bookingId, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("Booking declined", booking));
     }
 
     // US-42: a dispute about a held payment

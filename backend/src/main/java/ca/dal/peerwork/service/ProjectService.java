@@ -67,6 +67,11 @@ public class ProjectService {
     static final String PROJECT_CANCELLED = "PROJECT_CANCELLED";
     static final String PROJECT_COMPLETED = "PROJECT_COMPLETED";
 
+    private static final String BOOKING_LIVE_MESSAGE =
+            "This project already has a booking that is waiting for an answer, confirmed or closed.";
+    private static final String BOOKING_PROPOSED_MESSAGE = "%s sent you a booking to confirm for \"%s\"";
+    private static final String BOOKING_DECLINED_MESSAGE = "%s declined the booking for \"%s\"";
+
     private static final String CLOSED_PROJECT_MESSAGE =
             "This project is closed, so its milestones can no longer change.";
 
@@ -234,8 +239,7 @@ public class ProjectService {
 
     /** AC1: only the poster, only once they accepted this applicant, one live booking at a time. */
     public BookingDto proposeBooking(Long applicationId, ProposeBookingRequest request, Long posterId) {
-        Application application = applicationRepository.findByIdForUpdate(applicationId)
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Application application = lockedApplication(applicationId);
         if (!isPoster(application, posterId)) {
             throw new ProjectAccessDeniedException();
         }
@@ -243,17 +247,14 @@ public class ProjectService {
             throw new BookingNeedsAcceptedApplicationException();
         }
         if (bookingRepository.existsByApplicationIdAndStatusIn(applicationId, LIVE)) {
-            throw new BookingConflictException(
-                    "This project already has a booking that is waiting for an answer, confirmed or closed.");
+            throw new BookingConflictException(BOOKING_LIVE_MESSAGE);
         }
-        Booking booking = bookingRepository.save(
-                new Booking(application, request.scope().trim(), request.dueDate(), request.amount()));
-        notificationService.createNotification(
-                application.getApplicant(),
-                BOOKING_PROPOSED,
-                poster(application).getName() + " sent you a booking to confirm for \""
-                        + application.getPosting().getTitle() + "\"",
-                applicationId);
+        String scope = request.scope().trim();
+        Booking proposed = new Booking(application, scope, request.dueDate(), request.amount());
+        Booking booking = bookingRepository.save(proposed);
+        String name = actorName(application, posterId);
+        String message = String.format(BOOKING_PROPOSED_MESSAGE, name, titleOf(application));
+        notifyOther(application, posterId, BOOKING_PROPOSED, message);
         return toDto(booking);
     }
 
@@ -269,12 +270,9 @@ public class ProjectService {
         Booking booking = proposedBookingFor(bookingId, applicantId);
         booking.setStatus(BookingStatus.DECLINED);
         Application application = booking.getApplication();
-        notificationService.createNotification(
-                poster(application),
-                BOOKING_DECLINED,
-                application.getApplicant().getName() + " declined the booking for \""
-                        + application.getPosting().getTitle() + "\"",
-                application.getId());
+        String name = actorName(application, applicantId);
+        String message = String.format(BOOKING_DECLINED_MESSAGE, name, titleOf(application));
+        notifyOther(application, applicantId, BOOKING_DECLINED, message);
         return toDto(booking);
     }
 
@@ -606,10 +604,15 @@ public class ProjectService {
 
     /** The application row is locked, so a request and its answer run one after the other. */
     private Application lockedProject(Long applicationId, Long userId) {
-        Optional<Application> found = applicationRepository.findByIdForUpdate(applicationId);
-        Application application = found.orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Application application = lockedApplication(applicationId);
         requireMember(application, userId);
         return application;
+    }
+
+    /** The application row, locked until the transaction ends. */
+    private Application lockedApplication(Long applicationId) {
+        Optional<Application> found = applicationRepository.findByIdForUpdate(applicationId);
+        return found.orElseThrow(() -> new ApplicationNotFoundException(applicationId));
     }
 
     /**
@@ -653,8 +656,8 @@ public class ProjectService {
 
     /** The application, if the user is its poster or its accepted applicant. */
     Application requireProjectMember(Long applicationId, Long userId) {
-        Application application = applicationRepository.findById(applicationId)
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Optional<Application> found = applicationRepository.findById(applicationId);
+        Application application = found.orElseThrow(() -> new ApplicationNotFoundException(applicationId));
         requireMember(application, userId);
         return application;
     }
@@ -667,11 +670,13 @@ public class ProjectService {
     }
 
     boolean isApplicant(Application application, Long userId) {
-        return userId != null && userId.equals(application.getApplicant().getId());
+        User applicant = application.getApplicant();
+        return userId != null && userId.equals(applicant.getId());
     }
 
     private boolean isPoster(Application application, Long userId) {
-        return userId != null && userId.equals(poster(application).getId());
+        User poster = poster(application);
+        return userId != null && userId.equals(poster.getId());
     }
 
     private Booking latestBooking(Long applicationId) {
@@ -691,7 +696,8 @@ public class ProjectService {
     }
 
     static User poster(Application application) {
-        return application.getPosting().getPoster();
+        Posting posting = application.getPosting();
+        return posting.getPoster();
     }
 
     private static String projectStatus(Booking booking) {
