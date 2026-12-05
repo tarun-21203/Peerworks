@@ -165,6 +165,15 @@
                 <version>3.28.0</version>
                 <configuration>
                     <targetJdk>21</targetJdk>
+                    <!-- Broader than the plugin's minimal default ruleset, so
+                         the report is a real analysis: best practices,
+                         error-prone code, and design (coupling, complexity).
+                         Findings are informational — the job never fails. -->
+                    <rulesets>
+                        <ruleset>/category/java/bestpractices.xml</ruleset>
+                        <ruleset>/category/java/errorprone.xml</ruleset>
+                        <ruleset>/category/java/design.xml</ruleset>
+                    </rulesets>
                 </configuration>
             </plugin>
         </plugins>
