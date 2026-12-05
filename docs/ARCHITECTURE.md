@@ -32,7 +32,7 @@ PeerWork is organized into three primary application layers:
 └──────────────────────────────────────┘
 ```
 
-A separate email integration uses SMTP through Spring Boot Mail for system-generated email notifications.
+A separate email integration uses SMTP through Spring Boot Mail for account emails (verification and password reset). Everything else the user is told about arrives as an in-app notification.
 
 ## 3. Fundamental Request Rule
 
@@ -78,13 +78,13 @@ The Service layer is responsible for the actual business logic.
 
 ### Technology
 
-- React
-- TypeScript
-- Vite
-- Material UI
-- React Router
-- Axios
-- React Context API
+- React 19
+- TypeScript 6
+- Vite 8 (dev server proxies `/api` to the backend on port 8080)
+- Material UI 9
+- React Router 7
+- Axios (one shared instance in `src/lib/api.ts`)
+- React Context API (`src/auth/AuthContext.tsx` holds the signed-in user)
 
 ### Responsibilities
 
@@ -99,20 +99,48 @@ The frontend is responsible for:
 
 ### Main Pages
 
-- Landing / Authentication
-- Login
-- Sign Up
-- Home / All Active Postings
-- Posting Details
-- Apply to Posting
-- My Applications
-- My Postings
-- Profile
-- Notifications
+| Route | Page | Access |
+| ----- | ---- | ------ |
+| `/` | Landing page | Public |
+| `/signup`, `/login` | Sign up, log in | Signed-out users |
+| `/verify-email`, `/forgot-password`, `/reset-password` | Email verification and password reset | Public |
+| `/postings`, `/postings/:id` | Feed and posting details (apply, message the poster) | Signed in |
+| `/create-posting`, `/my-postings/:id/edit` | Create or edit a posting | Signed in |
+| `/my-postings`, `/my-postings/:id/applicants` | My postings and applicant review (accept, decline, pay, review) | Signed in |
+| `/my-applications` | My applications (contact details, payout details, reviews) | Signed in |
+| `/my-projects`, `/applications/:applicationId/project` | Projects: booking, milestones, cancellation, dispute, completion | Signed in, project members only |
+| `/messages`, `/applications/:applicationId/messages` | Conversations | Signed in, poster and applicant only |
+| `/notifications` | Notifications | Signed in |
+| `/profile`, `/profile/edit` | View, create or edit the profile | Signed in |
+| `/admin`, `/admin/users`, `/admin/posts`, `/admin/reviews`, `/admin/disputes` (and detail pages) | Admin area | `ADMIN` role |
+
+Route guards live in `src/auth`: `ProtectedRoute` sends signed-out users to
+the login page and back afterwards, `AdminRoute` shows "Access denied" to
+students, and `SuspendedSessionGuard` handles an account suspended
+mid-session.
 
 ## 5. Server Layer
 
 The backend uses Spring Boot with Java 21 and is organized into security, controller, service, and repository responsibilities.
+
+Package map (`backend/src/main/java/ca/dal/peerwork`):
+
+| Package | Contents |
+| ------- | -------- |
+| `auth`, `user` | Auth controller, request DTOs, `@DalEmail` and `@StrongPassword` validators; `User` entity and `Role` |
+| `posting`, `application`, `profile`, `tag` | Postings, applications, profiles and interest/skill tags: controllers, entities, repositories, DTOs |
+| `message`, `notification` | Conversations and messages; in-app notifications |
+| `project` | Bookings, milestones, disputes and the project controller |
+| `payment` | Payments, payout details, the `PaymentGateway` interface and `SimulatedPaymentGateway` |
+| `review` | Reviews and ratings |
+| `admin` | Admin controllers (users, postings, reviews, disputes) and their DTOs |
+| `service` | Business logic: one service per feature (`AuthService`, `PostingService`, `ProjectService`, `PaymentService`, `DisputeService`, …) |
+| `security`, `config` | `JwtService`, `JwtAuthenticationFilter`, revoked tokens; `SecurityConfig` |
+| `exception`, `common` | `GlobalExceptionHandler` mapping domain exceptions to HTTP statuses; `ApiResponse` wrapper |
+
+Database schema changes are Flyway migrations in
+`backend/src/main/resources/db/migration`; Hibernate only validates the
+schema (`ddl-auto: validate`).
 
 ### Security Layer
 
@@ -162,13 +190,15 @@ Spring Data JPA/Hibernate is used between the repository layer and MySQL.
 
 Spring Boot Mail communicates with an SMTP server to send system-generated emails.
 
-Examples include:
+`EmailService` sends exactly two emails:
 
-- Application submitted
-- Application accepted
-- Application declined
-- New matching opportunity notification
-- Other system notification events defined by the application
+- Email verification after sign-up (the link expires after 2 minutes)
+- Password reset (the link expires after 1 hour)
+
+Application, message, project, payment and admin events are delivered as
+in-app notifications (`NotificationService`, `notifications` table), not
+email. Locally the SMTP server is Mailpit; in production it is set through
+the `MAIL_*` variables.
 
 Email sending is a backend service responsibility. Frontend pages do not communicate directly with SMTP.
 
