@@ -43,12 +43,7 @@ public class ProfileExceptionHandler {
 
     private ResponseEntity<ApiError> error(
             HttpStatus status, RuntimeException ex, HttpServletRequest request) {
-        return ResponseEntity.status(status)
-                .body(
-                        ApiError.of(
-                                status.value(),
-                                status.getReasonPhrase(),
-                                ex.getMessage(),
-                                request.getRequestURI()));
+        ApiError body = ApiError.of(status.value(), status.getReasonPhrase(), ex.getMessage(), request.getRequestURI());
+        return ResponseEntity.status(status).body(body);
     }
 }
