@@ -11,6 +11,7 @@ import ca.dal.peerwork.exception.DomainExceptions.DisputeNotFoundException;
 import ca.dal.peerwork.payment.Payment;
 import ca.dal.peerwork.payment.PaymentRepository;
 import ca.dal.peerwork.payment.PaymentStatus;
+import ca.dal.peerwork.posting.Posting;
 import ca.dal.peerwork.project.Booking;
 import ca.dal.peerwork.project.BookingRepository;
 import ca.dal.peerwork.project.BookingStatus;
@@ -21,6 +22,7 @@ import ca.dal.peerwork.project.MilestoneRepository;
 import ca.dal.peerwork.project.dto.MilestoneDto;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
@@ -48,6 +50,8 @@ public class DisputeService {
     private static final String DECIDED_MESSAGE =
             "An administrator decided the dispute about \"%s\": the payment of %s was %s to %s. Note: %s";
     private static final String YOU = "you";
+    private static final String NO_PAYMENT = "NONE";
+    private static final String USER_NOT_FOUND = "Authenticated user not found: ";
 
     private final DisputeRepository disputeRepository;
     private final BookingRepository bookingRepository;
@@ -79,17 +83,21 @@ public class DisputeService {
 
     /** AC1: the open disputes, the one waiting longest first; or the decided ones, latest first. */
     public List<AdminDisputeDto> listDisputes(DisputeStatus status) {
-        List<Booking> bookings =
-                status == DisputeStatus.RESOLVED ? disputeRepository.findDecided() : disputeRepository.findOpen();
+        List<Booking> bookings = disputesWith(status);
         return bookings.stream().map(this::toDto).toList();
+    }
+
+    private List<Booking> disputesWith(DisputeStatus status) {
+        if (status == DisputeStatus.RESOLVED) {
+            return disputeRepository.findDecided();
+        }
+        return disputeRepository.findOpen();
     }
 
     /** AC1: one dispute with everything the administrator needs to decide it. */
     public AdminDisputeDto getDispute(Long bookingId) {
-        return disputeRepository
-                .findDispute(bookingId)
-                .map(this::toDto)
-                .orElseThrow(() -> new DisputeNotFoundException(bookingId));
+        Optional<Booking> booking = disputeRepository.findDispute(bookingId);
+        return booking.map(this::toDto).orElseThrow(() -> new DisputeNotFoundException(bookingId));
     }
 
     /**
@@ -101,11 +109,8 @@ public class DisputeService {
      */
     @Transactional
     public AdminDisputeDto resolve(Long bookingId, DisputeOutcome outcome, String note, Long administratorId) {
-        Long applicationId = disputeRepository.findApplicationId(bookingId)
-                .orElseThrow(() -> new BookingNotFoundException(bookingId));
-        Application application = lockApplication(applicationId);
-        Booking booking = bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new BookingNotFoundException(bookingId));
+        Application application = lockApplication(findApplicationId(bookingId));
+        Booking booking = findBooking(bookingId);
         requireOpenDispute(booking);
         Payment payment = heldPayment(application.getId());
         if (outcome == DisputeOutcome.RELEASE) {
@@ -118,9 +123,20 @@ public class DisputeService {
         return toDto(booking);
     }
 
+    private Long findApplicationId(Long bookingId) {
+        Optional<Long> applicationId = disputeRepository.findApplicationId(bookingId);
+        return applicationId.orElseThrow(() -> new BookingNotFoundException(bookingId));
+    }
+
     private Application lockApplication(Long applicationId) {
-        return applicationRepository.findByIdForUpdate(applicationId)
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Optional<Application> application = applicationRepository.findByIdForUpdate(applicationId);
+        return application.orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+    }
+
+    /** Read only after the application lock, so a second decision sees the first. */
+    private Booking findBooking(Long bookingId) {
+        Optional<Booking> booking = bookingRepository.findById(bookingId);
+        return booking.orElseThrow(() -> new BookingNotFoundException(bookingId));
     }
 
     private static void requireOpenDispute(Booking booking) {
@@ -133,9 +149,12 @@ public class DisputeService {
     }
 
     private Payment heldPayment(Long applicationId) {
-        return paymentRepository.findByApplicationId(applicationId)
-                .filter(payment -> payment.getStatus() == PaymentStatus.HELD)
-                .orElseThrow(() -> new DisputeConflictException(NOT_HELD));
+        Optional<Payment> payment = paymentRepository.findByApplicationId(applicationId);
+        return payment.filter(DisputeService::isHeld).orElseThrow(() -> new DisputeConflictException(NOT_HELD));
+    }
+
+    private static boolean isHeld(Payment payment) {
+        return payment.getStatus() == PaymentStatus.HELD;
     }
 
     /** The applicant is paid and the project is complete, so both can now review each other. */
@@ -149,67 +168,115 @@ public class DisputeService {
     }
 
     private User administrator(Long administratorId) {
-        return userRepository.findById(administratorId)
-                .orElseThrow(() -> new IllegalStateException("Authenticated user not found: " + administratorId));
+        Optional<User> administrator = userRepository.findById(administratorId);
+        return administrator.orElseThrow(() -> new IllegalStateException(USER_NOT_FOUND + administratorId));
     }
 
     /** AC3: the student who receives the payment hears "to you"; the other hears who got it. */
     private void notifyBoth(Application application, Payment payment, Booking booking) {
-        User poster = application.getPosting().getPoster();
+        User poster = posterOf(application);
         User applicant = application.getApplicant();
         boolean released = booking.getDisputeOutcome() == DisputeOutcome.RELEASE;
         User receiver = released ? applicant : poster;
         User other = released ? poster : applicant;
         String verb = released ? "released" : "refunded";
-        notificationService.createNotification(
-                receiver, DISPUTE_RESOLVED, decidedMessage(application, payment, booking, verb, YOU),
-                application.getId());
-        notificationService.createNotification(
-                other, DISPUTE_RESOLVED, decidedMessage(application, payment, booking, verb, receiver.getName()),
-                application.getId());
+        Long applicationId = application.getId();
+        String receiverMessage = decidedMessage(application, payment, booking, verb, YOU);
+        String otherMessage = decidedMessage(application, payment, booking, verb, receiver.getName());
+        notificationService.createNotification(receiver, DISPUTE_RESOLVED, receiverMessage, applicationId);
+        notificationService.createNotification(other, DISPUTE_RESOLVED, otherMessage, applicationId);
     }
 
     private static String decidedMessage(
             Application application, Payment payment, Booking booking, String verb, String recipient) {
-        return String.format(
-                DECIDED_MESSAGE,
-                application.getPosting().getTitle(),
-                payment.getAmount().toPlainString(),
-                verb,
-                recipient,
-                booking.getDisputeDecisionNote());
+        String title = titleOf(application);
+        String amount = payment.getAmount().toPlainString();
+        String note = booking.getDisputeDecisionNote();
+        return String.format(DECIDED_MESSAGE, title, amount, verb, recipient, note);
     }
 
+    /**
+     * One argument per AdminDisputeDto field. Values that need a lookup or a choice are named
+     * first, so each argument in the constructor call is a plain read.
+     */
     private AdminDisputeDto toDto(Booking booking) {
         Application application = booking.getApplication();
-        User poster = application.getPosting().getPoster();
+        User poster = posterOf(application);
         User applicant = application.getApplicant();
         Optional<Payment> payment = paymentRepository.findByApplicationId(application.getId());
-        User decidedBy = booking.getDisputeDecidedBy();
+        BigDecimal amount = payment.map(Payment::getAmount).orElse(booking.getAmount());
+        String paymentStatus = payment.map(DisputeService::statusOf).orElse(NO_PAYMENT);
+        String raisedBy = roleOf(application, booking.getDisputeRaisedBy());
+        String respondedBy = roleOf(application, booking.getDisputeRespondedBy());
+        boolean payoutReady = payoutService.hasPayoutDetails(applicant.getId());
         return new AdminDisputeDto(
                 booking.getId(),
                 application.getId(),
-                application.getPosting().getId(),
-                application.getPosting().getTitle(),
-                payment.map(Payment::getAmount).orElse(booking.getAmount()),
-                payment.map(p -> p.getStatus().name()).orElse("NONE"),
+                postingIdOf(application),
+                titleOf(application),
+                amount,
+                paymentStatus,
                 booking.getScope(),
                 booking.getDueDate(),
                 DisputePartyDto.from(poster),
                 DisputePartyDto.from(applicant),
-                roleOf(application, booking.getDisputeRaisedBy()),
+                raisedBy,
                 booking.getDisputeReason(),
                 booking.getDisputeRaisedAt(),
                 booking.getDisputeResponse(),
-                roleOf(application, booking.getDisputeRespondedBy()),
+                respondedBy,
                 booking.getDisputeRespondedAt(),
-                payoutService.hasPayoutDetails(applicant.getId()),
+                payoutReady,
                 milestonesOf(booking),
-                (booking.isDisputeDecided() ? DisputeStatus.RESOLVED : DisputeStatus.OPEN).name(),
-                booking.isDisputeDecided() ? booking.getDisputeOutcome().name() : null,
+                disputeStatusOf(booking),
+                outcomeOf(booking),
                 booking.getDisputeDecisionNote(),
-                decidedBy == null ? null : decidedBy.getName(),
+                decidedByName(booking),
                 booking.getDisputeDecidedAt());
+    }
+
+    private static User posterOf(Application application) {
+        Posting posting = application.getPosting();
+        return posting.getPoster();
+    }
+
+    private static Long postingIdOf(Application application) {
+        Posting posting = application.getPosting();
+        return posting.getId();
+    }
+
+    private static String titleOf(Application application) {
+        Posting posting = application.getPosting();
+        return posting.getTitle();
+    }
+
+    private static Long applicantId(Application application) {
+        User applicant = application.getApplicant();
+        return applicant.getId();
+    }
+
+    private static String statusOf(Payment payment) {
+        PaymentStatus status = payment.getStatus();
+        return status.name();
+    }
+
+    private static String disputeStatusOf(Booking booking) {
+        DisputeStatus status = booking.isDisputeDecided() ? DisputeStatus.RESOLVED : DisputeStatus.OPEN;
+        return status.name();
+    }
+
+    /** Null while the dispute is open, so the page can tell "not decided" from an outcome. */
+    private static String outcomeOf(Booking booking) {
+        if (!booking.isDisputeDecided()) {
+            return null;
+        }
+        DisputeOutcome outcome = booking.getDisputeOutcome();
+        return outcome.name();
+    }
+
+    private static String decidedByName(Booking booking) {
+        User decidedBy = booking.getDisputeDecidedBy();
+        return decidedBy == null ? null : decidedBy.getName();
     }
 
     private List<MilestoneDto> milestonesOf(Booking booking) {
@@ -223,6 +290,6 @@ public class DisputeService {
         if (userId == null) {
             return null;
         }
-        return userId.equals(application.getApplicant().getId()) ? "APPLICANT" : "POSTER";
+        return userId.equals(applicantId(application)) ? "APPLICANT" : "POSTER";
     }
 }
