@@ -1,112 +1,335 @@
 # PeerWork
 
-PeerWork is a peer-to-peer job board for Dalhousie students: post campus jobs,
-apply in a few clicks, and keep everything inside the Dal community.
+PeerWork is a peer-to-peer job board for Dalhousie students. Students post
+small campus jobs (tutoring, design, research help, software work), other
+students apply, and the two run the job inside the app: messages, a booking,
+milestones, a simulated escrow payment, completion and reviews.
+Administrators moderate users, posts and reviews and settle payment disputes.
+Only `@dal.ca` email addresses can register.
 
-This branch (`feature/auth`) holds the **authentication module only** —
-sign-up, log in, email verification, and password reset,
-plus the landing page as the public entry. After authenticating, the
-app shows a single confirmation page; other modules (postings,
-applications, profile, notifications) are built on their own branches.
+CSCI 5308 (Advanced Topics in Software Development), Fall 2026, Group 03.
+
+## Contents
+
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Repository layout](#repository-layout)
+- [Dependencies](#dependencies)
+- [Build and run locally](#build-and-run-locally)
+- [Configuration](#configuration)
+- [Testing](#testing)
+- [CI/CD pipeline](#cicd-pipeline)
+- [Deployment](#deployment)
+- [Usage scenarios](#usage-scenarios)
+- [Documentation](#documentation)
+- [Workflow](#workflow)
+- [Test-Driven Development (TDD)](#test-driven-development-tdd)
+- [Design principles](#design-principles)
+
+## Features
+
+All 48 user stories in the backlog are implemented. Each one is walked
+through as a usage scenario in
+[docs/USAGE_SCENARIOS.md](docs/USAGE_SCENARIOS.md).
+
+| Area | Stories | What a user can do |
+| ---- | ------- | ------------------ |
+| Landing and accounts | US-1.1, US-01 to US-03 | Landing page; sign up with a Dal email, verify it, log in and out, reset a forgotten password |
+| Profiles | US-04 to US-06 | Create and edit a profile with interest and skill tags, including custom tags |
+| Postings | US-07 to US-13 | Create, view, edit and close postings; browse, search and filter; a feed that opens on the student's interests |
+| Applications | US-14 to US-20 | Apply with a note, track applications, review applicants, accept or decline, see contact details after acceptance; accepting fills the posting |
+| Notifications | US-21 to US-24 | In-app notifications for matching postings, application updates, new applicants and everything that follows |
+| Messages | US-29 to US-31 | Message about an application, see all conversations with unread markers, get notified of new messages |
+| Projects | US-32 to US-38 | Propose and confirm a booking, set milestones, mark them done, confirm or send them back, track projects, cancel by agreement, complete |
+| Payments | US-39 to US-42 | Pay into a simulated escrow, set up payout details, release on completion, raise a dispute |
+| Reviews | US-43, US-44 | Rate and review each other after completion; see average ratings |
+| Administration | US-25 to US-28, US-45 to US-47 | Admin-only area: overview counts, all users and posts, remove posts and reviews, suspend or reinstate users, resolve payment disputes |
 
 ## Tech stack
 
-| Layer    | Technology                                  |
-| -------- | ------------------------------------------- |
-| Backend  | Java 21, Spring Boot 3.3, Spring Security    |
-| Database | MySQL 8 (JPA/Hibernate, Flyway migrations)  |
-| Auth     | Email/password, JWT sessions                 |
-| Frontend | React 18, TypeScript, Vite, Material UI     |
-| CI/CD    | GitLab CI (validate → test → build)         |
+| Layer | Technology |
+| ----- | ---------- |
+| Backend | Java 21, Spring Boot 3.3.5 (Web, Security, Data JPA, Validation, Mail) |
+| Database | MySQL 8, Hibernate, Flyway migrations (`backend/src/main/resources/db/migration`) |
+| Authentication | Email and password (BCrypt), JWT access tokens (jjwt 0.12.6) with server-side revocation |
+| Frontend | React 19, TypeScript 6, Vite 8, Material UI 9, React Router 7, Axios |
+| Backend tests | JUnit 5, Spring Boot Test, MockMvc, Spring Security Test, H2 in-memory database |
+| Frontend tests | Vitest 5, Testing Library, jsdom |
+| CI/CD | GitLab CI: validate, test, build and deploy stages, plus GitLab Secret Detection |
+| Hosting | Ubuntu VM: systemd runs the API JAR, Caddy serves the frontend and proxies `/api` over HTTPS |
 
-## Prerequisites
+## Repository layout
 
-- Java 21 (e.g. Temurin 21)
-- Maven 3.9+
-- Node.js 22+
-- Docker Desktop (for the local MySQL + Mailpit, see Backend) — or MySQL
-  Server 8.0 + Mailpit binary if Docker is too heavy (see "No Docker?" below)
-
-## Backend
-
-Local database (works on or off Dal network — no Dal VPN needed):
-
-```powershell
-# One-time: unzip your DEVINT dump next to this repo so ./Dump20261014/*.sql exists.
-# The dump itself is never committed (.gitignore) — it holds real user rows.
-.\scripts\restore-local-db.ps1
+```text
+backend/                    Spring Boot API
+  src/main/java/ca/dal/peerwork/
+    admin/ application/ auth/ message/ notification/ payment/
+    posting/ profile/ project/ review/ tag/ user/
+                            feature packages: controllers, entities, repositories, DTOs
+    service/                business logic (one service per feature)
+    security/ config/       JWT filter and service, Spring Security configuration
+    exception/ common/      error mapping and the shared API response wrapper
+  src/main/resources/       application.yml and Flyway migrations
+  src/test/                 unit and integration tests (H2 profile)
+frontend/                   React + TypeScript single-page app
+  src/pages/                one component per screen (admin screens under pages/admin)
+  src/components/           shared UI (forms, dialogs, sidebar, layout)
+  src/services/ src/lib/    API clients; lib/api.ts holds the shared Axios instance
+  src/auth/                 auth context and route guards
+ci/                         deploy helper: env-file renderer, required variables, deploy public keys
+scripts/                    restore a database dump into a local MySQL (Docker or native)
+docs/                       architecture, API, database, flows, usage scenarios, deployment, security
+docs/quality/               DesigniteJava code smell reports, one CSV per story
+docker-compose.dev.yml      local MySQL 8 and Mailpit
+.gitlab-ci.yml              CI/CD pipeline
 ```
 
-This starts MySQL 8 + Mailpit in Docker, imports the dump into a local
-`peerwork` database (rewriting the DB name from `CSCI5308_3_DEVINT`), and
-repairs the Flyway history so the backend starts cleanly (see the script
-header for why). Re-running is safe.
+## Dependencies
 
-### No Docker? (lighter, for older machines)
+### Tools to install
 
-Docker Desktop runs a whole Linux VM and can be too heavy alongside VS Code.
-The native alternative uses far less RAM:
+| Tool | Version | Needed for |
+| ---- | ------- | ---------- |
+| Git | any recent | cloning the repository |
+| JDK (Eclipse Temurin) | 21 | building and running the backend |
+| Apache Maven | 3.9 or newer | backend build, tests and packaging |
+| Node.js (includes npm) | 22 or newer | frontend install, tests and build |
+| Docker Desktop | any recent | runs MySQL 8 and Mailpit for local development |
+| MySQL Server and Mailpit | 8.0 / any | only if you skip Docker (see [No Docker?](#no-docker)) |
 
-1. Install **MySQL Server 8.0** via [MySQL Installer for Windows](https://dev.mysql.com/downloads/installer/)
-   (choose "Server only"). Set a root password and keep it. Make sure the
-   `mysql` command works in PowerShell.
-2. Download the **Mailpit** binary from
-   [github.com/axllent/mailpit/releases](https://github.com/axllent/mailpit/releases)
-   (`mailpit-windows-amd64.exe`) and run it for local mail (`:1025` / `:8025`).
-3. Run the no-Docker restore (you'll be prompted for the MySQL root password):
+**Windows** (PowerShell, using `winget`):
 
 ```powershell
-.\scripts\restore-local-db-nodocker.ps1
+winget install --id Git.Git -e
+winget install --id EclipseAdoptium.Temurin.21.JDK -e
+winget install --id OpenJS.NodeJS.LTS -e
+winget install --id Docker.DockerDesktop -e
 ```
 
-Tip: stop the `MySQL80` service in Windows Services when you are not
-developing, to free RAM.
+Maven has no `winget` package. Download and unpack it, then add it to your
+`PATH`:
 
-Run:
+```powershell
+Invoke-WebRequest https://archive.apache.org/dist/maven/maven-3/3.9.9/binaries/apache-maven-3.9.9-bin.zip -OutFile maven.zip
+Expand-Archive maven.zip -DestinationPath $HOME\maven
+[Environment]::SetEnvironmentVariable('Path', $env:Path + ";$HOME\maven\apache-maven-3.9.9\bin", 'User')
+```
+
+Open a new terminal afterwards so the new `PATH` is picked up.
+
+**macOS** (Homebrew):
+
+```bash
+brew install git maven node@22
+brew install --cask temurin@21 docker-desktop
+```
+
+**Ubuntu / Debian**:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git openjdk-21-jdk maven
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt-get install -y nodejs
+# Docker Engine: https://docs.docker.com/engine/install/
+```
+
+Check the installs:
+
+```bash
+git --version
+java -version      # 21.x
+mvn -v             # 3.9.x, running on Java 21
+node -v            # v22 or newer
+docker --version
+```
+
+### Libraries
+
+Maven and npm download these automatically during the build. No manual
+install is needed.
+
+| Backend (`backend/pom.xml`) | Purpose |
+| --------------------------- | ------- |
+| `spring-boot-starter-web` | REST controllers, embedded Tomcat |
+| `spring-boot-starter-security` | authentication filter chain, BCrypt, role checks |
+| `spring-boot-starter-data-jpa` | entities and repositories (Hibernate) |
+| `spring-boot-starter-validation` | request validation (`@Valid`, custom `@DalEmail`, `@StrongPassword`) |
+| `spring-boot-starter-mail` | verification and password-reset emails over SMTP |
+| `flyway-core`, `flyway-mysql` | versioned database migrations |
+| `mysql-connector-j` | MySQL JDBC driver |
+| `jjwt-api`, `jjwt-impl`, `jjwt-jackson` 0.12.6 | signing and parsing JWTs |
+| `spring-boot-starter-test`, `spring-security-test` | JUnit 5, Mockito, MockMvc, security test helpers |
+| `h2` | in-memory database for tests |
+
+| Frontend (`frontend/package.json`) | Purpose |
+| ---------------------------------- | ------- |
+| `react`, `react-dom` 19 | UI |
+| `react-router-dom` 7 | client-side routing and route guards |
+| `@mui/material`, `@mui/icons-material` 9, `@emotion/*` | component library and styling |
+| `axios` | HTTP client with the shared JWT interceptor |
+| `vite` 8, `@vitejs/plugin-react`, `typescript` 6 | dev server, production build, type checking |
+| `vitest` 5, `@testing-library/*`, `jsdom` | component and service tests |
+| `oxlint` | linting |
+
+## Build and run locally
+
+These steps take a fresh clone to a running app at <http://localhost:5173>.
+Run commands from the repository root unless a step says otherwise.
+
+### 1. Clone
+
+```bash
+git clone https://git.cs.dal.ca/courses/2026-fall/csci-5308/group03.git
+cd group03
+```
+
+### 2. Start MySQL and Mailpit
+
+```bash
+docker compose -f docker-compose.dev.yml up -d
+```
+
+This starts MySQL 8 on port 3306, with database `peerwork`, user `peerwork`
+and password `peerwork`, and Mailpit on ports 1025 (SMTP) and 8025 (web
+inbox). These match the backend defaults, so no configuration is needed.
+Mailpit catches every email the app sends. Open <http://localhost:8025> to
+read verification and password-reset emails. Nothing is delivered for real.
+
+The database starts empty. On its first start the backend runs every Flyway
+migration: it creates the schema and seeds sample students, postings and two
+administrator accounts.
+
+To work with a copy of the team's shared database instead, unzip the dump
+next to the repository so that `./Dump20261014/*.sql` exists, then run
+`.\scripts\restore-local-db.ps1`. The script header explains what it does.
+The dump holds real user rows and is never committed.
+
+### 3. Run the backend
 
 ```bash
 cd backend
 mvn spring-boot:run
-# API available at http://localhost:8080/api/v1
 ```
 
-No `DB_*` variables are needed locally — the Docker database matches the
-backend defaults. If the backend ever reports `Access denied`, set
-`$env:DB_PASSWORD = 'peerwork'` in the same PowerShell window and rerun.
-
-> Backend does **not** read a `.env` file (no dotenv support). `cp
-> .env.example .env` only applies to the frontend (Vite loads `.env`).
-> Backend variables must be exported in the shell (`$env:VAR = ...`)
-> in the same window you run Maven from. Mailpit catches local mail:
-> verification emails land in http://localhost:8025, nothing is sent
-> for real.
-
-Run tests (H2 in-memory database, no MySQL needed):
+The API is served at <http://localhost:8080/api/v1>. Check it with:
 
 ```bash
-mvn test
+curl http://localhost:8080/api/v1/postings
 ```
 
-### Backend environment variables
+### 4. Run the frontend
 
-Locally, none of these are required — the Docker setup matches the backend
-defaults (DB `peerwork`, Mailpit on `localhost:1025`, dev JWT default).
-They are required in production, via GitLab CI variables.
+In a second terminal:
 
-| Variable                    | Required (prod) | Purpose                                   |
-| --------------------------- | --------------- | ----------------------------------------- |
-| `DB_URL`                    | yes      | JDBC URL, e.g. `jdbc:mysql://localhost:3306/peerwork` |
-| `DB_USERNAME` / `DB_PASSWORD` | yes    | Database credentials                      |
-| `JWT_SECRET`                | yes      | At least 32 characters, signs the JWT access tokens |
-| `MAIL_*`                    | yes      | SMTP host/port/user/pass/from for verification emails |
-| `FRONTEND_BASE_URL`         | no       | Base URL of the frontend, used in emailed links (verification, password reset) |
+```bash
+cd frontend
+npm ci
+npm run dev
+```
 
-### Sending real emails locally
+Open <http://localhost:5173>. The Vite dev server proxies `/api` to the
+backend on port 8080, so no `.env` file is needed. To call a backend
+somewhere else, copy `frontend/.env.example` to `frontend/.env` and set
+`VITE_API_BASE_URL`.
 
-By default verification and reset emails go to Mailpit. To deliver them to
-the real inbox instead, point the backend at a real SMTP server. With Gmail,
-create an [app password](https://myaccount.google.com/apppasswords) (needs
-2-Step Verification) and set these in the shell before `mvn spring-boot:run`:
+### 5. Create an account
+
+1. Select **Get Started** and sign up with any `@dal.ca` address. The
+   password needs at least 10 characters with upper- and lowercase letters,
+   a digit and a symbol.
+2. Open Mailpit at <http://localhost:8025> and select the verification link
+   within 2 minutes. If it expires, the verify page sends a new one.
+3. Log in. The scenarios in [docs/USAGE_SCENARIOS.md](docs/USAGE_SCENARIOS.md)
+   go through every feature from here. Use a second `@dal.ca` address to act
+   as the other student.
+
+### 6. Production build
+
+```bash
+cd backend
+mvn -B clean package          # runs the tests, then builds target/peerwork-backend-0.1.0.jar
+java -jar target/peerwork-backend-0.1.0.jar
+
+cd ../frontend
+npm ci
+npm run build                 # type-checks, then writes static files to frontend/dist/
+```
+
+Serve `frontend/dist/` from any static web server and route `/api` to the
+backend. [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) shows the exact Caddy and
+systemd setup used on the course VM.
+
+### 7. Optional: make yourself an administrator
+
+The admin area needs an account with the `ADMIN` role. Promote your local
+account in MySQL:
+
+```bash
+docker exec -it peerwork-mysql mysql -upeerwork -ppeerwork peerwork \
+  -e "UPDATE users SET role = 'ADMIN' WHERE email = 'you@dal.ca';"
+```
+
+Log out and in again. **Admin panel** now appears in the sidebar.
+
+### No Docker?
+
+Docker Desktop runs a Linux VM and can be heavy on older machines. The native
+alternative uses less memory:
+
+1. Install **MySQL Server 8.0** with the
+   [MySQL Installer](https://dev.mysql.com/downloads/installer/) ("Server
+   only"), or `winget install --id Oracle.MySQL -e`. Set a root password and
+   make sure `mysql` works in PowerShell.
+2. Create the database and user that the backend expects:
+
+   ```sql
+   CREATE DATABASE peerwork;
+   CREATE USER 'peerwork'@'localhost' IDENTIFIED BY 'peerwork';
+   GRANT ALL PRIVILEGES ON peerwork.* TO 'peerwork'@'localhost';
+   ```
+
+3. Install and start **Mailpit** (`winget install --id axllent.mailpit -e`,
+   or download `mailpit-windows-amd64.exe` from
+   [the releases page](https://github.com/axllent/mailpit/releases)) and
+   run `mailpit`. It listens on `:1025` and `:8025`.
+4. To restore the shared dump instead of starting empty, run
+   `.\scripts\restore-local-db-nodocker.ps1` (it asks for the MySQL root
+   password).
+
+Tip: stop the `MySQL80` service in Windows Services when you are not
+developing, to free memory.
+
+## Configuration
+
+The backend reads environment variables. It does **not** read a `.env` file
+when run with Maven, so set variables in the same shell before
+`mvn spring-boot:run` (PowerShell: `$env:DB_PASSWORD = 'secret'`; bash:
+`export DB_PASSWORD=secret`). Locally every variable has a working default.
+In production all of them come from GitLab CI/CD variables, listed in
+`ci/deploy-env-vars.txt`.
+
+| Variable | Default | Purpose |
+| -------- | ------- | ------- |
+| `DB_URL` | `jdbc:mysql://localhost:3306/peerwork?…` | JDBC URL of the MySQL database |
+| `DB_USERNAME` / `DB_PASSWORD` | `peerwork` / `peerwork` | database credentials |
+| `JWT_SECRET` | development-only value | HS256 signing secret, at least 32 characters; always set it in production |
+| `JWT_EXPIRATION_MS` | `86400000` (24 hours) | access-token lifetime |
+| `AUTH_EMAIL_DOMAIN` | `dal.ca` | the only email domain allowed to register |
+| `AUTH_VERIFICATION_TTL_MINUTES` | `2` | lifetime of an email verification link |
+| `FRONTEND_BASE_URL` | `http://localhost:5173` | base of the links in emails |
+| `MAIL_HOST` / `MAIL_PORT` | `localhost` / `1025` | SMTP server (Mailpit locally) |
+| `MAIL_USERNAME` / `MAIL_PASSWORD` | empty | SMTP credentials |
+| `MAIL_SMTP_AUTH` / `MAIL_STARTTLS` | `false` / `false` | SMTP authentication and TLS |
+| `MAIL_FROM` | `PeerWork <noreply@dal.ca>` | sender shown on emails |
+
+`backend/.env.example` lists the same variables with example values. Never
+commit real values: `*.env` files are ignored by git.
+
+**Sending real emails locally.** To deliver verification and reset emails to
+a real inbox, point the backend at a real SMTP server. With Gmail, create an
+[app password](https://myaccount.google.com/apppasswords) (it needs 2-Step
+Verification), then in the shell that runs the backend:
 
 ```bash
 export MAIL_HOST=smtp.gmail.com MAIL_PORT=587
@@ -115,47 +338,108 @@ export MAIL_USERNAME=you@gmail.com MAIL_PASSWORD='your-app-password'
 export MAIL_FROM='PeerWork <you@gmail.com>'   # Gmail sends as the signed-in account
 ```
 
-Never commit the app password; keep it in your shell or a password manager.
-
-## Frontend
+## Testing
 
 ```bash
-cd frontend
-cp .env.example .env   # VITE_API_BASE_URL=http://localhost:8080/api/v1
-npm install
-npm run dev            # http://localhost:5173
+cd backend
+mvn test                      # 420 tests; H2 in-memory database, no MySQL or SMTP needed
+
+cd ../frontend
+npx tsc --noEmit              # type check
+npm test                      # 205 tests in 27 files (Vitest + Testing Library)
+npm run lint                  # oxlint
 ```
 
-Typecheck, component tests (Vitest + Testing Library) and production build:
+- **Integration tests.** 36 of the 48 backend test classes are
+  `*IntegrationTest` classes. Each one boots the full Spring context and
+  calls the real REST endpoints through MockMvc, with JWT authentication,
+  validation, services, repositories and the database all involved. They
+  cover the HTTP contract of every feature: success paths, 400 validation
+  errors, 401 and 403 access rules, 404 for unknown ids, and 409 for illegal
+  state changes such as paying twice or cancelling a disputed project.
+- **Unit tests.** Validators (`DalEmailValidatorTest`,
+  `StrongPasswordValidatorTest`), `JwtServiceTest`, the simulated payment
+  gateway, payment state transitions and the services (`AuthServiceTest`,
+  `PostingServiceTest`, `ProfileServiceTest` and others, with Mockito).
+- **Frontend tests.** One test file per page or component renders it in
+  jsdom, drives it as a user would, and checks the calls to the mocked API
+  services.
+- **Coverage.** Measure backend line coverage with JaCoCo without changing
+  the build:
 
-```bash
-npx tsc --noEmit
-npm test
-npm run build
-```
+  ```bash
+  cd backend
+  mvn org.jacoco:jacoco-maven-plugin:0.8.12:prepare-agent test org.jacoco:jacoco-maven-plugin:0.8.12:report
+  ```
 
-## Authentication (US-01, US-02, US-03)
+  The HTML report is written to `backend/target/site/jacoco/index.html`.
+  On `dev` (5 December 2026) the backend suite covers 97.1% of lines (2361
+  of 2431) and 90.4% of branches.
+- **TDD.** Stories from US-28 onward were built test-first. The failing-test
+  commit for each one is recorded under
+  [Test-Driven Development (TDD)](#test-driven-development-tdd).
 
-- Sign up with a `@dal.ca` email; the account stays unverified until the
-  emailed link is opened. Non-Dal emails are rejected.
-- Unverified accounts cannot log in; verification links expire after 2 minutes
-  and resending invalidates the previous link.
-- Verified users log in with email + password.
-- Sessions are JWTs with server-side revocation — logout kills the token
-  immediately.
-- After logging in, the app opens the postings feed (`/postings`). Students
-  set up their profile from **Profile** in the sidebar (`/profile/edit`).
-  Public routes are the landing page (`/`) and the auth screens (`/signup`,
-  `/login`, `/forgot-password`, `/reset-password`, `/verify-email`).
+## CI/CD pipeline
+
+`.gitlab-ci.yml` runs on every branch push and merge request. Every job uses
+the Dal Docker runner (tag `dalfcs_docker_kvm`).
+
+| Stage | Job | What it does |
+| ----- | --- | ------------ |
+| validate | `branch-flow` | Merge requests only: the source branch must be `feature/*` and the target `dev` |
+| test | `backend-test` | `mvn test`; publishes the JUnit XML report so results show on the merge request |
+| test | `frontend-test` | `npm ci`, `tsc --noEmit`, `npm test` |
+| test | `secret_detection` | GitLab Secret Detection template: scans for committed credentials |
+| build | `backend-build` | `mvn -DskipTests package`; keeps the JAR as an artifact for a week |
+| build | `frontend-build` | `npm ci`, `npm run build`; keeps `frontend/dist/` as an artifact for a week |
+| deploy | `deploy` | `dev` branch only: ships the JAR and `dist/` to the VM (see below) |
+
+## Deployment
+
+Every merge into `dev` runs the `deploy` job. It writes the server's `.env`
+from CI/CD variables (`ci/render_env.py` checks every name in
+`ci/deploy-env-vars.txt` first), copies the backend JAR and the frontend
+`dist/` to the VM with `rsync`, restarts the `peerwork-api` systemd service,
+and checks that the API answers. Targets: the course VM
+(`csci5308-vm3.research.cs.dal.ca`, reachable on the Dal network or VPN) and
+an optional public cloud VM. One-time VM provisioning (Java 21, Caddy for
+HTTPS and the `/api` proxy, the systemd unit) and the required CI/CD
+variables are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Usage scenarios
+
+[docs/USAGE_SCENARIOS.md](docs/USAGE_SCENARIOS.md) walks through every
+feature as a scenario: actor, steps in the app, and the result. It ends
+with a table that maps each of the 48 user stories to its scenario. The
+page-level journey and the admin suspension and dispute flows are in
+[docs/USER_FLOW.md](docs/USER_FLOW.md).
+
+## Documentation
+
+| Document | Contents |
+| -------- | -------- |
+| [docs/USAGE_SCENARIOS.md](docs/USAGE_SCENARIOS.md) | Every feature as a step-by-step scenario, with story coverage |
+| [docs/USER_FLOW.md](docs/USER_FLOW.md) | Page-level user journey and navigation |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Layers, packages, security, email and the request rules |
+| [docs/API_DOCUMENTATION.md](docs/API_DOCUMENTATION.md) | Every REST endpoint with requests, responses and errors |
+| [docs/DATABASE.md](docs/DATABASE.md) | Tables, columns, relationships, status values and migrations |
+| [docs/DATA_FLOW.md](docs/DATA_FLOW.md) | How data moves from page to database and back |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | VM provisioning, CI/CD variables, verification |
+| [docs/SECURITY.md](docs/SECURITY.md) | Branch protection, approvals, secrets, application security |
+| [docs/quality/](docs/quality/) | DesigniteJava smell reports with a disposition for each finding |
 
 ## Workflow
 
-- `main` ← `release` ← `dev` ← `feature/*`. Feature branches merge into `dev`
-  via merge requests; CI enforces this on MRs.
-- Small, single-purpose commits tagged with the story, e.g.
-  `feat(auth): email verification (US-01)`.
-- One feature branch and MR per story; follow-up hardening gets its own
-  branch/MR.
+- `main` ← `dev` ← `feature/*`. Each story is built on its own
+  `feature/#US-<n>-…` branch and merged into `dev` through a merge request;
+  the `branch-flow` CI job enforces the source and target. `dev` is merged
+  into `main` for releases.
+- Nobody pushes directly to `main` or `dev`. A merge request into `dev`
+  needs one approval from a team member, and one into `main` needs two. The
+  author cannot approve their own merge request.
+- Small, single-purpose commits tagged with the story, for example
+  `feat(auth): email verification (US-01)`. Follow-up fixes get their own
+  branch and merge request.
 
 ## Test-Driven Development (TDD)
 
@@ -903,7 +1187,7 @@ reported for them.
 ## Project layout
 
 ```
-backend/    Spring Boot API (auth module under ca.dal.peerwork.{auth,security,user})
-frontend/   React + TypeScript SPA
-docs/       (team documentation branch, to be merged)
+backend/    Spring Boot API (see Repository layout at the top for the packages)
+frontend/   React + TypeScript single-page app
+docs/       architecture, API, database, flows, usage scenarios, deployment, security
 ```
