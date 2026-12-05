@@ -18,6 +18,7 @@ import ca.dal.peerwork.project.BookingStatus;
 import ca.dal.peerwork.project.DisputeOutcome;
 import ca.dal.peerwork.project.DisputeRepository;
 import ca.dal.peerwork.project.DisputeStatus;
+import ca.dal.peerwork.project.Milestone;
 import ca.dal.peerwork.project.MilestoneRepository;
 import ca.dal.peerwork.project.dto.MilestoneDto;
 import ca.dal.peerwork.user.User;
@@ -83,15 +84,8 @@ public class DisputeService {
 
     /** AC1: the open disputes, the one waiting longest first; or the decided ones, latest first. */
     public List<AdminDisputeDto> listDisputes(DisputeStatus status) {
-        List<Booking> bookings = disputesWith(status);
+        List<Booking> bookings = disputeRepository.findWithStatus(status);
         return bookings.stream().map(this::toDto).toList();
-    }
-
-    private List<Booking> disputesWith(DisputeStatus status) {
-        if (status == DisputeStatus.RESOLVED) {
-            return disputeRepository.findDecided();
-        }
-        return disputeRepository.findOpen();
     }
 
     /** AC1: one dispute with everything the administrator needs to decide it. */
@@ -280,9 +274,8 @@ public class DisputeService {
     }
 
     private List<MilestoneDto> milestonesOf(Booking booking) {
-        return milestoneRepository.findByBookingIdOrderByDueDateAscIdAsc(booking.getId()).stream()
-                .map(ProjectService::toDto)
-                .toList();
+        List<Milestone> milestones = milestoneRepository.findByBookingIdOrderByDueDateAscIdAsc(booking.getId());
+        return milestones.stream().map(ProjectService::toDto).toList();
     }
 
     /** The side of the project a user id belongs to, or null when no one is recorded. */
