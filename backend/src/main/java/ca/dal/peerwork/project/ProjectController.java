@@ -119,8 +119,8 @@ public class ProjectController {
     @PostMapping("/milestones/{milestoneId}/done")
     public ResponseEntity<ApiResponse<MilestoneDto>> markMilestoneDone(
             @PathVariable Long milestoneId, @AuthenticationPrincipal Long currentUserId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Milestone marked done", projectService.markMilestoneDone(milestoneId, currentUserId)));
+        MilestoneDto milestone = projectService.markMilestoneDone(milestoneId, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("Milestone marked done", milestone));
     }
 
     /** US-35 AC1: the poster confirms a finished milestone. */

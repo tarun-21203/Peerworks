@@ -72,6 +72,8 @@ public class ProjectService {
     private static final String BOOKING_PROPOSED_MESSAGE = "%s sent you a booking to confirm for \"%s\"";
     private static final String BOOKING_DECLINED_MESSAGE = "%s declined the booking for \"%s\"";
 
+    private static final String MILESTONE_DONE_MESSAGE = "%s marked \"%s\" done. It is ready for you to check.";
+
     private static final String CLOSED_PROJECT_MESSAGE =
             "This project is closed, so its milestones can no longer change.";
 
@@ -405,9 +407,8 @@ public class ProjectService {
 
     /** AC1/AC2: only the accepted applicant marks a to-do milestone done; the poster is told to check it. */
     public MilestoneDto markMilestoneDone(Long milestoneId, Long userId) {
-        Milestone milestone = milestoneRepository.findByIdForUpdate(milestoneId)
-                .orElseThrow(() -> new MilestoneNotFoundException(milestoneId));
-        Application application = milestone.getBooking().getApplication();
+        Milestone milestone = lockedMilestone(milestoneId);
+        Application application = applicationOf(milestone);
         requireMember(application, userId);
         if (!isApplicant(application, userId)) {
             throw new ProjectAccessDeniedException();
@@ -418,12 +419,9 @@ public class ProjectService {
         }
         milestone.setStatus(MilestoneStatus.AWAITING_CONFIRMATION);
         milestone.setSendBackNote(null);
-        notificationService.createNotification(
-                poster(application),
-                MILESTONE_DONE,
-                application.getApplicant().getName() + " marked \"" + milestone.getTitle()
-                        + "\" done. It is ready for you to check.",
-                application.getId());
+        String name = actorName(application, userId);
+        String message = String.format(MILESTONE_DONE_MESSAGE, name, milestone.getTitle());
+        notifyOther(application, userId, MILESTONE_DONE, message);
         return toDto(milestone);
     }
 
