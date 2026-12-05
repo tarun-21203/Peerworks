@@ -7,6 +7,7 @@ import ca.dal.peerwork.posting.PostingStatus;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,9 +61,12 @@ public class PostingMatchNotifier {
         Long posterId = posterIdOf(posting);
         Long postingId = posting.getId();
         String message = String.format(MATCH_MESSAGE, posting.getDomain(), posting.getTitle());
-        tagService.usersTaggedWith(posting.getDomain(), posting.getSkillNeeded()).stream()
-                .filter(userId -> !userId.equals(posterId))
-                .forEach(userId -> notifyStudent(userId, message, postingId));
+        Set<Long> matches = tagService.usersTaggedWith(posting.getDomain(), posting.getSkillNeeded());
+        for (Long userId : matches) {
+            if (!userId.equals(posterId)) {
+                notifyStudent(userId, message, postingId);
+            }
+        }
     }
 
     private void notifyStudent(Long userId, String message, Long postingId) {
