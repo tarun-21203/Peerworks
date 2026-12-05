@@ -41,6 +41,7 @@ public class AdminService {
     static final String ACCOUNT_REINSTATED = "ACCOUNT_REINSTATED";
     static final String POST_REMOVED = "POST_REMOVED";
     static final String POST_REMOVED_MESSAGE = "Your post was removed by an administrator. Reason: ";
+    static final String SUSPENDED_MESSAGE = AccountSuspendedException.MESSAGE + " Reason: ";
     static final String REINSTATED_MESSAGE =
             "Your account has been reinstated. You can use PeerWork again.";
 
@@ -167,11 +168,8 @@ public class AdminService {
             throw new UserAlreadySuspendedException(userId);
         }
         user.suspend(reason.trim());
-        notificationService.createNotification(
-                user,
-                ACCOUNT_SUSPENDED,
-                AccountSuspendedException.MESSAGE + " Reason: " + user.getSuspensionReason(),
-                null);
+        String message = SUSPENDED_MESSAGE + user.getSuspensionReason();
+        notificationService.createNotification(user, ACCOUNT_SUSPENDED, message, null);
         return AdminUserDto.from(user);
     }
 
