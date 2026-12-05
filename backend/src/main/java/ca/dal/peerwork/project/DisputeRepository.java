@@ -31,6 +31,11 @@ public interface DisputeRepository extends Repository<Booking, Long> {
             """)
     List<Booking> findDecided();
 
+    /** AC1: the open disputes, or the decided ones for {@code RESOLVED}. */
+    default List<Booking> findWithStatus(DisputeStatus status) {
+        return status == DisputeStatus.RESOLVED ? findDecided() : findOpen();
+    }
+
     /** The application a booking belongs to, read without loading the booking itself. */
     @Query("SELECT b.application.id FROM Booking b WHERE b.id = :bookingId")
     Optional<Long> findApplicationId(@Param("bookingId") Long bookingId);
