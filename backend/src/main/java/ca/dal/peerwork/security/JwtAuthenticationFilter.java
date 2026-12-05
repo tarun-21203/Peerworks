@@ -35,6 +35,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final String BEARER_PREFIX = "Bearer ";
+
     private static final List<String> PUBLIC_PATTERNS =
             List.of(
                     "/api/v1/auth/register",
@@ -74,12 +76,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         String path = request.getRequestURI();
-        boolean isPublicGet = "GET".equalsIgnoreCase(request.getMethod())
-                && (pathMatcher.match("/api/v1/postings", path)
-                        || (pathMatcher.match("/api/v1/postings/*", path) && !path.endsWith("/my") && !path.contains("/applications")));
+        boolean isPublicGet = isPublicGet(request, path);
 
         String header = request.getHeader("Authorization");
-        if (header == null || !header.startsWith("Bearer ")) {
+        if (header == null || !header.startsWith(BEARER_PREFIX)) {
             if (isPublic(path) || isPublicGet) {
                 filterChain.doFilter(request, response);
                 return;
@@ -90,7 +90,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         final Claims claims;
         try {
-            claims = jwtService.parseToken(header.substring(7)).getPayload();
+            claims = jwtService.parseToken(header.substring(BEARER_PREFIX.length())).getPayload();
         } catch (Exception e) {
             writeError(response, HttpStatus.UNAUTHORIZED, "Invalid or expired token. Please log in again.");
             return;
@@ -124,11 +124,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        var authentication =
-                new UsernamePasswordAuthenticationToken(
-                        user.get().getId(),
-                        null,
-                        List.of(new SimpleGrantedAuthority("ROLE_" + user.get().getRole().name())));
+        Long userId = user.get().getId();
+        var authority = new SimpleGrantedAuthority("ROLE_" + user.get().getRole().name());
+        var authentication = new UsernamePasswordAuthenticationToken(userId, null, List.of(authority));
         SecurityContextHolder.getContext().setAuthentication(authentication);
         request.setAttribute("currentUser", user.get());
         filterChain.doFilter(request, response);
@@ -136,6 +134,18 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private boolean isPublic(String path) {
         return PUBLIC_PATTERNS.stream().anyMatch(p -> pathMatcher.match(p, path));
+    }
+
+    /** Public read-only browsing of postings needs no login. */
+    private boolean isPublicGet(HttpServletRequest request, String path) {
+        if (!"GET".equalsIgnoreCase(request.getMethod())) {
+            return false;
+        }
+        if (pathMatcher.match("/api/v1/postings", path)) {
+            return true;
+        }
+        boolean isPostingDetail = pathMatcher.match("/api/v1/postings/*", path);
+        return isPostingDetail && !path.endsWith("/my") && !path.contains("/applications");
     }
 
     private boolean isSuspendedAllowed(String path) {

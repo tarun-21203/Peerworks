@@ -29,6 +29,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
 
+    private static final String BEARER_PREFIX = "Bearer ";
+
     private final AuthService authService;
 
     public AuthController(AuthService authService) {
@@ -38,10 +40,8 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<MessageResponse> register(@Valid @RequestBody RegisterRequest request) {
         authService.register(request);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(
-                        new MessageResponse(
-                                "Account created. Please check your Dal email to verify your address."));
+        String message = "Account created. Please check your Dal email to verify your address.";
+        return ResponseEntity.status(HttpStatus.CREATED).body(new MessageResponse(message));
     }
 
     @PostMapping("/verify")
@@ -84,8 +84,8 @@ public class AuthController {
     @PostMapping("/logout")
     public ResponseEntity<MessageResponse> logout(HttpServletRequest request) {
         String header = request.getHeader("Authorization");
-        if (header != null && header.startsWith("Bearer ")) {
-            authService.logout(header.substring(7));
+        if (header != null && header.startsWith(BEARER_PREFIX)) {
+            authService.logout(header.substring(BEARER_PREFIX.length()));
         }
         return ResponseEntity.ok(new MessageResponse("Logged out."));
     }

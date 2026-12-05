@@ -22,6 +22,7 @@ import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -39,6 +40,7 @@ public class AdminService {
     static final String ACCOUNT_SUSPENDED = "ACCOUNT_SUSPENDED";
     static final String ACCOUNT_REINSTATED = "ACCOUNT_REINSTATED";
     static final String POST_REMOVED = "POST_REMOVED";
+    static final String POST_REMOVED_MESSAGE = "Your post was removed by an administrator. Reason: ";
     static final String REINSTATED_MESSAGE =
             "Your account has been reinstated. You can use PeerWork again.";
 
@@ -63,10 +65,12 @@ public class AdminService {
 
     /** US-25 AC1: identity of the signed-in administrator, for the access check. */
     public AdminAccessDto accessInfo(Long userId) {
-        return userRepository
-                .findById(userId)
-                .map(AdminAccessDto::from)
-                .orElseThrow(() -> new IllegalStateException("Authenticated user not found: " + userId));
+        return AdminAccessDto.from(findAuthenticatedUser(userId));
+    }
+
+    private User findAuthenticatedUser(Long userId) {
+        Optional<User> user = userRepository.findById(userId);
+        return user.orElseThrow(() -> new IllegalStateException("Authenticated user not found: " + userId));
     }
 
     /** US-26 AC1: every registered user, in registration order. */
@@ -92,41 +96,60 @@ public class AdminService {
     /** US-27 AC1: every posting on the platform, in every status, newest first. */
     public List<PostingSummaryDto> listAllPostings() {
         List<Posting> postings = postingRepository.findAllWithPoster();
-        Map<Long, String> departments =
-                postings.isEmpty()
-                        ? Map.of()
-                        : profileRepository
-                                .findByUserIdsWithDepartment(
-                                        postings.stream()
-                                                .map(p -> p.getPoster().getId())
-                                                .distinct()
-                                                .toList())
-                                .stream()
-                                .collect(
-                                        Collectors.toMap(
-                                                profile -> profile.getUser().getId(),
-                                                Profile::getDepartment));
+        Map<Long, String> departments = departmentsFor(postings);
         return postings.stream()
-                .map(p -> mapToSummary(p, p.getPoster(), departments.getOrDefault(p.getPoster().getId(), "Student")))
+                .map(p -> mapToSummary(p, posterOf(p), departmentOf(p, departments)))
                 .toList();
+    }
+
+    private Map<Long, String> departmentsFor(List<Posting> postings) {
+        if (postings.isEmpty()) {
+            return Map.of();
+        }
+        List<Profile> profiles = profileRepository.findByUserIdsWithDepartment(posterIds(postings));
+        return profiles.stream()
+                .collect(Collectors.toMap(profile -> userIdOf(profile), Profile::getDepartment));
+    }
+
+    private List<Long> posterIds(List<Posting> postings) {
+        return postings.stream().map(this::posterId).distinct().toList();
+    }
+
+    private User posterOf(Posting posting) {
+        return posting.getPoster();
+    }
+
+    private Long posterId(Posting posting) {
+        User poster = posting.getPoster();
+        return poster.getId();
+    }
+
+    private Long userIdOf(Profile profile) {
+        User user = profile.getUser();
+        return user.getId();
+    }
+
+    private String departmentOf(Posting posting, Map<Long, String> departments) {
+        return departments.getOrDefault(posterId(posting), "Student");
     }
 
     /** US-47 AC1: remove a posting once and notify its poster with the administrator's reason. */
     @Transactional
     public void removePosting(Long postingId, String reason) {
-        Posting posting = postingRepository.findByIdForUpdate(postingId)
-                .orElseThrow(() -> new PostingNotFoundException(postingId));
+        Posting posting = findPostingForUpdate(postingId);
         if (posting.getStatus() == PostingStatus.REMOVED) {
             return;
         }
 
         String cleanedReason = reason.trim();
         posting.remove(cleanedReason);
-        notificationService.createNotification(
-                posting.getPoster(),
-                POST_REMOVED,
-                "Your post was removed by an administrator. Reason: " + cleanedReason,
-                posting.getId());
+        String message = POST_REMOVED_MESSAGE + cleanedReason;
+        notificationService.createNotification(posting.getPoster(), POST_REMOVED, message, posting.getId());
+    }
+
+    private Posting findPostingForUpdate(Long postingId) {
+        Optional<Posting> posting = postingRepository.findByIdForUpdate(postingId);
+        return posting.orElseThrow(() -> new PostingNotFoundException(postingId));
     }
 
     /**
@@ -170,10 +193,10 @@ public class AdminService {
 
     /** US-28: live counts of users, posts and matches (matches = ACCEPTED applications). */
     public AdminOverviewDto overview() {
-        return new AdminOverviewDto(
-                userRepository.count(),
-                postingRepository.count(),
-                applicationRepository.countByStatus(ApplicationStatus.ACCEPTED));
+        long userCount = userRepository.count();
+        long postingCount = postingRepository.count();
+        long matchCount = applicationRepository.countByStatus(ApplicationStatus.ACCEPTED);
+        return new AdminOverviewDto(userCount, postingCount, matchCount);
     }
 
     private PostingSummaryDto mapToSummary(Posting p, User poster, String department) {

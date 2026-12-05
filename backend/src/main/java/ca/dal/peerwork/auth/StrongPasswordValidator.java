@@ -12,12 +12,15 @@ import org.springframework.stereotype.Component;
 @Component
 public class StrongPasswordValidator implements ConstraintValidator<StrongPassword, String> {
 
+    private static final int MIN_PASSWORD_LENGTH = 10;
+    private static final int MAX_PASSWORD_LENGTH = 72;
+
     @Override
     public boolean isValid(String value, ConstraintValidatorContext context) {
         if (value == null || value.isEmpty()) {
             return true; // @NotBlank reports empty values
         }
-        if (value.length() < 10 || value.length() > 72) {
+        if (value.length() < MIN_PASSWORD_LENGTH || value.length() > MAX_PASSWORD_LENGTH) {
             return false;
         }
         boolean upper = false, lower = false, digit = false, special = false;
