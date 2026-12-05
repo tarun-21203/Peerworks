@@ -269,13 +269,19 @@ code-quality:
     - cd backend
     - mvn -B -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository pmd:pmd -Dformat=net.sourceforge.pmd.renderers.CodeClimateRenderer
     - |
-      # The plugin writes the Code Climate report into backend/target
-      # (exact name depends on the plugin version); normalise it to the
-      # repo-root file GitLab expects.
-      REPORT=$(ls target/pmd.json target/codeclimate.json target/pmd-codeclimate.json 2>/dev/null | head -n 1)
-      if [ -z "$REPORT" ]; then echo "ERROR: no Code Climate report in backend/target:"; ls target/; exit 1; fi
-      echo "PMD Code Climate report: $REPORT"
-      cp "$REPORT" "$CI_PROJECT_DIR/gl-code-quality-report.json"
+      # The plugin writes the Code Climate report to backend/target/pmd.json
+      # (renderer default file extension "json"). The check is a plain
+      # `[ -f ... ]` test: an `ls` listing several candidate names would
+      # exit non-zero under the runner's `set -e` + pipefail and kill the
+      # script before the report is copied.
+      if [ -f target/pmd.json ]; then
+        echo "PMD Code Climate report: target/pmd.json"
+        cp target/pmd.json "$CI_PROJECT_DIR/gl-code-quality-report.json"
+      else
+        echo "ERROR: target/pmd.json not produced; backend/target holds:"
+        ls target/
+        exit 1
+      fi
   artifacts:
     reports:
       codequality: gl-code-quality-report.json
