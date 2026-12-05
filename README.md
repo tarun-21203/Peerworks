@@ -730,6 +730,21 @@ flow, and `ProjectController` only maps HTTP to the service.
   `SecurityConfig` is 1.0 because its three beans (filter chain, password
   encoder, CORS source) are independent by design.
 
+The same review was run for US-25, US-26, US-27 and US-28 (the admin
+classes, `AdminService`, `AdminController`, the admin DTOs and their
+handler mappings). The report is
+`docs/quality/US-25-28-admin-smells.csv`: each reported smell has a
+disposition and a justification. Fixed during the review: the long
+statements in the access check, the all-postings list, the remove-posting
+flow and the overview counts, and the three Law of Demeter violations in
+the all-postings list (`77759a5`). The remaining findings are justified
+in the CSV (the five-parameter constructor, the record-constructor
+statement, the package-level architecture findings, and the US-46
+suspension statement, which belongs to hmdave's story and was not
+touched). Cohesion (LCOM) for the admin classes: `AdminService` 0.0,
+`AdminController` 0.0. The admin DTOs are records, so LCOM is not
+reported for them.
+
 ## Project layout
 
 ```
