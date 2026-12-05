@@ -706,6 +706,41 @@ flow, and `ProjectController` only maps HTTP to the service.
   entities whose accessors each read one field, which raises LCOM without
   meaning the class does two jobs. `BookingStatus`, `MilestoneStatus` and
   `PaymentStatus` are -1.0 (enums with no methods, so LCOM does not apply).
+- Code smells for US-13, US-15, US-32, US-33, US-34 and US-35: DesigniteJava
+  2.9.1 was run over the whole backend on 2026-12-05, and each finding in
+  code these stories added (found with `git blame`) has a disposition and a
+  justification in `docs/quality/US-<number>-<story>-smells.csv`, one file
+  per story. Fixed during the review, in one commit per story (`eb1a789`
+  US-13, `a97c44c` US-32, `34e9e7f` US-33, `358ccb3` US-34, `a20bfcd`
+  US-35): 39 findings, every Law of Demeter violation (17) and 21 of the 24
+  long statements, plus the five-parameter feed method. The feed's
+  query-string filters travel together as a `PostingFeedFilter` record;
+  the interest and department lookups moved into `interestDomainsOf` and
+  `departmentsOf`. In `ProjectService`, the locked lookups are shared by
+  `lockedApplication` and `lockedMilestone`, a milestone's application comes
+  from `applicationOf`, and the booking and milestone notification texts are
+  named format constants sent through `notifyOther` with the actor's name
+  from `actorName`; the controller names each service result before
+  building the response. A second run reported no new finding anywhere in
+  the backend (707 findings before, 668 after). The three long statements
+  left are record constructors with one argument per field, and
+  `projectStatus` stays an exhaustive switch over `BookingStatus` (reported
+  as a complex method); both are justified in the CSVs, as are the injected
+  `ProjectService` constructor and the Spring Data feed query, whose six
+  parameters are its JPQL bind parameters. US-15 added no production
+  finding. The test findings are justified too: the missing assertions are
+  MockMvc `andExpect` and Mockito `verify` checks the detector does not
+  count, and the assertion roulette and eager tests each check one
+  behaviour. Cohesion (LCOM) after the review: `ProjectService` 0.07,
+  `ProjectController` 0.0, `PostingController` 0.0, `ApplicationService`
+  0.0, `Booking` 0.31, `Milestone` 0.43 and `PostingService` 0.19. The
+  last rose from 0.0 because the new `posterIdOf` and `userIdOf` helpers
+  read no field and `tagService` is now read only by `interestDomainsOf`;
+  LCOM counts each as a separate group, while the class still runs only
+  the posting rules. `Milestone` is a JPA entity whose accessors each read
+  one field. `PostingRepository`, `BookingRepository`,
+  `MilestoneRepository`, `BookingStatus` and `MilestoneStatus` are -1.0
+  (interfaces and enums with no methods, so LCOM does not apply).
 
 ## Project layout
 
