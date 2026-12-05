@@ -622,6 +622,30 @@ implementation commit, then this record.
   endpoint and the View Applicants complete button are removed (`f816e7f`,
   `52960e0`).
 
+## Test coverage
+
+Backend line coverage is measured with JaCoCo 0.8.12
+(`jacoco-maven-plugin`, `prepare-agent` and `report` bound to the `test`
+phase in `backend/pom.xml`). Run the backend tests and generate the
+report with `mvn test` in `backend/`; the HTML report is
+`backend/target/site/jacoco/index.html` and the XML report
+`backend/target/site/jacoco/jacoco.xml`. In CI the `backend-test` job
+prints the overall line coverage as `LINE_COVERAGE: NN.NN%` and GitLab
+records it on the pipeline. The build enforces a minimum of 75% line
+coverage: `mvn jacoco:check` runs in `backend-test` and fails the job
+below that threshold. Measured on 2026-12-05 (pipeline #471035, 420
+backend tests, 0 failures): **97.12%** line coverage (2,361 of 2,431
+lines covered).
+
+Code quality is checked in CI by the `code-quality` job, which runs PMD
+7.17.0 (`maven-pmd-plugin` 3.28.0) over the backend with the
+`bestpractices`, `errorprone` and `design` rulesets and publishes the
+findings as a GitLab Code Quality report
+(`gl-code-quality-report.json`, shown on the merge request). The job is
+informational and never fails. On 2026-12-05 it reported 126 findings
+(123 major, 1 minor, 2 critical), mostly `MissingSerialVersionUID` on
+the JPA entities (44) and `DataClass` on the data records (14).
+
 ## Design principles
 
 The payment module (US-39) is the worked example. Each class has one job:
