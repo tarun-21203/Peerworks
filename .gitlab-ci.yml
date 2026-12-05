@@ -270,18 +270,27 @@ code-quality:
     - mvn -B -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository pmd:pmd -Dformat=net.sourceforge.pmd.renderers.CodeClimateRenderer
     - |
       # The plugin writes the Code Climate report to backend/target/pmd.json
-      # (renderer default file extension "json"). The check is a plain
-      # `[ -f ... ]` test: an `ls` listing several candidate names would
-      # exit non-zero under the runner's `set -e` + pipefail and kill the
-      # script before the report is copied.
-      if [ -f target/pmd.json ]; then
-        echo "PMD Code Climate report: target/pmd.json"
-        cp target/pmd.json "$CI_PROJECT_DIR/gl-code-quality-report.json"
-      else
-        echo "ERROR: target/pmd.json not produced; backend/target holds:"
-        ls target/
-        exit 1
-      fi
+      # as one JSON object per line (NDJSON) with absolute file paths and no
+      # fingerprint. GitLab's Code Quality artifact needs a single JSON
+      # array, repo-root-relative paths, and a fingerprint per issue, so
+      # convert it here: strip the $CI_PROJECT_DIR prefix, wrap the lines
+      # in [ ... ], and add an md5 fingerprint (hash of the issue line)
+      # after each opening brace.
+      if [ ! -f target/pmd.json ]; then echo "ERROR: target/pmd.json not produced; backend/target holds:"; ls target/; exit 1; fi
+      sed "s|$CI_PROJECT_DIR/||g" target/pmd.json > /tmp/pmd-relative.json
+      {
+        echo "["
+        FIRST=1
+        while IFS= read -r LINE; do
+          FP=$(printf '%s' "$LINE" | md5sum | cut -d' ' -f1)
+          FIXED=$(printf '%s' "$LINE" | sed "s/^{/{\"fingerprint\":\"$FP\",/")
+          if [ "$FIRST" -eq 1 ]; then FIRST=0; else printf ',\n'; fi
+          printf '%s' "$FIXED"
+        done < /tmp/pmd-relative.json
+        echo ""
+        echo "]"
+      } > "$CI_PROJECT_DIR/gl-code-quality-report.json"
+      echo "Code Quality report: $(grep -c '\"type\":\"issue\"' "$CI_PROJECT_DIR/gl-code-quality-report.json" || true) findings"
   artifacts:
     reports:
       codequality: gl-code-quality-report.json
