@@ -253,3 +253,77 @@ Notifications
 
 Logout
 ```
+
+## 11. Administrator: Suspending Users and Resolving Disputes
+
+Administrators work in the admin area (`/admin`). Its sidebar lists
+**Dashboard**, **Users**, **Posts**, **Reviews** and **Disputes**.
+
+### Suspending or Reinstating a User (US-46)
+
+Scenario: a student keeps posting spam, so an administrator suspends them.
+
+1. The administrator opens **Users** and selects the student. Suspended
+   accounts carry a red **Suspended** chip, so they are easy to find later.
+2. On the student's page they select **Suspend user**, write a **Reason**
+   (required, up to 500 characters) and confirm with **Suspend**. The dialog
+   warns that the student will not be able to log in and that their open
+   postings leave the feed until they are reinstated.
+3. The student's page now shows the **Suspended** chip and the reason, and
+   the student gets a notification with the reason.
+
+Administrators cannot be suspended, so their pages show no suspend action.
+
+What the suspended student sees:
+
+- If they are signed in, the app notices within about 5 seconds. It opens
+  **Notifications**, where the suspension notice is, behind an
+  **Account suspended** popup: "Your account has been suspended. Please
+  contact admin.", the reason, and every administrator's email as a link.
+  Only **OK** closes the popup, and it logs them out.
+- If they try to log in, the same popup appears. A wrong password still
+  shows the usual login error.
+- Their open postings disappear from the feed and search for everyone else.
+
+To reinstate, the administrator opens the student's page and selects
+**Reinstate user**. The student can log in again, gets a notification that
+their account is reinstated, and their open postings return to the feed.
+
+### Resolving a Payment Dispute (US-47)
+
+Scenario: a poster and an applicant disagree about the work, and one of them
+has raised a dispute from the project page (US-42), so the held payment is
+frozen.
+
+1. The administrator opens **Disputes** from the sidebar or the dashboard.
+   **Open** lists every open dispute, the one waiting longest first, with
+   the project, both people and when it was raised. **Decided** lists past
+   decisions, latest first.
+2. **Review dispute** opens the dispute page. It shows the poster and the
+   applicant with their emails, the account of the student who raised the
+   dispute and the other side's response, the payment, the agreed scope,
+   and the milestones with their due dates and status.
+3. The administrator chooses where the payment goes:
+   - **Release to applicant**: the applicant is paid and the project is
+     marked complete, so both students can review each other. This needs
+     the applicant's payout details; until they add them, the button is
+     disabled and the page says why.
+   - **Refund to poster**: the payment goes back to the poster and the
+     project is cancelled.
+4. A dialog confirms the amount and where it goes, and asks for a
+   **Note to both students** (required, up to 500 characters).
+5. The dispute moves to **Decided**, with the outcome, the note, who decided
+   it and when. A dispute can be decided only once, so a second decision is
+   refused.
+
+What both students see:
+
+- A notification with the outcome and the administrator's note. The student
+  who receives the payment reads that it went "to you"; the other reads who
+  got it. Selecting the notification opens the project.
+- On the project page: "An administrator decided this dispute. The payment
+  was released (or refunded) to …", followed by the administrator's note and
+  the reason the dispute was raised.
+- After a refund, the poster's applicant list shows **Payment refunded**
+  instead of the pay and complete actions, and the applicant's
+  **My Applications** shows the same chip.
