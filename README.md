@@ -706,6 +706,29 @@ flow, and `ProjectController` only maps HTTP to the service.
   entities whose accessors each read one field, which raises LCOM without
   meaning the class does two jobs. `BookingStatus`, `MilestoneStatus` and
   `PaymentStatus` are -1.0 (enums with no methods, so LCOM does not apply).
+- Code smells for US-01, US-02 and US-03: DesigniteJava 2.9.1 was run over
+  the auth code on 2026-12-05 (the `auth` package, `AuthService`,
+  `EmailService`, `JwtService`, `JwtAuthenticationFilter`, `SecurityConfig`
+  and the token entities). The report is
+  `docs/quality/US-01-03-auth-smells.csv`: each reported smell has a
+  disposition and a justification. Fixed during the review, one commit per
+  file (`2722d77` EmailService, `1ef1be6` AuthService, `4a1badf` JwtService,
+  `32ce6a3` JwtAuthenticationFilter, `c08c15b` SecurityConfig, `732cb60`
+  StrongPasswordValidator, `3e1a273` AuthController): the long email
+  statements and the layout template, the long token-lookup statements, the
+  magic numbers, the long filter statements and the long security chain. The
+  remaining findings are justified in the CSV (tool false positives such as
+  the validator and configuration abstractions, the eleven-dependency
+  `AuthService` constructor the tests construct directly, and the
+  eight-field suspended-error record construction). Cohesion (LCOM) for the
+  auth classes: `AuthService` 0.0, `AuthController` 0.0, `EmailService` 0.0,
+  `JwtService` 0.0, `JwtAuthenticationFilter` 0.0, `VerificationToken` 0.3,
+  `PasswordResetToken` 0.3, `RevokedToken` 0.5 and `DalEmailValidator` 0.0.
+  The token entities are JPA entities whose accessors each read one field,
+  which raises LCOM without meaning the class does two jobs.
+  `StrongPasswordValidator` is -1.0 (no fields, so LCOM does not apply).
+  `SecurityConfig` is 1.0 because its three beans (filter chain, password
+  encoder, CORS source) are independent by design.
 
 ## Project layout
 
