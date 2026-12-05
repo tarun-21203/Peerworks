@@ -247,12 +247,42 @@ deploy:
   rules:
     - if: $CI_COMMIT_BRANCH == "dev"
 
+# --- Code quality ------------------------------------------------------------
+# GitLab's default Code-Quality template cannot run on the Dal runner: its
+# CodeClimate engines are pulled from Docker Hub and the pull is denied
+# there (verified Dec 5 — the template job failed in pipelines #471007 and
+# #471010 with "pull access denied for codeclimate/codeclimate-structure").
+# Instead PMD analyses the backend and writes a Code Climate-format report
+# that GitLab ingests as a Code Quality report (findings show on the merge
+# request's Code Quality tab). The job never fails on findings — pmd:pmd
+# only reports them.
+code-quality:
+  stage: test
+  image: maven:3.9-eclipse-temurin-21
+  cache:
+    key: maven-peerwork
+    paths:
+      - .m2/repository
+  script:
+    - cd backend
+    - mvn -B -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository pmd:pmd -Dformat=net.sourceforge.pmd.renderers.CodeClimateRenderer
+    - |
+      # The plugin writes the Code Climate report into backend/target
+      # (exact name depends on the plugin version); normalise it to the
+      # repo-root file GitLab expects.
+      REPORT=$(ls target/pmd.json target/codeclimate.json target/pmd-codeclimate.json 2>/dev/null | head -n 1)
+      if [ -z "$REPORT" ]; then echo "ERROR: no Code Climate report in backend/target:"; ls target/; exit 1; fi
+      echo "PMD Code Climate report: $REPORT"
+      cp "$REPORT" "$CI_PROJECT_DIR/gl-code-quality-report.json"
+  artifacts:
+    reports:
+      codequality: gl-code-quality-report.json
+    paths:
+      - gl-code-quality-report.json
+    expire_in: 1 week
+
 # --- Security scanning -------------------------------------------------------
 # GitLab Secret Detection scans every pipeline for accidentally committed
 # credentials. Findings appear under Secure > Secret Detection.
-# GitLab Code Quality runs the default CodeClimate-based analysis; findings
-# appear under the merge request's Code Quality tab. (Classic template,
-# verified to resolve on this instance via the CI lint API.)
 include:
   - template: Security/Secret-Detection.gitlab-ci.yml
-  - template: Code-Quality.gitlab-ci.yml
