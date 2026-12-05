@@ -127,8 +127,8 @@ public class ProjectController {
     @PostMapping("/milestones/{milestoneId}/confirm")
     public ResponseEntity<ApiResponse<MilestoneDto>> confirmMilestone(
             @PathVariable Long milestoneId, @AuthenticationPrincipal Long currentUserId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Milestone confirmed", projectService.confirmMilestone(milestoneId, currentUserId)));
+        MilestoneDto milestone = projectService.confirmMilestone(milestoneId, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("Milestone confirmed", milestone));
     }
 
     /** US-35 AC2: the poster sends a finished milestone back with a note. */
@@ -137,9 +137,8 @@ public class ProjectController {
             @PathVariable Long milestoneId,
             @Valid @RequestBody SendBackMilestoneRequest request,
             @AuthenticationPrincipal Long currentUserId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Milestone sent back",
-                projectService.sendBackMilestone(milestoneId, request.note(), currentUserId)));
+        MilestoneDto milestone = projectService.sendBackMilestone(milestoneId, request.note(), currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("Milestone sent back", milestone));
     }
 
     @DeleteMapping("/milestones/{milestoneId}")

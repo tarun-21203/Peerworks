@@ -74,6 +74,9 @@ public class ProjectService {
 
     private static final String MILESTONE_DONE_MESSAGE = "%s marked \"%s\" done. It is ready for you to check.";
 
+    private static final String MILESTONE_CONFIRMED_MESSAGE = "%s confirmed \"%s\" as complete.";
+    private static final String MILESTONE_SENT_BACK_MESSAGE = "%s sent \"%s\" back: %s";
+
     private static final String CLOSED_PROJECT_MESSAGE =
             "This project is closed, so its milestones can no longer change.";
 
@@ -431,12 +434,10 @@ public class ProjectService {
     public MilestoneDto confirmMilestone(Long milestoneId, Long userId) {
         Milestone milestone = awaitingMilestoneForPoster(milestoneId, userId);
         milestone.setStatus(MilestoneStatus.COMPLETE);
-        Application application = milestone.getBooking().getApplication();
-        notificationService.createNotification(
-                application.getApplicant(),
-                MILESTONE_CONFIRMED,
-                poster(application).getName() + " confirmed \"" + milestone.getTitle() + "\" as complete.",
-                application.getId());
+        Application application = applicationOf(milestone);
+        String name = actorName(application, userId);
+        String message = String.format(MILESTONE_CONFIRMED_MESSAGE, name, milestone.getTitle());
+        notifyOther(application, userId, MILESTONE_CONFIRMED, message);
         return toDto(milestone);
     }
 
@@ -446,19 +447,16 @@ public class ProjectService {
         String trimmed = note.trim();
         milestone.setStatus(MilestoneStatus.TO_DO);
         milestone.setSendBackNote(trimmed);
-        Application application = milestone.getBooking().getApplication();
-        notificationService.createNotification(
-                application.getApplicant(),
-                MILESTONE_SENT_BACK,
-                poster(application).getName() + " sent \"" + milestone.getTitle() + "\" back: " + trimmed,
-                application.getId());
+        Application application = applicationOf(milestone);
+        String name = actorName(application, userId);
+        String message = String.format(MILESTONE_SENT_BACK_MESSAGE, name, milestone.getTitle(), trimmed);
+        notifyOther(application, userId, MILESTONE_SENT_BACK, message);
         return toDto(milestone);
     }
 
     private Milestone awaitingMilestoneForPoster(Long milestoneId, Long userId) {
-        Milestone milestone = milestoneRepository.findByIdForUpdate(milestoneId)
-                .orElseThrow(() -> new MilestoneNotFoundException(milestoneId));
-        Application application = milestone.getBooking().getApplication();
+        Milestone milestone = lockedMilestone(milestoneId);
+        Application application = applicationOf(milestone);
         requireMember(application, userId);
         if (!isPoster(application, userId)) {
             throw new ProjectAccessDeniedException();
