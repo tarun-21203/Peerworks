@@ -17,6 +17,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,9 +48,7 @@ public class TagService {
     /** AC1: every tag a student can pick from. */
     @Transactional(readOnly = true)
     public TagOptionsResponse options() {
-        return new TagOptionsResponse(
-                interestRepository.findAllByOrderByNameAsc().stream().map(TagDto::from).toList(),
-                skillRepository.findAllByOrderByNameAsc().stream().map(TagDto::from).toList());
+        return new TagOptionsResponse(interestOptions(), skillOptions());
     }
 
     /**
@@ -59,20 +58,18 @@ public class TagService {
     @Transactional
     public TagDto addInterest(String rawName) {
         String name = normalize(rawName);
-        return TagDto.from(
-                interestRepository
-                        .findByNameIgnoreCase(name)
-                        .orElseGet(() -> interestRepository.save(new Interest(name))));
+        Optional<Interest> existing = interestRepository.findByNameIgnoreCase(name);
+        Interest interest = existing.orElseGet(() -> interestRepository.save(new Interest(name)));
+        return TagDto.from(interest);
     }
 
     /** Same as {@link #addInterest} for expertise tags. */
     @Transactional
     public TagDto addSkill(String rawName) {
         String name = normalize(rawName);
-        return TagDto.from(
-                skillRepository
-                        .findByNameIgnoreCase(name)
-                        .orElseGet(() -> skillRepository.save(new Skill(name))));
+        Optional<Skill> existing = skillRepository.findByNameIgnoreCase(name);
+        Skill skill = existing.orElseGet(() -> skillRepository.save(new Skill(name)));
+        return TagDto.from(skill);
     }
 
     @Transactional(readOnly = true)
@@ -101,12 +98,7 @@ public class TagService {
      */
     @Transactional(readOnly = true)
     public Set<Long> usersTaggedWith(String... names) {
-        List<String> keys = Arrays.stream(names)
-                .filter(Objects::nonNull)
-                .map(name -> normalize(name).toLowerCase(Locale.ROOT))
-                .filter(name -> !name.isEmpty())
-                .distinct()
-                .toList();
+        List<String> keys = tagKeys(names);
         if (keys.isEmpty()) {
             return Set.of();
         }
@@ -123,13 +115,41 @@ public class TagService {
 
         userInterestRepository.deleteByUserId(userId);
         userSkillRepository.deleteByUserId(userId);
-        userInterestRepository.saveAll(interests.stream().map(i -> new UserInterest(userId, i)).toList());
-        userSkillRepository.saveAll(skills.stream().map(s -> new UserSkill(userId, s)).toList());
+        userInterestRepository.saveAll(interestLinks(userId, interests));
+        userSkillRepository.saveAll(skillLinks(userId, skills));
+    }
+
+    private static List<UserInterest> interestLinks(Long userId, List<Interest> interests) {
+        return interests.stream().map(interest -> new UserInterest(userId, interest)).toList();
+    }
+
+    private static List<UserSkill> skillLinks(Long userId, List<Skill> skills) {
+        return skills.stream().map(skill -> new UserSkill(userId, skill)).toList();
+    }
+
+    /** Lower-cased, normalized, distinct names; nulls and blanks are dropped so they match nobody. */
+    private static List<String> tagKeys(String... names) {
+        return Arrays.stream(names)
+                .filter(Objects::nonNull)
+                .map(name -> normalize(name).toLowerCase(Locale.ROOT))
+                .filter(name -> !name.isEmpty())
+                .distinct()
+                .toList();
     }
 
     /** Trims and collapses inner whitespace: "  Machine   Learning " -> "Machine Learning". */
     private static String normalize(String name) {
         return name.trim().replaceAll("\\s+", " ");
+    }
+
+    private List<TagDto> interestOptions() {
+        List<Interest> interests = interestRepository.findAllByOrderByNameAsc();
+        return interests.stream().map(TagDto::from).toList();
+    }
+
+    private List<TagDto> skillOptions() {
+        List<Skill> skills = skillRepository.findAllByOrderByNameAsc();
+        return skills.stream().map(TagDto::from).toList();
     }
 
     private static <T> List<T> findAll(List<T> found, Collection<Long> requested) {
