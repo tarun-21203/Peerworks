@@ -3,6 +3,7 @@ package ca.dal.peerwork.security;
 import ca.dal.peerwork.user.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jws;
+import io.jsonwebtoken.JwtBuilder;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import java.nio.charset.StandardCharsets;
@@ -20,6 +21,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class JwtService {
 
+    /** HS256 needs a key of at least 256 bits. */
+    private static final int MIN_SECRET_BYTES = 32;
+
     private final SecretKey signingKey;
     private final long expirationMs;
 
@@ -27,7 +31,7 @@ public class JwtService {
             @Value("${peerwork.jwt.secret}") String secret,
             @Value("${peerwork.jwt.expiration-ms:86400000}") long expirationMs) {
         byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
-        if (keyBytes.length < 32) {
+        if (keyBytes.length < MIN_SECRET_BYTES) {
             throw new IllegalArgumentException("peerwork.jwt.secret must be at least 32 bytes long");
         }
         this.signingKey = Keys.hmacShaKeyFor(keyBytes);
@@ -38,17 +42,15 @@ public class JwtService {
         String jti = UUID.randomUUID().toString();
         Instant now = Instant.now();
         Instant expiresAt = now.plusMillis(expirationMs);
-        String token =
-                Jwts.builder()
-                        .subject(user.getId().toString())
-                        .claim("email", user.getEmail())
-                        .claim("role", user.getRole().name())
-                        .id(jti)
-                        .issuedAt(Date.from(now))
-                        .expiration(Date.from(expiresAt))
-                        .signWith(signingKey)
-                        .compact();
-        return new GeneratedToken(token, jti, expiresAt);
+        JwtBuilder builder = Jwts.builder();
+        builder.subject(user.getId().toString());
+        builder.claim("email", user.getEmail());
+        builder.claim("role", user.getRole().name());
+        builder.id(jti);
+        builder.issuedAt(Date.from(now));
+        builder.expiration(Date.from(expiresAt));
+        builder.signWith(signingKey);
+        return new GeneratedToken(builder.compact(), jti, expiresAt);
     }
 
     /**
