@@ -373,8 +373,8 @@ npm run lint                  # oxlint
   ```
 
   The HTML report is written to `backend/target/site/jacoco/index.html`.
-  On `dev` (5 December 2026) the backend suite covers 97.1% of lines (2361
-  of 2431) and 90.4% of branches.
+  On `dev` (5 December 2026) the backend suite covers 97.1% of lines (2362
+  of 2432) and 90.4% of branches.
 - **TDD.** Stories from US-28 onward were built test-first. The failing-test
   commit for each one is recorded under
   [Test-Driven Development (TDD)](#test-driven-development-tdd).
