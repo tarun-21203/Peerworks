@@ -66,12 +66,16 @@ backend-test:
     - cd backend
     - mvn -B -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository test
     - |
-      # Overall line coverage from the JaCoCo XML report (report-level
-      # LINE counter is the first match in jacoco.xml).
-      eval $(grep -m1 '<counter type="LINE"' target/site/jacoco/jacoco.xml | sed -E 's/.*missed="([0-9]+)" covered="([0-9]+)".*/MISSED=\1 COVERED=\2/')
+      # Overall line coverage from the JaCoCo XML report. Report-level
+      # counters are written AFTER all packages in jacoco.xml, so the
+      # overall LINE counter is the LAST match in the file (grep -m1
+      # would read the first class's counter instead).
+      eval $(grep '<counter type="LINE"' target/site/jacoco/jacoco.xml | tail -1 | sed -E 's/.*missed="([0-9]+)" covered="([0-9]+)".*/MISSED=\1 COVERED=\2/')
       TOTAL=$((MISSED + COVERED))
       PCT=$(awk -v c="$COVERED" -v t="$TOTAL" 'BEGIN { printf "%.2f", (t>0 ? 100*c/t : 0) }')
       echo "LINE_COVERAGE: $PCT%"
+    # Enforce the 0.75 line-coverage gate (rules configured in pom.xml).
+    - mvn -B -Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository jacoco:check
   artifacts:
     when: always
     reports:
