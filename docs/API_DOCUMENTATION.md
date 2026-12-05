@@ -83,17 +83,58 @@ Request:
 {
   "name": "Student Name",
   "email": "student@dal.ca",
-  "password": "password"
+  "password": "Str0ng!Pass1"
 }
 ```
 
 Backend responsibilities:
 
-- Validate the Dal email requirement.
-- Check whether the email already exists.
-- Hash the password.
-- Create the user.
-- Return the appropriate response.
+- Validate the Dal email requirement (`AUTH_EMAIL_DOMAIN`, default `dal.ca`).
+- Validate the password: at least 10 characters with upper- and lowercase
+  letters, a digit and a symbol.
+- Check whether the email already exists (`409` if it does).
+- Hash the password with BCrypt.
+- Create the user unverified and email a verification link.
+
+Response `201`:
+
+```json
+{ "message": "Account created. Please check your Dal email to verify your address." }
+```
+
+### Verify Email and Resend the Link
+
+```http
+POST /api/v1/auth/verify
+POST /api/v1/auth/resend-verification
+```
+
+`verify` takes `{ "token": "…" }`, the token from the emailed
+`/verify-email?token=…` link. A valid token marks the email verified and is
+consumed; an expired, used or unknown token gets `400`. Links expire after
+`AUTH_VERIFICATION_TTL_MINUTES` (default 2).
+
+`resend-verification` takes `{ "email": "student@dal.ca" }`, consumes any
+outstanding tokens and sends a fresh link. It always answers `200` with the
+same message, so it cannot be used to find out which emails are registered.
+
+### Forgot and Reset Password
+
+```http
+POST /api/v1/auth/forgot-password
+POST /api/v1/auth/reset-password
+```
+
+`forgot-password` takes `{ "email": "student@dal.ca" }` and emails a reset
+link to `/reset-password?token=…`, valid for 1 hour. Like resend, it always
+answers `200` with the same message.
+
+`reset-password` takes `{ "token": "…", "newPassword": "…" }`. The new
+password follows the same strength rule as registration. An invalid or
+expired token gets `400`.
+
+All six endpoints above (register, verify, resend, login, forgot, reset) are
+public; every other endpoint needs a JWT.
 
 ### Login
 
@@ -164,7 +205,9 @@ calls it on page load and again after saving a profile.
 POST /api/v1/auth/logout
 ```
 
-The frontend clears its authentication state/token.
+The token's `jti` is stored in `revoked_tokens`, so the same token gets `401`
+from then on, even before it expires. The frontend clears its
+authentication state.
 
 ## 5. Profile APIs
 
@@ -911,6 +954,94 @@ the soonest milestone still open (to do or awaiting confirmation), otherwise the
 and `null` once the project is closed. `applicationId` opens the project with `GET /api/v1/applications/{applicationId}/project`,
 which has the agreed scope, the due date and every milestone with its status.
 
+### Pay into Escrow (US-39)
+
+```http
+POST /api/v1/payments
+GET  /api/v1/payments/application/{applicationId}
+```
+
+The poster pays for an accepted application. Payments go through
+`SimulatedPaymentGateway`: no real money moves.
+
+Request:
+
+```json
+{
+  "applicationId": 7,
+  "cardNumber": "4242424242424242",
+  "expiry": "12/28",
+  "cvc": "123"
+}
+```
+
+`cardNumber` must be 16 digits, `expiry` `MM/YY` and `cvc` 3 digits (`400`
+with `fieldErrors` otherwise). The card `4242424242424242` succeeds and
+`4000000000000002` (or any other number) is declined.
+
+Response data:
+
+```json
+{
+  "id": 3,
+  "applicationId": 7,
+  "amount": 20.00,
+  "status": "HELD",
+  "gatewayReference": "sim-…",
+  "cardLast4": "4242",
+  "createdAt": "2026-11-12T15:02:11Z"
+}
+```
+
+The amount is the posting's compensation. Rules:
+
+- Only the poster can pay (`403`); the application must be `ACCEPTED`
+  (`409`); an unknown application is `404`.
+- A declined card holds nothing and returns `402` with the decline message.
+- Paying again returns the existing payment without charging again.
+- A posting with no compensation needs no payment: `status` is
+  `NO_PAYMENT_REQUIRED`.
+
+`GET /payments/application/{applicationId}` returns the payment to the poster
+or the applicant (`403` for anyone else). `status` is `HELD`, `RELEASED`,
+`REFUNDED`, `NO_PAYMENT_REQUIRED`, or `NONE` when nothing has been paid yet.
+
+### Payout Details (US-40)
+
+```http
+POST /api/v1/payout-details
+GET  /api/v1/payout-details
+GET  /api/v1/payout-details/status
+```
+
+The caller saves (or replaces) their own payout details:
+
+```json
+{
+  "accountHolderName": "John Doe",
+  "bankName": "Scotiabank",
+  "accountNumber": "123456789"
+}
+```
+
+`accountNumber` must be 7 to 12 digits; the holder and bank are required.
+A complete profile is needed (`403` otherwise). Only the last four digits
+are stored, and responses carry only them:
+
+```json
+{
+  "accountHolderName": "John Doe",
+  "bankName": "Scotiabank",
+  "accountLast4": "6789",
+  "updatedAt": "2026-11-17T10:00:00Z"
+}
+```
+
+`GET /payout-details` returns the caller's details or `404` when none are set.
+`GET /payout-details/status` returns `{ "hasDetails": true }`. Releasing a
+payment (US-41, US-47) needs the applicant's payout details and answers
+`409` without them.
+
 ## 10. Notification APIs
 
 | Method | Endpoint | Purpose |
@@ -991,29 +1122,32 @@ ROLE_ADMIN
 
 | Method | Endpoint | Purpose |
 |---|---|---|
+| `GET` | `/api/v1/admin/access` | The signed-in administrator's id, name, email and role (US-25) |
 | `GET` | `/api/v1/admin/users` | View all users |
+| `GET` | `/api/v1/admin/users/{userId}/postings` | One user's postings (US-26) |
 | `GET` | `/api/v1/admin/postings` | View all postings |
 | `POST` | `/api/v1/admin/postings/{postingId}/remove` | Remove a posting with a reason and notify its poster |
 | `GET` | `/api/v1/admin/reviews` | View active reviews for moderation |
 | `DELETE` | `/api/v1/admin/reviews/{reviewId}` | Remove a review from public profiles and rating averages |
-| `GET` | `/api/v1/admin/dashboard` | Dashboard statistics |
+| `GET` | `/api/v1/admin/overview` | Overview counts for the dashboard (US-28) |
 | `POST` | `/api/v1/admin/users/{userId}/suspend` | Suspend a user with a short reason (US-46) |
 | `POST` | `/api/v1/admin/users/{userId}/reinstate` | Reinstate a suspended user (US-46) |
 | `GET` | `/api/v1/admin/disputes` | Open payment disputes, or `?status=RESOLVED` for decided ones (US-47) |
 | `GET` | `/api/v1/admin/disputes/{bookingId}` | One dispute with both accounts, scope and milestones (US-47) |
 | `POST` | `/api/v1/admin/disputes/{bookingId}/resolve` | Release the payment to the applicant or refund the poster (US-47) |
 
-Example dashboard response data:
+Example overview response:
 
 ```json
 {
-  "totalUsers": 250,
-  "totalPostings": 80,
-  "openPostings": 42,
-  "totalApplications": 310,
-  "totalMatches": 35
+  "userCount": 250,
+  "postingCount": 80,
+  "matchCount": 35
 }
 ```
+
+`matchCount` counts `ACCEPTED` applications. Students get `403` on every
+admin endpoint and anonymous callers `401`.
 
 ### Suspend and Reinstate a User (US-46)
 
@@ -1155,89 +1289,108 @@ stay as its record.
 
 ## 12. Complete API Map
 
+Generated from the controllers; every path is under `/api/v1`.
+
 ```text
 /api/v1
 │
 ├── auth
-│   ├── POST /register
-│   ├── POST /login
-│   └── POST /logout
+│   ├── POST /register                 public
+│   ├── POST /verify                   public
+│   ├── POST /resend-verification      public
+│   ├── POST /login                    public
+│   ├── POST /forgot-password          public
+│   ├── POST /reset-password           public
+│   ├── POST /logout
+│   └── GET  /me
 │
 ├── profile
 │   ├── POST /
-│   ├── GET /me
-│   └── PUT /me
+│   ├── GET  /me
+│   └── PUT  /me
 │
 ├── tags
-│   ├── GET /
+│   ├── GET  /
 │   ├── POST /interests
 │   └── POST /skills
 │
 ├── postings
-│   ├── GET /
+│   ├── GET  /                         public (?domain, ?commitmentType, ?q, ?matchInterests)
 │   ├── POST /
-│   ├── GET /my
-│   ├── GET /{id}
-│   ├── PUT /{id}
+│   ├── GET  /my
+│   ├── GET  /{id}                     public
+│   ├── PUT  /{id}
 │   ├── POST /{id}/close
-│   └── /{id}/applications
-│       ├── POST /
-│       └── GET /
+│   ├── POST /{id}/applications        apply
+│   └── GET  /{postingId}/applications applicant list (poster only)
 │
 ├── applications
-│   ├── GET /my
-│   ├── POST /{id}/accept
-│   ├── POST /{id}/decline
-│   ├── GET /{id}/project
-│   ├── POST /{id}/bookings
-│   ├── POST /{id}/milestones
-│   ├── POST /{id}/cancellation
-│   ├── POST /{id}/cancellation/agree
-│   ├── POST /{id}/cancellation/decline
-│   ├── POST /{id}/complete
-│   └── /{id}/messages
-│       ├── GET /
-│       └── POST /
+│   ├── GET  /my
+│   ├── POST /{applicationId}/accept
+│   ├── POST /{applicationId}/decline
+│   ├── GET  /{applicationId}/messages
+│   ├── POST /{applicationId}/messages
+│   ├── GET  /{applicationId}/project
+│   ├── POST /{applicationId}/bookings
+│   ├── POST /{applicationId}/milestones
+│   ├── POST /{applicationId}/cancellation
+│   ├── POST /{applicationId}/cancellation/agree
+│   ├── POST /{applicationId}/cancellation/decline
+│   └── POST /{applicationId}/complete
+│
+├── conversations
+│   └── GET  /
+│
+├── projects
+│   └── GET  /
+│
+├── bookings
+│   ├── POST /{bookingId}/confirm
+│   ├── POST /{bookingId}/decline
+│   ├── POST /{bookingId}/dispute
+│   └── POST /{bookingId}/dispute/respond
+│
+├── milestones
+│   ├── PUT    /{milestoneId}
+│   ├── DELETE /{milestoneId}
+│   ├── POST   /{milestoneId}/done
+│   ├── POST   /{milestoneId}/confirm
+│   └── POST   /{milestoneId}/send-back
 │
 ├── payments
 │   ├── POST /
-│   └── GET /application/{applicationId}
+│   └── GET  /application/{applicationId}
+│
+├── payout-details
+│   ├── POST /
+│   ├── GET  /
+│   └── GET  /status
 │
 ├── reviews
-│   ├── GET /applications/{applicationId}
 │   ├── POST /applications/{applicationId}
-│   └── GET /users/{userId}
-│
-├── projects
-│   └── GET /
-│
-├── bookings
-│   ├── POST /{id}/confirm
-│   └── POST /{id}/decline
-│
-├── milestones
-│   ├── PUT /{id}
-│   ├── DELETE /{id}
-│   └── POST /{id}/done
-│
-├── conversations
-│   └── GET /
+│   ├── GET  /applications/{applicationId}
+│   └── GET  /users/{userId}
 │
 ├── notifications
-│   ├── GET /
-│   ├── GET /unread-count
-│   ├── PUT /{id}/read
-│   └── PUT /read-all
+│   ├── GET  /
+│   ├── GET  /unread-count
+│   ├── PUT  /{id}/read
+│   └── PUT  /read-all
 │
-└── admin
-    ├── GET /users
-    ├── POST /users/{id}/suspend
-    ├── POST /users/{id}/reinstate
-    ├── GET /disputes
-    ├── GET /disputes/{bookingId}
-    ├── POST /disputes/{bookingId}/resolve
-    ├── GET /postings
-    └── GET /dashboard
+└── admin                              ADMIN role
+    ├── GET    /access
+    ├── GET    /overview
+    ├── GET    /users
+    ├── GET    /users/{userId}/postings
+    ├── POST   /users/{userId}/suspend
+    ├── POST   /users/{userId}/reinstate
+    ├── GET    /postings
+    ├── POST   /postings/{postingId}/remove
+    ├── GET    /reviews
+    ├── DELETE /reviews/{reviewId}
+    ├── GET    /disputes                (?status=OPEN|RESOLVED)
+    ├── GET    /disputes/{bookingId}
+    └── POST   /disputes/{bookingId}/resolve
 ```
 
 ## 13. Authentication for Protected APIs
