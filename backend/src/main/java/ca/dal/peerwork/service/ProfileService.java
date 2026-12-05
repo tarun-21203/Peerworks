@@ -8,8 +8,10 @@ import ca.dal.peerwork.profile.Profile;
 import ca.dal.peerwork.profile.ProfileRepository;
 import ca.dal.peerwork.profile.dto.ProfileRequest;
 import ca.dal.peerwork.profile.dto.ProfileResponse;
+import ca.dal.peerwork.tag.dto.TagDto;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -101,13 +103,10 @@ public class ProfileService {
 
     private ProfileResponse toResponse(Profile profile) {
         User user = profile.getUser();
+        List<TagDto> interests = tagService.interestsOf(user.getId());
+        List<TagDto> skills = tagService.skillsOf(user.getId());
+        boolean complete = isComplete(profile);
         return new ProfileResponse(
-                user.getName(),
-                user.getEmail(),
-                profile.getDepartment(),
-                profile.getBio(),
-                tagService.interestsOf(user.getId()),
-                tagService.skillsOf(user.getId()),
-                isComplete(profile));
+                user.getName(), user.getEmail(), profile.getDepartment(), profile.getBio(), interests, skills, complete);
     }
 }
