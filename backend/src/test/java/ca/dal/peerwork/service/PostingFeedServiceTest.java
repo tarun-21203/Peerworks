@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.posting.PostingRepository;
 import ca.dal.peerwork.posting.PostingStatus;
+import ca.dal.peerwork.posting.dto.PostingFeedFilter;
 import ca.dal.peerwork.profile.ProfileRepository;
 import ca.dal.peerwork.tag.dto.TagDto;
 import ca.dal.peerwork.user.UserRepository;
@@ -51,7 +52,7 @@ class PostingFeedServiceTest {
         when(tagService.interestsOf(7L))
                 .thenReturn(List.of(new TagDto(1L, "Data Science"), new TagDto(2L, "Design")));
 
-        postingService.getOpenPostings(null, null, null, true, 7L);
+        postingService.getOpenPostings(new PostingFeedFilter(null, null, null, true), 7L);
 
         verify(postingRepository).findOpenPostingsWithFilters(
                 eq(PostingStatus.OPEN), isNull(), eq(false), eq(List.of("data science", "design")), isNull(), isNull());
@@ -61,7 +62,7 @@ class PostingFeedServiceTest {
     void matchInterests_withoutInterests_returnsEveryDomain() {
         when(tagService.interestsOf(7L)).thenReturn(List.of());
 
-        postingService.getOpenPostings(null, null, null, true, 7L);
+        postingService.getOpenPostings(new PostingFeedFilter(null, null, null, true), 7L);
 
         verify(postingRepository).findOpenPostingsWithFilters(
                 eq(PostingStatus.OPEN), isNull(), eq(true), anyList(), isNull(), isNull());
@@ -69,7 +70,7 @@ class PostingFeedServiceTest {
 
     @Test
     void matchInterests_withChosenDomain_ignoresInterests() {
-        postingService.getOpenPostings("Software", null, null, true, 7L);
+        postingService.getOpenPostings(new PostingFeedFilter("Software", null, null, true), 7L);
 
         verify(tagService, never()).interestsOf(any());
         verify(postingRepository).findOpenPostingsWithFilters(
@@ -78,7 +79,7 @@ class PostingFeedServiceTest {
 
     @Test
     void matchInterests_anonymous_doesNotLookUpInterests() {
-        postingService.getOpenPostings(null, null, null, true, null);
+        postingService.getOpenPostings(new PostingFeedFilter(null, null, null, true), null);
 
         verify(tagService, never()).interestsOf(any());
         verify(postingRepository).findOpenPostingsWithFilters(
@@ -87,7 +88,7 @@ class PostingFeedServiceTest {
 
     @Test
     void matchInterestsOff_doesNotLookUpInterests() {
-        postingService.getOpenPostings(null, null, null, false, 7L);
+        postingService.getOpenPostings(new PostingFeedFilter(null, null, null, false), 7L);
 
         verify(tagService, never()).interestsOf(any());
     }

@@ -4,6 +4,7 @@ import ca.dal.peerwork.common.ApiResponse;
 import ca.dal.peerwork.posting.dto.CreatePostingRequest;
 import ca.dal.peerwork.posting.dto.MyPostingDto;
 import ca.dal.peerwork.posting.dto.PostingDetailDto;
+import ca.dal.peerwork.posting.dto.PostingFeedFilter;
 import ca.dal.peerwork.posting.dto.PostingSummaryDto;
 import ca.dal.peerwork.application.dto.ApplicationDto;
 import ca.dal.peerwork.application.dto.ApplyPostingRequest;
@@ -42,8 +43,8 @@ public class PostingController {
             @RequestParam(required = false, name = "q") String query,
             @RequestParam(defaultValue = "false") boolean matchInterests,
             @AuthenticationPrincipal Long currentUserId) {
-        List<PostingSummaryDto> postings =
-                postingService.getOpenPostings(domain, commitmentType, query, matchInterests, currentUserId);
+        PostingFeedFilter filter = new PostingFeedFilter(domain, commitmentType, query, matchInterests);
+        List<PostingSummaryDto> postings = postingService.getOpenPostings(filter, currentUserId);
         return ResponseEntity.ok(ApiResponse.success(postings));
     }
 

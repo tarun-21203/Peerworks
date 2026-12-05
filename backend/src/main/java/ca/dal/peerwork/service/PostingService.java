@@ -15,6 +15,7 @@ import ca.dal.peerwork.posting.PostingStatus;
 import ca.dal.peerwork.posting.dto.CreatePostingRequest;
 import ca.dal.peerwork.posting.dto.MyPostingDto;
 import ca.dal.peerwork.posting.dto.PostingDetailDto;
+import ca.dal.peerwork.posting.dto.PostingFeedFilter;
 import ca.dal.peerwork.posting.dto.PostingSummaryDto;
 import ca.dal.peerwork.profile.Profile;
 import ca.dal.peerwork.profile.ProfileRepository;
@@ -64,18 +65,15 @@ public class PostingService {
      * (or no login) sees every open posting.
      */
     @Transactional(readOnly = true)
-    public List<PostingSummaryDto> getOpenPostings(
-            String domain, String commitmentType, String query, boolean matchInterests, Long userId) {
-        CommitmentType commitment = parseCommitmentType(commitmentType);
+    public List<PostingSummaryDto> getOpenPostings(PostingFeedFilter filter, Long userId) {
+        String domain = filter.domain();
+        String query = filter.query();
+        CommitmentType commitment = parseCommitmentType(filter.commitmentType());
         String cleanedDomain = (domain != null && !domain.isBlank() && !domain.equalsIgnoreCase("All")) ? domain.trim() : null;
         String cleanedQuery = (query != null && !query.isBlank()) ? query.trim() : null;
 
-        List<String> interestDomains =
-                matchInterests && cleanedDomain == null && userId != null
-                        ? tagService.interestsOf(userId).stream()
-                                .map(interest -> interest.name().toLowerCase(Locale.ROOT))
-                                .toList()
-                        : List.of();
+        boolean useInterests = filter.matchInterests() && cleanedDomain == null && userId != null;
+        List<String> interestDomains = useInterests ? interestDomainsOf(userId) : List.of();
         boolean anyDomain = interestDomains.isEmpty();
 
         List<Posting> postings = postingRepository.findOpenPostingsWithFilters(
@@ -86,22 +84,35 @@ public class PostingService {
                 commitment,
                 cleanedQuery);
 
-        Map<Long, String> departments =
-                postings.isEmpty()
-                        ? Map.of()
-                        : profileRepository
-                                .findByUserIdsWithDepartment(
-                                        postings.stream()
-                                                .map(posting -> posting.getPoster().getId())
-                                                .distinct()
-                                                .toList())
-                                .stream()
-                                .collect(
-                                        Collectors.toMap(
-                                                profile -> profile.getUser().getId(),
-                                                Profile::getDepartment));
-
+        Map<Long, String> departments = departmentsOf(postings);
         return postings.stream().map(p -> mapToSummary(p, departments)).toList();
+    }
+
+    /** US-13: the names of the user's interests, lower-cased to match posting domains. */
+    private List<String> interestDomainsOf(Long userId) {
+        return tagService.interestsOf(userId).stream()
+                .map(interest -> interest.name().toLowerCase(Locale.ROOT))
+                .toList();
+    }
+
+    /** The department of each poster in the feed, by poster id, read in one query. */
+    private Map<Long, String> departmentsOf(List<Posting> postings) {
+        if (postings.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> posterIds = postings.stream().map(PostingService::posterIdOf).distinct().toList();
+        List<Profile> profiles = profileRepository.findByUserIdsWithDepartment(posterIds);
+        return profiles.stream().collect(Collectors.toMap(PostingService::userIdOf, Profile::getDepartment));
+    }
+
+    private static Long posterIdOf(Posting posting) {
+        User poster = posting.getPoster();
+        return poster.getId();
+    }
+
+    private static Long userIdOf(Profile profile) {
+        User user = profile.getUser();
+        return user.getId();
     }
 
     @Transactional(readOnly = true)
