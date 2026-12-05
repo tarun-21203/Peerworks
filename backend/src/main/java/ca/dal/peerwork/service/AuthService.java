@@ -36,6 +36,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AuthService {
 
+    private static final String INVALID_VERIFICATION_MESSAGE = "This verification link is invalid.";
+    private static final String INVALID_RESET_MESSAGE = "This password reset link is invalid.";
+
     private final UserRepository userRepository;
     private final VerificationTokenRepository verificationTokenRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
@@ -94,13 +97,7 @@ public class AuthService {
     /** US-02 AC1: consumes a valid token and marks the email verified. */
     @Transactional
     public void verifyEmail(String tokenValue) {
-        VerificationToken token =
-                verificationTokenRepository
-                        .findByToken(tokenValue)
-                        .orElseThrow(
-                                () ->
-                                        new InvalidVerificationTokenException(
-                                                "This verification link is invalid."));
+        VerificationToken token = findVerificationToken(tokenValue);
         if (!token.isUsable()) {
             throw new InvalidVerificationTokenException(
                     "This verification link has expired or was already used.");
@@ -175,11 +172,8 @@ public class AuthService {
         }
         invalidateOutstandingResetTokens(user.get());
         String tokenValue = UUID.randomUUID().toString();
-        PasswordResetToken token =
-                new PasswordResetToken(
-                        tokenValue,
-                        user.get(),
-                        Instant.now().plus(passwordResetTtlHours, ChronoUnit.HOURS));
+        Instant expiresAt = Instant.now().plus(passwordResetTtlHours, ChronoUnit.HOURS);
+        PasswordResetToken token = new PasswordResetToken(tokenValue, user.get(), expiresAt);
         passwordResetTokenRepository.save(token);
         String link = frontendBaseUrl + "/reset-password?token=" + tokenValue;
         emailService.sendPasswordResetEmail(user.get().getEmail(), user.get().getName(), link);
@@ -188,13 +182,7 @@ public class AuthService {
     /** Consumes a valid reset token and sets the new password. */
     @Transactional
     public void resetPassword(String tokenValue, String newPassword) {
-        PasswordResetToken token =
-                passwordResetTokenRepository
-                        .findByToken(tokenValue)
-                        .orElseThrow(
-                                () ->
-                                        new InvalidPasswordResetTokenException(
-                                                "This password reset link is invalid."));
+        PasswordResetToken token = findResetToken(tokenValue);
         if (!token.isUsable()) {
             throw new InvalidPasswordResetTokenException(
                     "This password reset link has expired or was already used.");
@@ -217,11 +205,8 @@ public class AuthService {
 
     private void sendVerificationEmail(User user) {
         String tokenValue = UUID.randomUUID().toString();
-        VerificationToken token =
-                new VerificationToken(
-                        tokenValue,
-                        user,
-                        Instant.now().plus(verificationTtlMinutes, ChronoUnit.MINUTES));
+        Instant expiresAt = Instant.now().plus(verificationTtlMinutes, ChronoUnit.MINUTES);
+        VerificationToken token = new VerificationToken(tokenValue, user, expiresAt);
         verificationTokenRepository.save(token);
         String link = frontendBaseUrl + "/verify-email?token=" + tokenValue;
         emailService.sendVerificationEmail(user.getEmail(), user.getName(), link);
@@ -231,6 +216,18 @@ public class AuthService {
         var outstanding = verificationTokenRepository.findByUserAndConsumedFalse(user);
         outstanding.forEach(t -> t.setConsumed(true));
         verificationTokenRepository.saveAll(outstanding);
+    }
+
+    private VerificationToken findVerificationToken(String tokenValue) {
+        var token = verificationTokenRepository.findByToken(tokenValue);
+        return token.orElseThrow(
+                () -> new InvalidVerificationTokenException(INVALID_VERIFICATION_MESSAGE));
+    }
+
+    private PasswordResetToken findResetToken(String tokenValue) {
+        var token = passwordResetTokenRepository.findByToken(tokenValue);
+        return token.orElseThrow(
+                () -> new InvalidPasswordResetTokenException(INVALID_RESET_MESSAGE));
     }
 
     private void invalidateOutstandingResetTokens(User user) {
