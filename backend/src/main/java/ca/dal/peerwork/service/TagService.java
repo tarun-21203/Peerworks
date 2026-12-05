@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -74,16 +75,14 @@ public class TagService {
 
     @Transactional(readOnly = true)
     public List<TagDto> interestsOf(Long userId) {
-        return userInterestRepository.findByUserIdOrderByInterestNameAsc(userId).stream()
-                .map(link -> TagDto.from(link.getInterest()))
-                .toList();
+        List<UserInterest> links = userInterestRepository.findByUserIdOrderByInterestNameAsc(userId);
+        return links.stream().map(link -> TagDto.from(link.getInterest())).toList();
     }
 
     @Transactional(readOnly = true)
     public List<TagDto> skillsOf(Long userId) {
-        return userSkillRepository.findByUserIdOrderBySkillNameAsc(userId).stream()
-                .map(link -> TagDto.from(link.getSkill()))
-                .toList();
+        List<UserSkill> links = userSkillRepository.findByUserIdOrderBySkillNameAsc(userId);
+        return links.stream().map(link -> TagDto.from(link.getSkill())).toList();
     }
 
     @Transactional(readOnly = true)
@@ -129,12 +128,12 @@ public class TagService {
 
     /** Lower-cased, normalized, distinct names; nulls and blanks are dropped so they match nobody. */
     private static List<String> tagKeys(String... names) {
-        return Arrays.stream(names)
-                .filter(Objects::nonNull)
-                .map(name -> normalize(name).toLowerCase(Locale.ROOT))
-                .filter(name -> !name.isEmpty())
-                .distinct()
-                .toList();
+        Stream<String> present = Arrays.stream(names).filter(Objects::nonNull);
+        return present.map(TagService::tagKey).filter(key -> !key.isEmpty()).distinct().toList();
+    }
+
+    private static String tagKey(String name) {
+        return normalize(name).toLowerCase(Locale.ROOT);
     }
 
     /** Trims and collapses inner whitespace: "  Machine   Learning " -> "Machine Learning". */
