@@ -27,8 +27,15 @@ Application Review
     ↓
 Accept / Decline
     ↓
-Notification + Off-Platform Connection
+Notification + contact details shared
+    ↓
+Project: booking → milestones → escrow payment
+    ↓
+Completion → payment released → reviews
 ```
+
+Every feature is also written up as a step-by-step scenario in
+[USAGE_SCENARIOS.md](USAGE_SCENARIOS.md).
 
 ## 2. Authentication Flow
 
@@ -37,11 +44,15 @@ Notification + Off-Platform Connection
 1. User visits the PeerWork landing page.
 2. User selects **Sign Up**.
 3. User enters name, Dal email, password, and confirmation password.
-4. Backend validates the Dal email requirement.
+4. Backend validates the Dal email requirement and the password strength
+   (at least 10 characters with upper- and lowercase letters, a digit and a
+   symbol).
 5. Backend checks whether the email already exists.
 6. Password is securely hashed.
-7. User account is created.
-8. User is redirected to login/home according to the implemented authentication flow.
+7. User account is created, unverified, and a verification link is emailed.
+8. User opens the link within 2 minutes (or asks for a new one on the verify
+   page); the email is verified and the page links to **Log in**.
+9. An unverified account cannot log in.
 
 ### Existing User
 
@@ -81,7 +92,7 @@ User actions:
 6. User enters a short note.
 7. Backend validates the request.
 8. Application is stored with `PENDING` status.
-9. Poster and applicant receive the appropriate notification/email events.
+9. The poster receives an in-app notification about the new applicant.
 
 ## 5. My Applications
 
@@ -185,7 +196,6 @@ The Profile page opens from **Profile** in the sidebar and allows a student to:
 - Edit profile information.
 - Manage interests.
 - Manage skills.
-- View activity information such as postings and applications.
 
 Interests and skills are picked from shared tag lists. If a tag is missing,
 the student selects **+ Custom**, types a name and selects **Add**. The
@@ -218,11 +228,8 @@ After login, the main navigation provides access to:
 
 ```text
 Home
-├── All Active Postings
+├── My interests / all open postings
 ├── Search / Filter
-
-Postings
-├── Browse postings
 
 Create Posting
 ├── Create a new opportunity
@@ -240,8 +247,10 @@ My Postings
 Profile
 ├── View / Edit
 ├── Interests
-├── Skills
-└── Activity
+└── Skills
+
+My Projects
+└── Booking, milestones, payment, completion
 
 Messages
 └── My conversations

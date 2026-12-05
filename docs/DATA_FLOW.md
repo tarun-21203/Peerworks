@@ -50,23 +50,42 @@ React Page
 
 ## 4. Authentication Data Flow
 
+Sign-up and email verification:
+
 ```text
-Sign Up / Login
+POST /api/v1/auth/register
       ↓
-Auth Controller
+AuthController → AuthService
       ↓
-Auth Service
+Validate @dal.ca email and password strength; reject a registered email
       ↓
-Validate credentials / Dal email
+users table (email_verified = false, BCrypt password_hash)
       ↓
-User Repository
+verification_tokens table (single-use token, expires after 2 minutes)
       ↓
-MySQL user table
+EmailService → Spring Boot Mail → SMTP → link to /verify-email?token=…
       ↓
-JWT generated for successful login
-      ↓
-Frontend authentication state
+POST /api/v1/auth/verify → token consumed, email_verified = true
 ```
+
+Login:
+
+```text
+POST /api/v1/auth/login
+      ↓
+AuthController → AuthService
+      ↓
+Check password, verified email and suspension
+      ↓
+JWT signed with JWT_SECRET (contains a unique id, the jti)
+      ↓
+Frontend stores the token and attaches it to every request
+```
+
+Logout stores the token's `jti` in `revoked_tokens`, so the token is refused
+from then on. A forgotten password follows the same pattern as verification:
+`password_reset_tokens` holds a single-use token valid for 1 hour, emailed as
+a link to `/reset-password`.
 
 For protected requests:
 
@@ -165,9 +184,9 @@ application table
       ↓
 Status = PENDING
       ↓
-Notification creation / email event
+NEW_APPLICATION notification for the poster
       ↓
-Applicant + Poster receive relevant updates
+Poster sees it in Notifications and the sidebar badge
 ```
 
 ## 7. Application Review Data Flow
@@ -197,11 +216,10 @@ Verify poster ownership
        ↓
 Update application status = ACCEPTED
        ↓
-Update related posting/workflow as required
+Posting status = FILLED; every other PENDING application = DECLINED
        ↓
-Create notification
-       ↓
-Send email
+APPLICATION_ACCEPTED notification for the accepted applicant
+APPLICATION_NOT_SELECTED notification for each automatically declined one
 ```
 
 For rejection:
@@ -213,9 +231,7 @@ Verify poster ownership
        ↓
 Update status = DECLINED
        ↓
-Create notification
-       ↓
-Send email
+APPLICATION_NOT_SELECTED notification for the applicant
 ```
 
 ## 8. Profile Data Flow
@@ -223,7 +239,7 @@ Send email
 ```text
 Profile Page
    ↓
-GET /api/v1/profile
+GET /api/v1/profile/me
    ↓
 ProfileController
    ↓
@@ -238,13 +254,14 @@ ProfileResponse
 React Profile Page
 ```
 
-Profile updates use:
+A new profile is created with `POST /api/v1/profile` and updated with:
 
 ```text
-PUT /api/v1/profile
+PUT /api/v1/profile/me
 ```
 
-Interest and skill collections also have dedicated APIs for granular management.
+The shared interest and skill lists come from `GET /api/v1/tags`; custom tags
+are added with `POST /api/v1/tags/interests` and `POST /api/v1/tags/skills`.
 
 ## 9. Notification Data Flow
 
@@ -252,12 +269,15 @@ Interest and skill collections also have dedicated APIs for granular management.
 Application / Matching Event
           ↓
 Service Layer
-          ├──────────────→ notification table
-          │
-          └──────────────→ Spring Boot Mail → SMTP → Email
+          ↓
+notifications table (type, message, related_id, is_read)
+          ↓
+GET /api/v1/notifications, GET /api/v1/notifications/unread-count
 ```
 
-The in-app notification is persisted so that users can view notification history and read/unread state.
+Notifications are in-app only. The persisted row keeps the history and the
+read/unread state. Email is used only for account verification and password
+reset (section 4).
 
 Matching postings (US-21) follow this path when a new posting goes live:
 
@@ -279,7 +299,37 @@ Sidebar badge: GET /api/v1/notifications/unread-count every 30 seconds
 
 A failure while notifying is logged and never undoes the published posting.
 
-## 10. Data Ownership Rules
+## 10. Project, Payment and Dispute Data Flow
+
+```text
+Accepted application
+      ↓
+POST /api/v1/applications/{id}/bookings      (poster: scope, due date, optional amount)
+      ↓  bookings table, status PROPOSED → BOOKING_PROPOSED notification
+POST /api/v1/bookings/{id}/confirm           (applicant)
+      ↓  status CONFIRMED (shown as IN_PROGRESS)
+POST /api/v1/payments                        (poster pays; SimulatedPaymentGateway charges)
+      ↓  payments table, status HELD
+Milestones: add → done → confirm or send back (milestones table)
+      ↓
+POST /api/v1/applications/{id}/complete      (poster; all milestones complete)
+      ↓  booking COMPLETED, applications.completed_at set
+PaymentService releases: HELD → RELEASED     (applicant needs payout_details)
+      ↓  PAYMENT_RELEASED notification for both
+Reviews: POST /api/v1/reviews/applications/{id}  (each side once)
+```
+
+Other endings of a project:
+
+- **Cancel by agreement:** `cancellation` → `cancellation/agree` sets the
+  booking `CANCELLED` and a `HELD` payment becomes `REFUNDED`.
+- **Dispute:** `bookings/{id}/dispute` sets `IN_DISPUTE` and freezes the
+  payment. An administrator's `admin/disputes/{bookingId}/resolve` either
+  releases it (booking `COMPLETED`) or refunds it (booking `CANCELLED`).
+
+A payment leaves `HELD` exactly once, either released or refunded.
+
+## 11. Data Ownership Rules
 
 - The authenticated user owns their profile and applications.
 - A poster owns the postings they create.
