@@ -2,241 +2,271 @@
 
 ## 1. Database Overview
 
-PeerWork uses MySQL 8 with Spring Data JPA/Hibernate. The logical design includes tables supporting authentication, profiles, discovery, postings, applications, project completion, reviews, and notifications.
+PeerWork uses MySQL 8 through Spring Data JPA/Hibernate. The schema is owned
+by Flyway: every change is a versioned SQL migration in
+`backend/src/main/resources/db/migration`, applied in order on backend start.
+Hibernate only validates the schema against the entities
+(`spring.jpa.hibernate.ddl-auto: validate`). Tests use an in-memory H2
+database in MySQL mode, where Hibernate creates the schema from the entities.
 
-![PeerWork Database and Data Flow](images/peerwork-database-schema.png)
+The database has 18 tables in six groups:
+
+| Group | Tables |
+|---|---|
+| Accounts and sessions | `users`, `verification_tokens`, `password_reset_tokens`, `revoked_tokens` |
+| Profiles and tags | `profiles`, `interests`, `skills`, `user_interests`, `user_skills` |
+| Postings and applications | `postings`, `applications` |
+| Communication | `conversations`, `messages`, `notifications` |
+| Projects and payments | `bookings`, `milestones`, `payments`, `payout_details` |
+| Reputation | `reviews` |
+
+The diagram below shows the original core design. The tables added later
+(tokens, messaging, projects, payments and reviews) are described in
+section 3.
+
+![PeerWork Database Schema](images/peerwork-database-schema.png)
+
+Every table has a `BIGINT AUTO_INCREMENT` primary key `id`, except
+`revoked_tokens`, whose key is the token's `jti`. Foreign keys to `users` and
+to parent rows use `ON DELETE CASCADE`. The "who did it" columns on
+`bookings` (`cancel_requested_by`, `dispute_*_by`) use `ON DELETE SET NULL`.
 
 ## 2. Entity Relationship Overview
 
 ```text
-USER 1 ───── 1 PROFILE
-  │
-  ├──── 1 ───── N POSTING
-  │                 │
-  │                 └──── 1 ───── N APPLICATION
-  │                                      │
-  └──── 1 ───── N APPLICATION             └──── N ───── 1 USER
-  │
-  └──── 1 ───── N NOTIFICATION
-  │
-  ├──── N ───── N INTEREST via USER_INTEREST
-  │
-  └──── N ───── N SKILL via USER_SKILL
+users 1 ── 1 profiles
+users N ── N interests   (user_interests)
+users N ── N skills      (user_skills)
+users 1 ── N postings (poster_id)
+postings 1 ── N applications ── N 1 users (applicant_id)
+applications 1 ── 1 conversations 1 ── N messages ── N 1 users (sender_id)
+applications 1 ── N bookings 1 ── N milestones
+applications 1 ── 1 payments
+applications 1 ── N reviews (one per reviewer)
+users 1 ── 1 payout_details
+users 1 ── N notifications
+users 1 ── N verification_tokens, password_reset_tokens
 ```
 
 ## 3. Tables
 
-### 3.1 `user`
+### 3.1 `users` (V1, V19)
 
-Stores the core account and authentication information for each PeerWork user.
+The account and authentication record.
 
-| Attribute | Purpose |
-|---|---|
-| `id` | Primary key |
-| `name` | User's name |
-| `email` | Unique account email |
-| `password_hash` | Securely stored password hash |
-| `role` | User role such as `STUDENT` or `ADMIN` |
-| `created_at` | Account creation timestamp |
-| `updated_at` | Last account update timestamp |
-| `suspended_at` | When an administrator suspended the account; `NULL` while active (US-46, V19) |
-| `suspension_reason` | The administrator's short reason, up to 500 characters; `NULL` while active (US-46, V19) |
+| Column | Type | Notes |
+|---|---|---|
+| `id` | BIGINT | Primary key |
+| `name` | VARCHAR(255) | Display name |
+| `email` | VARCHAR(255) | Unique; must be an `@dal.ca` address |
+| `password_hash` | VARCHAR(255) | BCrypt hash |
+| `role` | VARCHAR(20) | `STUDENT` or `ADMIN` |
+| `email_verified` | BOOLEAN | `false` until the emailed link is opened |
+| `created_at`, `updated_at` | TIMESTAMP | |
+| `suspended_at` | TIMESTAMP NULL | Set when an administrator suspends the account (US-46) |
+| `suspension_reason` | VARCHAR(500) NULL | The administrator's reason (US-46) |
 
 A suspended user cannot log in, and their open postings are left out of the
 feed until an administrator reinstates them, which clears both columns.
 Administrators cannot be suspended.
 
-Relationships:
+### 3.2 `verification_tokens` and `password_reset_tokens` (V1, V2)
 
-- 1:1 with `profile`
-- 1:N with `posting`
-- 1:N with `application`
-- 1:N with `notification`
-- N:N with `interest` through `user_interest`
-- N:N with `skill` through `user_skill`
+Single-use tokens sent by email.
 
-### 3.2 `profile`
+| Column | Type | Notes |
+|---|---|---|
+| `token` | VARCHAR(255) | Unique random value in the emailed link |
+| `user_id` | BIGINT | FK → `users` |
+| `expires_at` | TIMESTAMP | 2 minutes for verification, 1 hour for password reset |
+| `consumed` | BOOLEAN | Set once used; resending a verification link consumes the older ones |
 
-Stores profile-specific information separately from authentication data.
+### 3.3 `revoked_tokens` (V1)
 
-| Attribute | Purpose |
-|---|---|
-| `id` | Primary key |
-| `user_id` | Foreign key to `user`; unique for 1:1 relationship |
-| `department` | Academic department |
-| `bio` | Short profile description |
-| `created_at` | Profile creation timestamp |
-| `updated_at` | Last profile update timestamp |
+| Column | Type | Notes |
+|---|---|---|
+| `jti` | VARCHAR(36) | Primary key: the unique id inside a JWT |
+| `expires_at` | TIMESTAMP | When the token would have expired anyway |
 
-### 3.3 `interest`
+Logging out stores the token's `jti` here, and the JWT filter rejects any
+token found in this table.
 
-Stores reusable interest tags.
+### 3.4 `profiles` (V2_1, V5)
 
-| Attribute | Purpose |
-|---|---|
-| `id` | Primary key |
-| `name` | Unique interest name |
+| Column | Type | Notes |
+|---|---|---|
+| `user_id` | BIGINT | Unique FK → `users` (one profile per user) |
+| `department` | VARCHAR(255) NULL | |
+| `bio` | TEXT NULL | |
+| `created_at`, `updated_at` | TIMESTAMP | |
 
-Examples include Machine Learning, Web Development, and Data Science.
+A profile counts as complete once it has a department and at least one
+interest. A complete profile is needed to publish a posting.
 
-### 3.4 `skill`
+### 3.5 `interests`, `skills`, `user_interests`, `user_skills` (V2_1, V5)
 
-Stores reusable skill/expertise tags.
+`interests` and `skills` are shared tag lists (`name` VARCHAR(100), unique).
+Students can add custom tags; a name that already exists in any letter case
+is reused. `user_interests` (`user_id`, `interest_id`) and `user_skills`
+(`user_id`, `skill_id`) are the junction tables linking students to their
+tags. Interests drive the default feed (US-13) and matching notifications
+(US-21).
 
-| Attribute | Purpose |
-|---|---|
-| `id` | Primary key |
-| `name` | Unique skill name |
+### 3.6 `postings` (V2_1, V4, V20)
 
-Examples include Java, Python, and React.
+| Column | Type | Notes |
+|---|---|---|
+| `poster_id` | BIGINT | FK → `users` |
+| `title` | VARCHAR(255) | |
+| `description` | TEXT | |
+| `skill_needed` | VARCHAR(255) NULL | |
+| `domain` | VARCHAR(100) | Software, Data Science, Design, Research or Tutoring |
+| `time_commitment` | VARCHAR(100) | Free text, for example "10 hours/week" |
+| `commitment_type` | VARCHAR(50) | `PART_TIME`, `FLEXIBLE` or `ONE_TIME` |
+| `compensation` | DECIMAL(10,2) | Per hour, or a flat fee for `ONE_TIME`; this is the escrow amount |
+| `status` | VARCHAR(20) | See section 5 |
+| `created_at`, `updated_at` | TIMESTAMP | |
+| `removed_at` | TIMESTAMP NULL | Set when an administrator removes the posting (US-45) |
+| `removal_reason` | VARCHAR(500) NULL | The administrator's reason (US-45) |
 
-### 3.5 `user_interest`
+Index `idx_postings_status_created_at (status, created_at)` serves the feed
+of open postings, newest first.
 
-Junction table implementing the many-to-many relationship between users and interests.
+### 3.7 `applications` (V2_1, V13)
 
-| Attribute | Purpose |
-|---|---|
-| `id` | Primary key |
-| `user_id` | Foreign key to `user` |
-| `interest_id` | Foreign key to `interest` |
+| Column | Type | Notes |
+|---|---|---|
+| `posting_id` | BIGINT | FK → `postings` |
+| `applicant_id` | BIGINT | FK → `users` |
+| `message` | TEXT | The applicant's note (at most 500 characters, checked by the API) |
+| `status` | VARCHAR(20) | `PENDING`, `ACCEPTED` or `DECLINED` |
+| `created_at`, `updated_at` | TIMESTAMP | |
+| `completed_at` | TIMESTAMP NULL | Set when the project is completed; opens reviews (US-36, US-43) |
 
-### 3.6 `user_skill`
+The application is the anchor for everything that happens after hiring: its
+conversation, bookings, milestones (through the booking), payment and reviews
+all reference it.
 
-Junction table implementing the many-to-many relationship between users and skills.
+### 3.8 `conversations` and `messages` (V8, V9)
 
-| Attribute | Purpose |
-|---|---|
-| `id` | Primary key |
-| `user_id` | Foreign key to `user` |
-| `skill_id` | Foreign key to `skill` |
+`conversations` has one row per application (`application_id` unique) and
+records the last message each side has read
+(`poster_last_read_message_id`, `applicant_last_read_message_id`), which
+drives the unread markers (US-30).
 
-### 3.7 `posting`
+`messages` holds `conversation_id`, `sender_id` (FK → `users`), `body` (TEXT,
+at most 2000 characters, checked by the API) and `created_at`. Index
+`idx_messages_conversation_created` returns a conversation in order.
 
-Stores job/project opportunities created by students.
+### 3.9 `notifications` (V2_1)
 
-| Attribute | Purpose |
-|---|---|
-| `id` | Primary key |
-| `poster_id` | Foreign key to `user` |
-| `title` | Posting title |
-| `description` | Detailed project description |
-| `skill_needed` | Required skill |
-| `domain` | Posting domain/category |
-| `time_commitment` | Expected time commitment |
-| `commitment_type` | Commitment classification |
-| `compensation` | Offered compensation |
-| `status` | `OPEN` or `FILLED` |
-| `created_at` | Creation timestamp |
-| `updated_at` | Last update timestamp |
+| Column | Type | Notes |
+|---|---|---|
+| `user_id` | BIGINT | FK → `users`, the recipient |
+| `type` | VARCHAR(50) | See section 5 |
+| `message` | TEXT | The text shown to the user |
+| `is_read` | BOOLEAN | |
+| `related_id` | BIGINT NULL | The posting or application the notification opens |
+| `created_at` | TIMESTAMP | |
 
-### 3.8 `application`
+### 3.10 `bookings` (V14, V16, V17, V22)
 
-Stores applications submitted by students.
+The agreement between the poster and the accepted applicant (US-32), with
+its cancellation (US-38) and dispute (US-42, US-47) state.
 
-| Attribute | Purpose |
-|---|---|
-| `id` | Primary key |
-| `posting_id` | Foreign key to `posting` |
-| `applicant_id` | Foreign key to `user` |
-| `message` | Applicant's short note |
-| `status` | `PENDING`, `ACCEPTED`, or `DECLINED` |
-| `created_at` | Application timestamp |
-| `updated_at` | Last status/update timestamp |
-| `completed_at` | Project completion timestamp; null until the poster completes an accepted project |
+| Column | Type | Notes |
+|---|---|---|
+| `application_id` | BIGINT | FK → `applications`; a declined booking can be followed by a new one |
+| `scope` | TEXT | Agreed scope |
+| `due_date` | DATE | |
+| `amount` | DECIMAL(10,2) NULL | Agreed amount; `NULL` when not paying through PeerWork |
+| `status` | VARCHAR(20) | See section 5 |
+| `created_at`, `updated_at` | TIMESTAMP | |
+| `cancel_requested_by`, `cancel_reason`, `cancel_requested_at` | | An open request to cancel (US-38) |
+| `dispute_raised_by`, `dispute_reason`, `dispute_raised_at` | | The dispute (US-42) |
+| `dispute_responded_by`, `dispute_response`, `dispute_responded_at` | | The other side's account (US-42) |
+| `dispute_outcome`, `dispute_decision_note`, `dispute_decided_by`, `dispute_decided_at` | | The administrator's decision: `RELEASE` or `REFUND` (US-47) |
 
-Relationships:
+The reason, response and note columns are VARCHAR(500); the `*_by` columns
+are FKs → `users`.
 
-- N:1 with `posting`
-- N:1 with `user`
-- 1:N with `review`
+### 3.11 `milestones` (V15, V21)
 
-### 3.9 `review`
+| Column | Type | Notes |
+|---|---|---|
+| `booking_id` | BIGINT | FK → `bookings` |
+| `title` | VARCHAR(200) | |
+| `due_date` | DATE | |
+| `status` | VARCHAR(30) | See section 5 |
+| `send_back_note` | VARCHAR(500) NULL | The poster's note when sending a milestone back; cleared when marked done again (US-35) |
+| `created_at`, `updated_at` | TIMESTAMP | |
 
-Stores one participant's rating and optional comment about the other participant for a completed
-application.
+Index `idx_milestones_booking_due` lists a booking's milestones soonest due
+first.
 
-| Attribute | Purpose |
-|---|---|
-| `id` | Primary key |
-| `application_id` | Foreign key to the accepted, completed application |
-| `reviewer_id` | Foreign key to the user who submitted the review |
-| `reviewee_id` | Foreign key to the user being reviewed |
-| `rating` | Integer rating from 1 to 5 |
-| `comment` | Optional written review |
-| `created_at` | Review submission timestamp |
+### 3.12 `payments` (V11)
 
-The `(application_id, reviewer_id)` pair is unique, allowing each participant to review the other
-once while preventing duplicate reviews by the same participant.
+| Column | Type | Notes |
+|---|---|---|
+| `application_id` | BIGINT | Unique FK → `applications` (one payment per hire) |
+| `amount` | DECIMAL(10,2) | The posting's compensation |
+| `status` | VARCHAR(20) | `HELD`, `RELEASED` or `REFUNDED` |
+| `gateway_reference` | VARCHAR(100) | Reference returned by the simulated gateway |
+| `card_last4` | CHAR(4) | Only the last four digits are stored |
+| `created_at`, `updated_at` | TIMESTAMP | |
 
-### 3.10 `notification`
+### 3.13 `payout_details` (V12)
 
-Stores in-app notifications generated by system events.
+| Column | Type | Notes |
+|---|---|---|
+| `user_id` | BIGINT | Unique FK → `users` (saving again replaces the row) |
+| `account_holder_name` | VARCHAR(100) | |
+| `bank_name` | VARCHAR(100) | |
+| `account_last4` | CHAR(4) | Only the last four digits of the 7–12 digit account number are stored |
+| `created_at`, `updated_at` | TIMESTAMP | |
 
-| Attribute | Purpose |
-|---|---|
-| `id` | Primary key |
-| `user_id` | Foreign key to recipient user |
-| `type` | Notification category |
-| `message` | Displayable notification message |
-| `is_read` | Read/unread state |
-| `related_id` | Related application/posting/resource identifier |
-| `created_at` | Notification timestamp |
+### 3.14 `reviews` (V13, V20)
 
-### 3.10 `milestones`
+| Column | Type | Notes |
+|---|---|---|
+| `application_id` | BIGINT | FK → `applications` |
+| `reviewer_id`, `reviewee_id` | BIGINT | FKs → `users` |
+| `rating` | INT | Check constraint: 1 to 5 |
+| `comment` | TEXT NULL | |
+| `created_at` | TIMESTAMP | |
+| `removed_at` | TIMESTAMP NULL | Set when an administrator removes the review (US-45) |
 
-The dated steps a confirmed booking is broken into (US-33, migration V15; note column V21).
-
-| Attribute | Purpose |
-|---|---|
-| `id` | Primary key |
-| `booking_id` | Foreign key to the confirmed booking |
-| `title` | What the step is (at most 200 characters) |
-| `due_date` | When the step is due |
-| `status` | `TO_DO`, `AWAITING_CONFIRMATION` or `COMPLETE` (see below) |
-| `send_back_note` | US-35: the poster's note when they sent it back (at most 500 characters); null otherwise, cleared when it is marked done again |
-| `created_at` / `updated_at` | Timestamps |
-
-### 3.11 `bookings` (dispute columns)
-
-The agreed work between a poster and their accepted applicant (US-32, V14). A confirmed booking
-can go into dispute over its held payment (US-42, V17), and an administrator decides it
-(US-47, V22). Only the dispute columns are listed here.
-
-| Attribute | Purpose |
-|---|---|
-| `dispute_raised_by` / `dispute_reason` / `dispute_raised_at` | US-42: who raised the dispute, their reason (at most 500 characters) and when |
-| `dispute_responded_by` / `dispute_response` / `dispute_responded_at` | US-42: the other side's account (at most 500 characters) and when |
-| `dispute_outcome` | US-47: `RELEASE` (paid to the applicant) or `REFUND` (back to the poster); `NULL` until decided |
-| `dispute_decision_note` | US-47: the administrator's note to both students, at most 500 characters |
-| `dispute_decided_by` | US-47: foreign key to the administrator who decided (`ON DELETE SET NULL`) |
-| `dispute_decided_at` | US-47: when the dispute was decided |
-
-A dispute is open while the booking is `IN_DISPUTE`. Deciding it sets the outcome columns and
-moves the booking to `COMPLETED` (release) or `CANCELLED` (refund), and the payment to
-`RELEASED` or `REFUNDED`. The reason and response are kept as the record of the decision.
+Unique constraint `(application_id, reviewer_id)`: each side reviews the
+other once per project. Index `idx_reviews_reviewee_created` serves a user's
+review list and average rating.
 
 ## 4. Relationship Summary
 
 | Relationship | Cardinality | Reason |
 |---|---:|---|
 | User → Profile | 1:1 | One account has one profile |
-| User → Posting | 1:N | A student can create multiple postings |
-| User → Application | 1:N | A student can submit multiple applications |
-| User → Notification | 1:N | A user can receive multiple notifications |
-| User ↔ Interest | N:N | Users can have multiple interests; interests are reusable |
-| User ↔ Skill | N:N | Users can have multiple skills; skills are reusable |
-| Posting → Application | 1:N | A posting can receive multiple applications |
-| Application → Review | 1:N | Each participant can submit one review for the completed project |
-| User → Review (reviewer) | 1:N | A user can submit reviews for multiple projects |
-| User → Review (reviewee) | 1:N | A user can receive reviews from multiple projects |
+| User ↔ Interest, User ↔ Skill | N:N | Tags are shared and reusable |
+| User → Posting | 1:N | A student can create many postings |
+| Posting → Application | 1:N | A posting receives many applications; at most one is accepted |
+| User → Application | 1:N | A student can apply to many postings |
+| Application → Conversation | 1:1 | One conversation per application |
+| Conversation → Message | 1:N | |
+| Application → Booking | 1:N | A declined booking can be replaced; only one is live at a time |
+| Booking → Milestone | 1:N | |
+| Application → Payment | 1:1 | One escrow payment per hire |
+| User → Payout details | 1:1 | One payout record per user |
+| Application → Review | 1:N | At most one review from each side |
+| User → Notification | 1:N | |
 
 ## 5. Status Values
 
 ### Posting Status
 
 ```text
-OPEN
-FILLED
+OPEN      visible in the feed and taking applications
+FILLED    an applicant was accepted (US-20)
+CLOSED    closed by the poster (US-10)
+REMOVED   removed by an administrator (US-45)
 ```
 
 ### Application Status
@@ -244,15 +274,7 @@ FILLED
 ```text
 PENDING
 ACCEPTED
-DECLINED
-```
-
-### Milestone Status
-
-```text
-TO_DO                  added, or sent back by the poster (US-33, US-35)
-AWAITING_CONFIRMATION  the accepted applicant marked it done (US-34)
-COMPLETE               the poster confirmed it (US-35)
+DECLINED   declined by the poster, or automatically when someone else is accepted
 ```
 
 ### Booking Status
@@ -266,6 +288,26 @@ COMPLETED    finished; also when an administrator releases a disputed payment (U
 CANCELLED    cancelled by agreement (US-38), or a disputed payment refunded (US-47)
 ```
 
+The API reports a `CONFIRMED` booking as project status `IN_PROGRESS`.
+
+### Milestone Status
+
+```text
+TO_DO                  added, or sent back by the poster (US-33, US-35)
+AWAITING_CONFIRMATION  the accepted applicant marked it done (US-34)
+COMPLETE               the poster confirmed it (US-35)
+```
+
+### Payment Status
+
+```text
+HELD       paid into escrow (US-39)
+RELEASED   paid out to the applicant (US-41, US-47)
+REFUNDED   returned to the poster (US-38, US-47)
+```
+
+A payment leaves `HELD` exactly once.
+
 ### User Roles
 
 ```text
@@ -273,7 +315,60 @@ STUDENT
 ADMIN
 ```
 
-## 6. Design Rationale
+### Notification Types
 
-The schema separates authentication data from profile data so that account/security responsibilities and profile responsibilities remain distinct. Interests and skills are normalized into reusable entities with junction tables rather than being duplicated as text on every profile. Applications are modeled as their own entity because an application has state, a short note, timestamps, and a relationship to both a posting and an applicant. Notifications are persisted independently so that read/unread state and notification history can be maintained.
+```text
+POSTING_MATCH, NEW_APPLICATION, APPLICATION_ACCEPTED, APPLICATION_NOT_SELECTED,
+NEW_MESSAGE, BOOKING_PROPOSED, BOOKING_DECLINED, MILESTONE_DONE,
+MILESTONE_CONFIRMED, MILESTONE_SENT_BACK, CANCELLATION_REQUESTED,
+CANCELLATION_DECLINED, PROJECT_CANCELLED, PROJECT_COMPLETED, PAYMENT_RELEASED,
+DISPUTE_RAISED, DISPUTE_RESPONDED, DISPUTE_RESOLVED, POST_REMOVED,
+ACCOUNT_SUSPENDED, ACCOUNT_REINSTATED
+```
 
+## 6. Migrations
+
+| Version | Change |
+|---|---|
+| V1 | `users`, `verification_tokens`, `revoked_tokens` |
+| V2 | `password_reset_tokens` |
+| V2_1 | `profiles`, `postings`, `applications`, `notifications`, tag tables, and sample students and postings |
+| V3 | More sample postings |
+| V4 | Feed index on `postings (status, created_at)` |
+| V5 | Profile and tag tables, created only if missing (for databases restored from an older dump) |
+| V6 | Two seeded administrator accounts |
+| V8 | `conversations`, `messages` |
+| V9 | Last-read message per side on `conversations` |
+| V10 | Fixes the compensation of one seeded one-time posting |
+| V11 | `payments` |
+| V12 | `payout_details` |
+| V13 | `applications.completed_at`, `reviews` |
+| V14 | `bookings` |
+| V15 | `milestones` |
+| V16 | Cancellation columns on `bookings` |
+| V17 | Dispute columns on `bookings` |
+| V19 | Suspension columns on `users` |
+| V20 | Removal columns on `postings` and `reviews` |
+| V21 | `milestones.send_back_note` |
+| V22 | Dispute decision columns on `bookings` |
+
+V7 and V18 are not used: the seed compensation fix moved from V7 to V10, and
+the milestone note from V18 to V21, when parallel branches were merged. Never edit a migration that has been applied;
+add a new one instead.
+
+## 7. Design Rationale
+
+The schema separates authentication data from profile data so that
+account/security responsibilities and profile responsibilities remain
+distinct. Interests and skills are normalized into reusable entities with
+junction tables rather than being duplicated as text on every profile.
+Applications are modeled as their own entity because an application has
+state, a short note, timestamps, and a relationship to both a posting and an
+applicant; everything that follows a hire (conversation, booking,
+milestones, payment, reviews) hangs off the application, so access checks
+reduce to "is this user the poster or the applicant of this application".
+Notifications are persisted independently so that read/unread state and
+notification history can be maintained. Payment and payout tables keep only
+the last four digits of card and account numbers, so no full financial
+number is ever stored. Dispute and cancellation state lives on the booking
+because each booking has at most one open request of each kind.
