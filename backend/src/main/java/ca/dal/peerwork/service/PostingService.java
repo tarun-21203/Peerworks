@@ -119,30 +119,26 @@ public class PostingService {
     public PostingDetailDto getPostingDetails(Long postingId, Long currentUserId) {
         Posting posting = postingRepository.findById(postingId)
                 .orElseThrow(() -> new PostingNotFoundException(postingId));
+        User poster = posting.getPoster();
+        // Hide removed postings from non-administrators as if they were missing.
         if (posting.getStatus() == PostingStatus.REMOVED && !isAdministrator(currentUserId)) {
             throw new PostingNotFoundException(postingId);
         }
 
-        String department = profileRepository.findByUserId(posting.getPoster().getId())
+        String department = profileRepository.findByUserId(poster.getId())
                 .map(Profile::getDepartment)
                 .orElse("Student");
 
-        boolean hasApplied = false;
-        boolean isOwner = false;
-        boolean isDeclinedApplicant = false;
-        Long myApplicationId = null;
-        boolean isAcceptedApplicant = false;
-
-        if (currentUserId != null) {
-            isOwner = posting.getPoster().getId().equals(currentUserId);
-            Application application = applicationRepository
-                    .findByPostingIdAndApplicantId(postingId, currentUserId)
-                    .orElse(null);
-            hasApplied = application != null;
-            isDeclinedApplicant = application != null && application.getStatus() == ApplicationStatus.DECLINED;
-            myApplicationId = application != null ? application.getId() : null;
-            isAcceptedApplicant = application != null && application.getStatus() == ApplicationStatus.ACCEPTED;
-        }
+        Application application = currentUserId == null
+                ? null
+                : applicationRepository.findByPostingIdAndApplicantId(postingId, currentUserId).orElse(null);
+        boolean isOwner = currentUserId != null && poster.getId().equals(currentUserId);
+        boolean hasApplied = application != null;
+        Long myApplicationId = application == null ? null : application.getId();
+        boolean isAcceptedApplicant =
+                application != null && application.getStatus() == ApplicationStatus.ACCEPTED;
+        // Only the poster and accepted applicant can see the poster's email address.
+        String posterEmail = isOwner || isAcceptedApplicant ? poster.getEmail() : null;
 
         return new PostingDetailDto(
                 posting.getId(),
@@ -154,14 +150,22 @@ public class PostingService {
                 posting.getCommitmentType().name(),
                 posting.getCompensation(),
                 posting.getStatus().name(),
-                posting.getPoster().getId(),
-                posting.getPoster().getName(),
+                poster.getId(),
+                poster.getName(),
                 department,
-                isOwner || isAcceptedApplicant ? posting.getPoster().getEmail() : null,
+                posterEmail,
                 posting.getCreatedAt(),
                 hasApplied,
                 isOwner,
                 myApplicationId);
+    }
+    
+    /** admin user can view removed postings, others cannot */
+    private boolean isAdministrator(Long userId) {
+        return userId != null
+                && userRepository.findById(userId)
+                        .map(user -> user.getRole() == Role.ADMIN)
+                        .orElse(false);
     }
 
     public PostingDetailDto createPosting(CreatePostingRequest request, Long posterId) {
@@ -225,13 +229,6 @@ public class PostingService {
             throw new UnauthorizedPostingAccessException();
         }
         return posting;
-    }
-
-    private boolean isAdministrator(Long userId) {
-        return userId != null
-                && userRepository.findById(userId)
-                        .map(user -> user.getRole() == Role.ADMIN)
-                        .orElse(false);
     }
 
     /** US-09: the poster's own postings, newest first, with status, applicants and how many to review. */
