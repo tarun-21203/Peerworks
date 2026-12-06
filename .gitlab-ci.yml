@@ -141,6 +141,9 @@ frontend-build:
 deploy:
   stage: deploy
   image: alpine:3.20
+  # Backstop: a healthy deploy takes a few minutes; never hold the runner for
+  # the default hour.
+  timeout: 20m
   environment:
     name: production
     url: $CLOUD_VM_URL
@@ -163,17 +166,20 @@ deploy:
         echo "=== Deploying to $TARGET_URL ($TARGET_HOST) ==="
         cp "$TARGET_KEY" ~/.ssh/deploy_key || return 1
         chmod 600 ~/.ssh/deploy_key
-        ssh-keyscan -H "$TARGET_HOST" >> ~/.ssh/known_hosts || true
+        # BatchMode fails instead of waiting for a prompt; the timeouts end a
+        # stuck connection instead of letting it run into the job time limit.
+        SSH_OPTS="-i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=4"
+        ssh-keyscan -T 10 -H "$TARGET_HOST" >> ~/.ssh/known_hosts || true
         export FRONTEND_BASE_URL="$TARGET_URL"
         python3 ci/render_env.py ci/deploy-env-vars.txt > /tmp/app.env || return 1
-        scp -i ~/.ssh/deploy_key -o IdentitiesOnly=yes /tmp/app.env "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/backend/.env.new" || return 1
-        ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET_USER@$TARGET_HOST" "mv $DEPLOY_PATH/backend/.env.new $DEPLOY_PATH/backend/.env && chmod 600 $DEPLOY_PATH/backend/.env" || return 1
+        scp $SSH_OPTS /tmp/app.env "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/backend/.env.new" || return 1
+        ssh $SSH_OPTS "$TARGET_USER@$TARGET_HOST" "mv $DEPLOY_PATH/backend/.env.new $DEPLOY_PATH/backend/.env && chmod 600 $DEPLOY_PATH/backend/.env" || return 1
         JAR=$(ls backend/target/peerwork-backend-*.jar | head -1)
-        rsync -az --delete -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes" "$JAR" "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/backend/app.jar" || return 1
-        rsync -az --delete -e "ssh -i $HOME/.ssh/deploy_key -o IdentitiesOnly=yes" frontend/dist/ "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/web/" || return 1
-        ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET_USER@$TARGET_HOST" "sudo systemctl restart peerwork-api" || return 1
+        rsync -az --delete -e "ssh $SSH_OPTS" "$JAR" "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/backend/app.jar" || return 1
+        rsync -az --delete -e "ssh $SSH_OPTS" frontend/dist/ "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/web/" || return 1
+        ssh $SSH_OPTS "$TARGET_USER@$TARGET_HOST" "sudo systemctl restart peerwork-api" || return 1
         for i in $(seq 1 12); do
-          if ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET_USER@$TARGET_HOST" "curl -fs http://127.0.0.1:8080/api/v1/health"; then
+          if ssh $SSH_OPTS "$TARGET_USER@$TARGET_HOST" "curl -fs --max-time 10 http://127.0.0.1:8080/api/v1/health"; then
             echo "API is up on $TARGET_HOST."
             break
           fi
@@ -181,7 +187,7 @@ deploy:
           sleep 5
         done
         for i in $(seq 1 6); do
-          if ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes "$TARGET_USER@$TARGET_HOST" "curl -fs $TARGET_URL/api/v1/health"; then
+          if ssh $SSH_OPTS "$TARGET_USER@$TARGET_HOST" "curl -fs --max-time 10 $TARGET_URL/api/v1/health"; then
             echo "Deploy verified at $TARGET_URL."
             return 0
           fi
@@ -212,12 +218,18 @@ deploy:
       else
         echo "Cloud VM not configured - skipping."
       fi
+      # A configured target that failed fails the job, even when no other
+      # target succeeded; only "nothing configured at all" is a skip.
+      if [ "$FAILED" = "1" ]; then
+        echo "Deployed to:${DEPLOYED:- none}"
+        echo "One or more deploys failed."
+        exit 1
+      fi
       if [ -z "$DEPLOYED" ]; then
         echo "No deploy target configured - skipping."
         exit 0
       fi
       echo "Deployed to:$DEPLOYED"
-      if [ "$FAILED" = "1" ]; then echo "One or more deploys failed."; exit 1; fi
   rules:
     - if: $CI_COMMIT_BRANCH == "dev"
 
