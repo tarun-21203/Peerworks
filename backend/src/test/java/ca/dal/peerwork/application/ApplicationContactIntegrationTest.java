@@ -56,7 +56,6 @@ class ApplicationContactIntegrationTest {
     private User otherStudent;
     private Posting posting;
     private Application acceptedCandidate;
-    private Application pendingCandidate;
     private Application declinedCandidate;
 
     @BeforeEach
@@ -80,7 +79,7 @@ class ApplicationContactIntegrationTest {
 
         acceptedCandidate = applicationRepository.save(
                 new Application(posting, acceptedApplicant, "I can help."));
-        pendingCandidate = applicationRepository.save(
+        applicationRepository.save(
                 new Application(posting, pendingApplicant, "I am interested."));
         declinedCandidate = new Application(posting, declinedApplicant, "Please consider me.");
         declinedCandidate.setStatus(ApplicationStatus.DECLINED);
