@@ -1234,6 +1234,27 @@ reported for them.
   `MilestoneRepository`, `BookingStatus` and `MilestoneStatus` are -1.0
   (interfaces and enums with no methods, so LCOM does not apply).
 
+- Code smells for US-08, US-11, US-12, US-14, US-16, US-17, US-18, US-19,
+  US-20, US-43, US-44 and US-45: DesigniteJava 2.9.1 was run over the whole
+  backend on 2026-12-06, and each finding in code these stories added has a
+  disposition and a justification in
+  `docs/quality/US-<number>-<story>-smells.csv`, one file per story. These
+  are reports only: no code was changed, so no finding is marked Fixed.
+  105 findings in total (79 justified, 24 false positives, 2 deferred).
+  The two deferred findings are the `parseCommitmentType` conditional and
+  its long statement (US-12), where the five accepted "any" spellings can
+  become a static set; that is a small fix for the story owner. The
+  remaining findings are justified in the CSVs: the package-level
+  architecture findings (the controller-service-domain layering, and the
+  application and posting aggregates referencing each other), constructor
+  injection in the services, the feed query's six parameters (its JPQL bind
+  parameters) and the posting controller's five query parameters, DTO and
+  record constructors with one argument per field, the `Posting` entity's
+  hand-written accessors, and the enum abstractions. The test findings are
+  justified too: the missing assertions are MockMvc `andExpect` checks the
+  detector does not count, and the assertion roulette tests each check one
+  behaviour.
+
 ## Project layout
 
 ```
