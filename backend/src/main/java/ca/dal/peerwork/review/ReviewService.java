@@ -39,32 +39,14 @@ public class ReviewService {
     public ReviewDto createReview(Long reviewerId, Long applicationId, CreateReviewRequest request) {
         Application application = applicationRepository.findByIdForUpdate(applicationId)
                 .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
-        User poster = application.getPosting().getPoster();
-        User applicant = application.getApplicant();
-
-        User reviewer;
-        User reviewee;
-        if (applicant.getId().equals(reviewerId)) {
-            reviewer = applicant;
-            reviewee = poster;
-        } else if (poster.getId().equals(reviewerId)) {
-            reviewer = poster;
-            reviewee = applicant;
-        } else {
-            throw new ReviewNotAllowedException();
-        }
-
-        if (application.getStatus() != ApplicationStatus.ACCEPTED) {
-            throw new ReviewNotAllowedException();
-        }
-        if (application.getCompletedAt() == null) {
-            throw new ProjectNotCompletedException();
-        }
+        ReviewParticipants participants = resolveReviewParticipants(application, reviewerId);
+        validateReviewEligibility(application);
         if (reviewRepository.existsByApplicationIdAndReviewerId(applicationId, reviewerId)) {
             throw new DuplicateReviewException();
         }
 
-        Review review = new Review(application, reviewer, reviewee, request.rating(), request.comment());
+        Review review = new Review(
+                application, participants.reviewer(), participants.reviewee(), request.rating(), request.comment());
         return toDto(reviewRepository.saveAndFlush(review));
     }
 
@@ -78,12 +60,37 @@ public class ReviewService {
             throw new ReviewNotAllowedException();
         }
 
-        boolean completed = application.getStatus() == ApplicationStatus.ACCEPTED
-                && application.getCompletedAt() != null;
+        boolean completed = isReviewEligible(application);
         boolean hasReviewed = completed
                 && reviewRepository.existsByApplicationIdAndReviewerId(applicationId, userId);
         return new ApplicationReviewStatusDto(
                 applicationId, application.getCompletedAt(), completed && !hasReviewed, hasReviewed);
+    }
+
+    private ReviewParticipants resolveReviewParticipants(Application application, Long reviewerId) {
+        User poster = application.getPosting().getPoster();
+        User applicant = application.getApplicant();
+        if (applicant.getId().equals(reviewerId)) {
+            return new ReviewParticipants(applicant, poster);
+        }
+        if (poster.getId().equals(reviewerId)) {
+            return new ReviewParticipants(poster, applicant);
+        }
+        throw new ReviewNotAllowedException();
+    }
+
+    private void validateReviewEligibility(Application application) {
+        if (!isReviewEligible(application)) {
+            if (application.getStatus() != ApplicationStatus.ACCEPTED) {
+                throw new ReviewNotAllowedException();
+            }
+            throw new ProjectNotCompletedException();
+        }
+    }
+
+    private boolean isReviewEligible(Application application) {
+        return application.getStatus() == ApplicationStatus.ACCEPTED
+                && application.getCompletedAt() != null;
     }
 
     @Transactional(readOnly = true)
@@ -126,4 +133,6 @@ public class ReviewService {
                 review.getComment(),
                 review.getCreatedAt());
     }
+
+    private record ReviewParticipants(User reviewer, User reviewee) {}
 }
