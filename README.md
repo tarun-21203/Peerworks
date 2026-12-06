@@ -805,6 +805,22 @@ implementation commit, then this record.
   later fix commit `bc6d856c` corrected to V13. Implementation commit
   `4a3a1657` (average ratings on the project and applicant pages). The test
   commit precedes the implementation commit.
+- US-45 (Remove a Post or Review): test-first commit `575b10e7`
+  (`AdminContentModerationIntegrationTest`, 7 tests: removing a post hides
+  it from students — gone from the feed, the list and my postings, 404 on
+  its detail — while the admin still sees it as REMOVED, and the poster
+  gets a `POST_REMOVED` notification carrying the trimmed reason; removing
+  the same post again keeps the first reason and sends no second
+  notification; a blank reason or a 501-character reason returns 400 and
+  leaves the post open, while a 500-character reason is accepted; removing
+  a review drops it from the list and the average — removing the 5-star
+  review leaves an average of 3.0 with one review — and from the admin
+  review list; a student gets 403 and an anonymous caller 401 on every
+  moderation route; a post owner removing their own post or a review author
+  removing their own review gets 403, with nothing removed and no
+  notification sent; and removing a missing post or review returns 404).
+  Implementation commit `05ec76f4` (admin remove endpoints, content
+  moderation). The test commit precedes the implementation commit.
 - US-32 (Confirm a booking): test-first commit `2970af5`
   (`BookingIntegrationTest`, 15 tests: the poster proposes a booking with or
   without an amount and the applicant is notified, scope and due date are
