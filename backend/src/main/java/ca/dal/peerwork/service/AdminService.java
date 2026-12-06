@@ -134,7 +134,7 @@ public class AdminService {
         return departments.getOrDefault(posterId(posting), "Student");
     }
 
-    /** US-47 AC1: remove a posting once and notify its poster with the administrator's reason. */
+    /** US-45 AC1: remove a posting once and notify its poster with the administrator's reason */
     @Transactional
     public void removePosting(Long postingId, String reason) {
         Posting posting = findPostingForUpdate(postingId);

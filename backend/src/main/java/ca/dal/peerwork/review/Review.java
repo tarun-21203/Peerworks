@@ -13,8 +13,13 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import java.time.Instant;
+import java.time.Instant; 
 
+/**
+ * US-43-45: review entity for project applications
+ * 
+ * Includes the reviewer, reviewee, rating, and comment.
+ */
 @Entity
 @Table(
         name = "reviews",

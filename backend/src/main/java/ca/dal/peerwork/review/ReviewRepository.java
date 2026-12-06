@@ -9,6 +9,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     boolean existsByApplicationIdAndReviewerId(Long applicationId, Long reviewerId);
 
+    // fetch associations used by ReviewService.toDto to avoid extra lazy-loading queries
     @Query("""
             SELECT review FROM Review review
             JOIN FETCH review.application application
@@ -20,6 +21,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
             """)
     List<Review> findForReviewee(@Param("revieweeId") Long revieweeId);
 
+    // fetch associations used by ReviewService.toDto to avoid extra lazy-loading queries
     @Query("""
             SELECT review FROM Review review
             JOIN FETCH review.application application

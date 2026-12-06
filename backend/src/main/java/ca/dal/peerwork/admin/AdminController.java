@@ -68,7 +68,7 @@ public class AdminController {
         return adminService.listAllPostings();
     }
 
-    /** US-47 AC1: remove a posting with a reason and notify its poster. */
+    /** US-45 AC1: remove a posting with a reason and notify its poster. */
     @PostMapping("/postings/{postingId}/remove")
     public void removePosting(
             @PathVariable Long postingId, @Valid @RequestBody RemovePostingRequest request) {

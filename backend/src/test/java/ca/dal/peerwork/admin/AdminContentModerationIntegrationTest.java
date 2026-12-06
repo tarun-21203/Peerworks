@@ -42,7 +42,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** US-47: administrator moderation of posts and reviews. */
+/** US-45: administrator moderation of posts and reviews. */
 @SpringBootTest
 @AutoConfigureMockMvc
 class AdminContentModerationIntegrationTest {
@@ -244,7 +244,6 @@ class AdminContentModerationIntegrationTest {
 
     @Test
     void onlyAdministratorsCanListOrRemovePostsAndReviews() throws Exception {
-        User admin = saveUser("admin@dal.ca", Role.ADMIN);
         User student = saveUser("student@dal.ca", Role.STUDENT);
         User reviewee = saveUser("reviewee@dal.ca", Role.STUDENT);
         Posting posting = savePosting(reviewee, "Restricted post");

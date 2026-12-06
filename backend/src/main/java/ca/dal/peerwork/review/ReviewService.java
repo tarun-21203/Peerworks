@@ -37,6 +37,7 @@ public class ReviewService {
     }
 
     public ReviewDto createReview(Long reviewerId, Long applicationId, CreateReviewRequest request) {
+        // lock application while checking eligibility and duplicate reviews
         Application application = applicationRepository.findByIdForUpdate(applicationId)
                 .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
         ReviewParticipants participants = resolveReviewParticipants(application, reviewerId);
@@ -88,6 +89,7 @@ public class ReviewService {
         }
     }
 
+    // keep review eligibility check consistent with createReview method
     private boolean isReviewEligible(Application application) {
         return application.getStatus() == ApplicationStatus.ACCEPTED
                 && application.getCompletedAt() != null;

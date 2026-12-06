@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Administrator review moderation endpoints. */
+/** US-45: Administrator review moderation endpoints. */
 @RestController
 @RequestMapping("/api/v1/admin/reviews")
 public class AdminReviewController {
@@ -25,6 +25,7 @@ public class AdminReviewController {
         return reviewService.activeReviewsForModeration();
     }
 
+    // marks review as removed; remains stored in the database but excluded from active queries
     @DeleteMapping("/{reviewId}")
     public void removeReview(@PathVariable Long reviewId) {
         reviewService.removeReview(reviewId);
