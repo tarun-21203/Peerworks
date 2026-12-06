@@ -781,6 +781,21 @@ implementation commit, then this record.
   `MyApplicationsPage.test.tsx`: the applicant sees the refunded chip; both
   failed before implementation). Implementation commits `6bd48dd` (poster)
   and `8806a76` (applicant).
+- US-43 (Review After Completion): test-first commit `5b539724`
+  (`ReviewIntegrationTest`, 5 tests: a review is unavailable until the
+  accepted project is completed — the status says canReview is false and
+  submitting a review returns 409, and after completing the project the
+  status says canReview is true and completedAt is set; both participants
+  can review and each review feeds the other person's summary, a 5 with a
+  comment and a 3 without one giving averages of 5.0 and 3.0 with one review
+  each; a second review for the same project returns 409 and leaves one
+  review, with canReview false and hasReviewed true; a rating of 0 or 6
+  returns 400 and a non-participant is refused with 403 on both the submit
+  and the status read; a pending application cannot be reviewed, returning
+  403). The commit also added the no-payment case to
+  `PaymentIntegrationTest`. Implementation commit `0384b978` (review
+  endpoints, service and repository, V13 reviews table). The test commit
+  precedes the implementation commit.
 - US-32 (Confirm a booking): test-first commit `2970af5`
   (`BookingIntegrationTest`, 15 tests: the poster proposes a booking with or
   without an amount and the applicant is notified, scope and due date are
