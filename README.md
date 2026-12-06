@@ -796,6 +796,15 @@ implementation commit, then this record.
   `PaymentIntegrationTest`. Implementation commit `0384b978` (review
   endpoints, service and repository, V13 reviews table). The test commit
   precedes the implementation commit.
+- US-44 (See Ratings and Reviews): test-first commit `a258f506`
+  (`ReviewIntegrationTest`, 2 tests: the rating summary averages reviews
+  across projects for the same user — reviews of 5 and 3 from two different
+  posters give an average of 4.0 with a count of 2; a user with no reviews
+  has an average of 0.0, a count of 0 and an empty review list). The commit
+  also carried the reviews migration file, then numbered V18, which the
+  later fix commit `bc6d856c` corrected to V13. Implementation commit
+  `4a3a1657` (average ratings on the project and applicant pages). The test
+  commit precedes the implementation commit.
 - US-32 (Confirm a booking): test-first commit `2970af5`
   (`BookingIntegrationTest`, 15 tests: the poster proposes a booking with or
   without an amount and the applicant is notified, scope and due date are
