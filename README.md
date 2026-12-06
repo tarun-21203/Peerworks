@@ -160,8 +160,12 @@ npm run build
 ## Test-Driven Development (TDD)
 
 Stories US-25–US-27 were written test-after and are not claimed as TDD.
-From US-28 onward, each story follows TDD: the failing test commit comes
-first, then the implementation commit, then this record.
+So were the profile and tag stories US-04–US-06 (15–19 October, before
+the team adopted TDD at US-28), and US-23, whose new-applicant
+notification already existed when its acceptance tests were written.
+From US-28 onward, each
+story follows TDD: the failing test commit comes first, then the
+implementation commit, then this record.
 
 - US-28 (Overview): test-first commit `770286b`
   (`AdminOverviewIntegrationTest`, 5 tests: overview counts with matches =
@@ -345,6 +349,43 @@ first, then the implementation commit, then this record.
   notification messages split into named helpers and constants), `b2b862c`
   (milestone visibility as a status set, split milestone query) and
   `ab124d1` (posting title named once in the dispute messages).
+- US-21 (Notified of matching postings): the first round on 25 October
+  was test-after and is not claimed: implementation commits `f958dd2`,
+  `a3184d5` and `f5984ae` came before the tests `450b6ab`
+  (`PostingMatchNotifierTest`), `95b3601` and `db2340f`
+  (`MatchingPostingNotificationIntegrationTest`). The second round,
+  matching on skills as well as interests, was test-first: commit
+  `ef31ccc` added two failing tests to
+  `MatchingPostingNotificationIntegrationTest` (a posting whose skill
+  needed is one of my interests notifies me; a posting matching my skills
+  notifies me). Implementation commits `1641242` (students whose interests
+  or skills match any tag name) and `b46cbd2` (match the domain or skill
+  needed against interests and skills).
+- US-22 (Notified when accepted or not selected): test-first commit
+  `72506a6` (`ApplicationUpdateNotificationIntegrationTest`, 5 tests:
+  accepting my application tells me I was accepted, declining it tells me
+  I was not selected, accepting someone else tells me I was not selected
+  but not an applicant who was already declined, and a rejected accept
+  attempt notifies nobody). Implementation commits `0c85d24` (accepted),
+  `a1fc7b6` (not selected) and `2c14eb7` (other pending applicants when
+  someone else is accepted).
+- US-24 (View my notifications): test-first commit `bc6e9b8`
+  (`NotificationListIntegrationTest`, 5 tests: newest first, same-second
+  notifications latest first, reading one leaves the others unread, mark
+  all as read, marking someone else's notification leaves it unread; the
+  same-second test failed before the fix), then implementation commit
+  `31664c2` (order by time, then id). Further test-first commit `6b97d66`
+  (`NotificationsPage.test.tsx`, 8 tests: newest first, unread markers,
+  opening the related posting marks it read, a new application opens the
+  posting's applicants, an already read notification is not marked again,
+  mark all as read, empty state, retry on a load error), then
+  implementation commits `ed9b8de` (notifications page) and `ea24d4e`
+  (sidebar link). Further test-first commit `038a771`
+  (`Sidebar.test.tsx`, 3 tests: unread count, re-checked every 30
+  seconds, updated as soon as notifications are read;
+  `notificationService.test.ts`, 3 tests: one or all marked read is
+  announced, a failed mark stays quiet), then implementation commit
+  `055d97c` (refresh the badge as soon as notifications are read).
 - US-46 (Suspend or reinstate a user): test-first commit `aa70220`
   (`AdminSuspensionIntegrationTest`, 18 tests: an admin suspends a student
   with a reason and the users list shows it, a blank or 501-character reason
@@ -673,6 +714,60 @@ flow, and `ProjectController` only maps HTTP to the service.
   remaining findings are justified in the CSV (tool false positives such as
   the exception and enum abstractions, and the established
   controller-service-domain layering the architecture smells report).
+- Code smells for US-04, US-05 and US-06 (profile and tags), US-21 to US-24
+  (notifications), US-46 (suspend or reinstate a user) and US-47 (resolve a
+  payment dispute): DesigniteJava was run over the whole backend on
+  2026-12-05, before and after the review, and each finding in code these
+  stories added has a disposition and a justification in
+  `docs/quality/US-04-06-profile-and-tags-smells.csv`,
+  `docs/quality/US-21-24-notifications-smells.csv`,
+  `docs/quality/US-46-suspend-or-reinstate-a-user-smells.csv` and
+  `docs/quality/US-47-resolve-a-payment-dispute-smells.csv`. The findings in
+  these classes went from 47 to 17. Fixed, one commit per file: every Law of
+  Demeter violation (10), 19 of the 21 long statements and the feature envy
+  in the disputes list (`f382d25`, `0e2cbe6` and `c64b7df` DisputeService
+  and DisputeRepository, `6639f03` the US-46 suspension statement in
+  AdminService, `5148694` and `db3bf01` PostingMatchNotifier, `1927609` and
+  `2f9dad0` ProfileService, `2c18842` and `e5a70b7` TagService, `137ab9a`
+  AdminDisputeController, `84f85cf` ProfileController, `52eb6a9`
+  ProfileExceptionHandler). The two long statements left are the
+  `AdminDisputeDto` and `ProfileResponse` record constructors, one argument
+  per field. The remaining findings are justified in the CSVs: the injected
+  `DisputeService` constructor, the five values of the dispute message, the
+  two enums, the tag entities' shared mapped superclass, Spring-managed
+  classes the tool reports as unused, the package-level architecture
+  findings, and test findings the detector miscounts (MockMvc `andExpect`
+  and Mockito `verify` checks).
+  - Single Responsibility: `TagService` is the one source of interest and
+    skill tags for profiles, postings and matching; `ProfileService` only
+    applies the profile rules and hands the tags to it. `DisputeService`
+    only decides disputes, while raising one stays in `ProjectService`
+    (US-42).
+  - Open/Closed and low coupling: publishing a posting only raises a
+    `PostingPublishedEvent`; `PostingMatchNotifier` listens for it after
+    the commit (US-21). `PostingService` does not depend on any
+    notification class, so
+    another reaction to a new posting is another listener, not a change to
+    the posting code.
+  - Information Expert: entities change their own state. `User.suspend`
+    and `reinstate` (US-46) and `Booking.decideDispute` (US-47) record the
+    change; the services only check the rules and notify.
+  - Least Knowledge: the services read through one hop at a time
+    (`posterOf`, `titleOf`, `postingIdOf`, `applicantId`, `userIdOf`,
+    `posterIdOf`), and choosing open or decided disputes lives in
+    `DisputeRepository.findWithStatus`, next to both queries.
+  - Cohesion (LCOM) after the review: `ProfileService` 0.0,
+    `AdminService` 0.0, `ProfileController` 0.0, `TagController` 0.0,
+    `AdminDisputeController` 0.0, `DisputeService` 0.12, `TagService` 0.13,
+    `PostingMatchNotifier` 0.33, `Profile` 0.31, `UserInterest` 0.67,
+    `UserSkill` 0.67 and `Tag` 0.75. `PostingMatchNotifier` is above 0
+    because its static `isOpen` and `posterIdOf` helpers read no field,
+    which LCOM counts as separate groups while the class still does one
+    job. `Profile`, `UserInterest`, `UserSkill` and `Tag` are JPA entities
+    whose accessors each read one field. `Interest`, `Skill`,
+    `DisputeRepository`, `DisputeOutcome`, `DisputeStatus` and
+    `ProfileExceptionHandler` are -1.0 (no fields or no methods, so LCOM
+    does not apply).
 - Code smells for US-07, US-09, US-10, US-29, US-30, US-31, US-36, US-37
   and US-38: DesigniteJava 2.9.1 was run over the whole backend on
   2026-12-01, and each finding in code these stories added (found with
