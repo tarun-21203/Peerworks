@@ -134,6 +134,7 @@ Package map (`backend/src/main/java/ca/dal/peerwork`):
 | `payment` | Payments, payout details, the `PaymentGateway` interface and `SimulatedPaymentGateway` |
 | `review` | Reviews and ratings |
 | `admin` | Admin controllers (users, postings, reviews, disputes) and their DTOs |
+| `health` | `HealthController`: public `GET /api/v1/health` used by the deploy smoke check |
 | `service` | Business logic: one service per feature (`AuthService`, `PostingService`, `ProjectService`, `PaymentService`, `DisputeService`, …) |
 | `security`, `config` | `JwtService`, `JwtAuthenticationFilter`, revoked tokens; `SecurityConfig` |
 | `exception`, `common` | `GlobalExceptionHandler` mapping domain exceptions to HTTP statuses; `ApiResponse` wrapper |

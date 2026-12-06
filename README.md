@@ -63,8 +63,8 @@ through as a usage scenario in
 ```text
 backend/                    Spring Boot API
   src/main/java/ca/dal/peerwork/
-    admin/ application/ auth/ message/ notification/ payment/
-    posting/ profile/ project/ review/ tag/ user/
+    admin/ application/ auth/ health/ message/ notification/
+    payment/ posting/ profile/ project/ review/ tag/ user/
                             feature packages: controllers, entities, repositories, DTOs
     service/                business logic (one service per feature)
     security/ config/       JWT filter and service, Spring Security configuration
@@ -342,7 +342,7 @@ export MAIL_FROM='PeerWork <you@gmail.com>'   # Gmail sends as the signed-in acc
 
 ```bash
 cd backend
-mvn test                      # 420 tests; H2 in-memory database, no MySQL or SMTP needed
+mvn test                      # 422 tests; H2 in-memory database, no MySQL or SMTP needed
 
 cd ../frontend
 npx tsc --noEmit              # type check
@@ -373,8 +373,8 @@ npm run lint                  # oxlint
   ```
 
   The HTML report is written to `backend/target/site/jacoco/index.html`.
-  On `dev` (5 December 2026) the backend suite covers 97.1% of lines (2362
-  of 2432) and 90.4% of branches.
+  On `dev` (5 December 2026) the backend suite covers 97.1% of lines (2365
+  of 2435) and 90.4% of branches.
 - **TDD.** Stories from US-28 onward were built test-first. The failing-test
   commit for each one is recorded under
   [Test-Driven Development (TDD)](#test-driven-development-tdd).
