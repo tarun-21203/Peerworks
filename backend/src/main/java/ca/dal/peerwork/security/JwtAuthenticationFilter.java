@@ -2,6 +2,7 @@ package ca.dal.peerwork.security;
 
 import ca.dal.peerwork.exception.AccountSuspendedError;
 import ca.dal.peerwork.exception.DomainExceptions.AccountSuspendedException;
+import ca.dal.peerwork.health.HealthController;
 import ca.dal.peerwork.user.Role;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
@@ -130,6 +131,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         SecurityContextHolder.getContext().setAuthentication(authentication);
         request.setAttribute("currentUser", user.get());
         filterChain.doFilter(request, response);
+    }
+
+    /** The deploy health probe sends no token, and a stray one must not fail it. */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return HealthController.PATH.equals(request.getRequestURI());
     }
 
     private boolean isPublic(String path) {

@@ -1,5 +1,6 @@
 package ca.dal.peerwork.config;
 
+import ca.dal.peerwork.health.HealthController;
 import ca.dal.peerwork.security.JwtAuthenticationFilter;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
@@ -36,6 +37,7 @@ public class SecurityConfig {
         "/api/v1/auth/resend-verification",
         "/api/v1/auth/forgot-password",
         "/api/v1/auth/reset-password",
+        HealthController.PATH,
         "/error"
     };
 
