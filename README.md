@@ -921,6 +921,16 @@ below that threshold. Measured on 2026-12-05 (pipeline #471035, 420
 backend tests, 0 failures): **97.12%** line coverage (2,361 of 2,431
 lines covered).
 
+Frontend line coverage is measured with Vitest's v8 provider
+(`@vitest/coverage-v8`, configured in `frontend/vite.config.ts`). Run the
+frontend tests with coverage using `npm run test:coverage` in `frontend/`;
+the HTML report is `frontend/coverage/index.html` and the JSON summary
+`frontend/coverage/coverage-summary.json`. In CI the `frontend-test` job
+runs the tests with coverage and prints the overall line coverage as
+`FRONTEND_LINE_COVERAGE: NN.NN%`. A minimum of 75% line coverage is
+enforced by the threshold in `vite.config.ts`. Measured on 2026-12-06
+(local run): **81.83%** line coverage (1,090 of 1,332 lines covered).
+
 Code quality is checked in CI by the `code-quality` job, which runs PMD
 7.17.0 (`maven-pmd-plugin` 3.28.0) over the backend with the
 `bestpractices`, `errorprone` and `design` rulesets and publishes the
