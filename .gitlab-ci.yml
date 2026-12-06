@@ -114,7 +114,19 @@ frontend-test:
     - cd frontend
     - npm ci --no-audit --no-fund
     - npx tsc --noEmit
-    - npm test
+    - npm run test:coverage
+    - |
+      # Overall frontend line coverage from the Vitest v8 summary. No
+      # `coverage:` regex here — the backend's LINE_COVERAGE line owns the
+      # pipeline coverage value, so this percentage is printed for the job
+      # log and the README instead of competing with it. The 75% line
+      # threshold in vite.config.ts fails the run below it.
+      node -e "const s=require('./coverage/coverage-summary.json');console.log('FRONTEND_LINE_COVERAGE: '+s.total.lines.pct.toFixed(2)+'%')"
+  artifacts:
+    when: always
+    paths:
+      - frontend/coverage/
+    expire_in: 1 week
 
 frontend-build:
   stage: build
