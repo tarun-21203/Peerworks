@@ -48,6 +48,23 @@ http://localhost:8080/api/v1
 
 API versioning allows future changes without immediately breaking existing clients.
 
+### Health Check
+
+```http
+GET /api/v1/health
+```
+
+Public, no token needed. It answers `200` with:
+
+```json
+{ "status": "UP" }
+```
+
+The CI `deploy` job calls it on each VM after restarting the API, and again
+through the public URL, to confirm the deploy worked (see
+[DEPLOYMENT.md](DEPLOYMENT.md#verifying)). The JWT filter skips this path,
+so a stray or expired `Authorization` header does not turn it into a `401`.
+
 ## 3. REST Conventions
 
 | Method | Purpose |
@@ -134,7 +151,8 @@ password follows the same strength rule as registration. An invalid or
 expired token gets `400`.
 
 All six endpoints above (register, verify, resend, login, forgot, reset) are
-public; every other endpoint needs a JWT.
+public, as are `GET /api/v1/postings`, `GET /api/v1/postings/{id}` and
+`GET /api/v1/health`; every other endpoint needs a JWT.
 
 ### Login
 
@@ -1293,6 +1311,8 @@ Generated from the controllers; every path is under `/api/v1`.
 
 ```text
 /api/v1
+│
+├── GET /health                        public (deploy smoke check)
 │
 ├── auth
 │   ├── POST /register                 public
