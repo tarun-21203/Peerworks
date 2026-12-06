@@ -119,5 +119,16 @@ is rendered per target).
 ## Verifying
 
 After a `dev` merge, the job smoke-checks `http://127.0.0.1:8080/api/v1/health`
-on each VM and that target's URL publicly. The environment URL in
-GitLab points at the cloud (public) URL.
+on each VM and that target's URL publicly. The endpoint is public and answers
+`{"status":"UP"}`; check it by hand with:
+
+```bash
+curl https://<ip>.sslip.io/api/v1/health
+```
+
+The job fails if any configured target fails to deploy or does not answer the
+health check within a minute; it is skipped (and passes) only when no target
+is configured at all. SSH runs in batch mode with connect and keep-alive
+timeouts, and the job has a 20-minute limit, so an unreachable or stuck VM
+fails the job instead of holding the runner for an hour. The environment URL
+in GitLab points at the cloud (public) URL.
