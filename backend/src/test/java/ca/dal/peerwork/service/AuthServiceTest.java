@@ -28,7 +28,9 @@ import ca.dal.peerwork.user.VerificationToken;
 import ca.dal.peerwork.user.VerificationTokenRepository;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -69,6 +71,13 @@ class AuthServiceTest {
                         2,
                         1,
                         "http://localhost:5173");
+    }
+
+    private final Locale originalLocale = Locale.getDefault();
+
+    @AfterEach
+    void restoreLocale() {
+        Locale.setDefault(originalLocale);
     }
 
     private User user(boolean verified) {
@@ -389,5 +398,32 @@ class AuthServiceTest {
                 InvalidPasswordResetTokenException.class,
                 () -> authService.resetPassword("used-token", "NewStr0ng!Pass"));
         verify(userRepository, never()).save(any());
+    }
+
+    // In a Turkish default locale, "I".toLowerCase() is the dotless "ı". The stored
+    // address and the login lookup must not depend on the server's locale.
+    @Test
+    void registerStoresTheSameEmailWhateverTheServerLocale() {
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        when(userRepository.existsByEmail("iris@dal.ca")).thenReturn(false);
+        when(passwordEncoder.encode("Str0ng!Pass")).thenReturn("hashed");
+
+        var dto = authService.register(new RegisterRequest("Iris Lee", "IRIS@dal.ca", "Str0ng!Pass"));
+
+        assertEquals("iris@dal.ca", dto.email());
+    }
+
+    @Test
+    void loginFindsTheAccountWhateverTheServerLocale() {
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        User u = user(true);
+        when(userRepository.findByEmail("iris@dal.ca")).thenReturn(Optional.of(u));
+        when(passwordEncoder.matches("Str0ng!Pass", "hashed")).thenReturn(true);
+        when(jwtService.generateToken(u))
+                .thenReturn(new JwtService.GeneratedToken("jwt", "jti-1", Instant.now()));
+
+        var response = authService.login(new LoginRequest("IRIS@dal.ca", "Str0ng!Pass"));
+
+        assertEquals("jwt", response.accessToken());
     }
 }
