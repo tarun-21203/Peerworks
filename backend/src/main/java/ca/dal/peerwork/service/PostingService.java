@@ -130,9 +130,7 @@ public class PostingService {
                 .map(Profile::getDepartment)
                 .orElse("Student");
 
-        Application application = currentUserId == null
-                ? null
-                : applicationRepository.findByPostingIdAndApplicantId(postingId, currentUserId).orElse(null);
+        Application application = applicationOf(postingId, currentUserId);
         boolean isOwner = currentUserId != null && currentUserId.equals(poster.getId());
         boolean hasApplied = application != null;
         Long myApplicationId = application == null ? null : application.getId();
@@ -170,8 +168,7 @@ public class PostingService {
     }
 
     public PostingDetailDto createPosting(CreatePostingRequest request, Long posterId) {
-        User poster = userRepository.findById(posterId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found: " + posterId));
+        User poster = findUser(posterId);
 
         // US-07: only students with an active profile (US-04 AC3) may publish.
         profileService.requireActiveProfile(posterId);
@@ -244,9 +241,25 @@ public class PostingService {
         List<Long> postingIds = postings.stream().map(Posting::getId).toList();
         List<PostingApplicantCount> rows =
                 applicationRepository.countByPostingIds(postingIds, ApplicationStatus.PENDING);
-        Map<Long, PostingApplicantCount> counts =
-                rows.stream().collect(Collectors.toMap(PostingApplicantCount::getPostingId, count -> count));
+        Map<Long, PostingApplicantCount> counts = byPostingId(rows);
         return postings.stream().map(posting -> myPostingOf(posting, counts.get(posting.getId()))).toList();
+    }
+
+    private static Map<Long, PostingApplicantCount> byPostingId(List<PostingApplicantCount> rows) {
+        return rows.stream().collect(Collectors.toMap(PostingApplicantCount::getPostingId, count -> count));
+    }
+
+    /** The viewer's own application to the posting, or null for an anonymous viewer or one who never applied. */
+    private Application applicationOf(Long postingId, Long viewerId) {
+        if (viewerId == null) {
+            return null;
+        }
+        return applicationRepository.findByPostingIdAndApplicantId(postingId, viewerId).orElse(null);
+    }
+
+    private User findUser(Long userId) {
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
     }
 
     /** One of the poster's postings with its applicants; a posting nobody applied to has no count row. */
