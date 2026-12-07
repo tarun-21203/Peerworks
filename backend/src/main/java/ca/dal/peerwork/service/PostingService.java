@@ -69,7 +69,7 @@ public class PostingService {
         String domain = filter.domain();
         String query = filter.query();
         CommitmentType commitment = parseCommitmentType(filter.commitmentType());
-        String cleanedDomain = (domain != null && !domain.isBlank() && !domain.equalsIgnoreCase("All")) ? domain.trim() : null;
+        String cleanedDomain = isAnyDomain(domain) ? null : domain.trim();
         String cleanedQuery = (query != null && !query.isBlank()) ? query.trim() : null;
 
         boolean useInterests = filter.matchInterests() && cleanedDomain == null && userId != null;
@@ -132,7 +132,7 @@ public class PostingService {
         Application application = currentUserId == null
                 ? null
                 : applicationRepository.findByPostingIdAndApplicantId(postingId, currentUserId).orElse(null);
-        boolean isOwner = currentUserId != null && poster.getId().equals(currentUserId);
+        boolean isOwner = currentUserId != null && currentUserId.equals(poster.getId());
         boolean hasApplied = application != null;
         Long myApplicationId = application == null ? null : application.getId();
         boolean isAcceptedApplicant =
@@ -286,8 +286,22 @@ public class PostingService {
                 p.getCreatedAt());
     }
 
+    /** The feed's "All" pill, or no domain at all, means every domain. */
+    private static boolean isAnyDomain(String domain) {
+        return domain == null || domain.isBlank() || "All".equalsIgnoreCase(domain);
+    }
+
+    /** The commitment dropdown's "any" choices, as the frontend and older clients send them. */
+    private static boolean isAnyCommitment(String value) {
+        return value == null
+                || value.isBlank()
+                || "ALL".equalsIgnoreCase(value)
+                || "ANY".equalsIgnoreCase(value)
+                || "Any commitment".equalsIgnoreCase(value);
+    }
+
     private CommitmentType parseCommitmentType(String value) {
-        if (value == null || value.isBlank() || value.equalsIgnoreCase("ALL") || value.equalsIgnoreCase("ANY") || value.equalsIgnoreCase("Any commitment")) {
+        if (isAnyCommitment(value)) {
             return null;
         }
         String normalized = value.trim().toUpperCase(Locale.ROOT).replace("-", "_").replace(" ", "_");
