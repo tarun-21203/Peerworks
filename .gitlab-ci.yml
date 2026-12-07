@@ -9,9 +9,14 @@
 # - small, single-purpose commits tagged with the user story, e.g.
 #   "feat(auth): email verification (US-01)"
 
+# One pipeline per push: a branch with an open merge request runs only the MR
+# pipeline. Running a branch pipeline as well put two identical pipelines on the
+# single Dal runner, and jobs queued for up to 20 minutes behind each other.
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
     - if: $CI_COMMIT_BRANCH
 
 # All jobs run on the Dal docker runner (dalfcs_docker_kvm): the tag is
@@ -24,6 +29,9 @@ workflow:
 default:
   tags:
     - dalfcs_docker_kvm
+  # A newer push cancels the jobs of an older pipeline on the same ref instead of
+  # letting them hold the runner (auto-cancel is on in the project settings).
+  interruptible: true
 
 stages:
   - validate
@@ -106,13 +114,17 @@ backend-build:
 frontend-test:
   stage: test
   image: node:22-alpine
+  # npm ci deletes node_modules before installing, so caching it saved nothing;
+  # npm's own download cache is kept instead and the install reads from it.
   cache:
-    key: npm-peerwork
+    key:
+      files:
+        - frontend/package-lock.json
     paths:
-      - frontend/node_modules
+      - .npm/
   script:
     - cd frontend
-    - npm ci --no-audit --no-fund
+    - npm ci --no-audit --no-fund --prefer-offline --cache $CI_PROJECT_DIR/.npm
     - npx tsc --noEmit
     - npm run test:coverage
     - |
@@ -132,13 +144,17 @@ frontend-build:
   stage: build
   image: node:22-alpine
   needs: [frontend-test]
+  # npm ci deletes node_modules before installing, so caching it saved nothing;
+  # npm's own download cache is kept instead and the install reads from it.
   cache:
-    key: npm-peerwork
+    key:
+      files:
+        - frontend/package-lock.json
     paths:
-      - frontend/node_modules
+      - .npm/
   script:
     - cd frontend
-    - npm ci --no-audit --no-fund
+    - npm ci --no-audit --no-fund --prefer-offline --cache $CI_PROJECT_DIR/.npm
     - npm run build
   artifacts:
     paths:
@@ -169,6 +185,8 @@ frontend-build:
 deploy:
   stage: deploy
   image: alpine:3.20
+  # Never cancelled half way: a cut-off deploy could leave the VM half updated.
+  interruptible: false
   # Backstop: a healthy deploy takes a few minutes; never hold the runner for
   # the default hour.
   timeout: 20m

@@ -392,6 +392,13 @@ the Dal Docker runner (tag `dalfcs_docker_kvm`).
 | build | `frontend-build` | `npm ci`, `npm run build`; keeps `frontend/dist/` as an artifact for a week |
 | deploy | `deploy` | `dev` branch only: ships the JAR and `dist/` to the VM (see below) |
 
+A push to a branch that has an open merge request runs only the merge request
+pipeline, not a second identical branch pipeline, so the single Dal runner is not
+shared by duplicates. Jobs are `interruptible`: a newer push cancels the older
+pipeline's jobs (the `deploy` job is never cancelled part-way). The frontend jobs
+cache npm's download folder (`.npm/`, keyed on `package-lock.json`), so `npm ci`
+installs from the cache instead of the network.
+
 ## Deployment
 
 Every merge into `dev` runs the `deploy` job. It writes the server's `.env`
