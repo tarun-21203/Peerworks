@@ -38,15 +38,12 @@ public class NotificationService {
 
     @Transactional(readOnly = true)
     public List<NotificationDto> getUserNotifications(Long userId) {
-        return notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(userId).stream()
-                .map(n -> new NotificationDto(
-                        n.getId(),
-                        n.getType(),
-                        n.getMessage(),
-                        n.isRead(),
-                        n.getRelatedId(),
-                        n.getCreatedAt()))
-                .toList();
+        List<Notification> notifications = notificationRepository.findByUserIdOrderByCreatedAtDescIdDesc(userId);
+        return notifications.stream().map(NotificationService::toDto).toList();
+    }
+
+    private static NotificationDto toDto(Notification n) {
+        return new NotificationDto(n.getId(), n.getType(), n.getMessage(), n.isRead(), n.getRelatedId(), n.getCreatedAt());
     }
 
     @Transactional(readOnly = true)
