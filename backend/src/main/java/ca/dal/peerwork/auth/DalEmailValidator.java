@@ -16,7 +16,7 @@ public class DalEmailValidator implements ConstraintValidator<DalEmail, String> 
             @Value("${peerwork.auth.allowed-email-domain:dal.ca}") String allowedDomain) {
         this.pattern =
                 Pattern.compile(
-                        "^[^@\\s]+@" + Pattern.quote(allowedDomain.trim().toLowerCase()) + "$");
+                        "^[^@\\s]+@" + Pattern.quote(EmailAddresses.normalize(allowedDomain)) + "$");
     }
 
     @Override
@@ -24,6 +24,6 @@ public class DalEmailValidator implements ConstraintValidator<DalEmail, String> 
         if (value == null || value.isBlank()) {
             return true; // @NotBlank reports empty values
         }
-        return pattern.matcher(value.trim().toLowerCase()).matches();
+        return pattern.matcher(EmailAddresses.normalize(value)).matches();
     }
 }

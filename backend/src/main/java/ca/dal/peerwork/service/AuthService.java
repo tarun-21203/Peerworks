@@ -1,5 +1,6 @@
 package ca.dal.peerwork.service;
 
+import ca.dal.peerwork.auth.EmailAddresses;
 import ca.dal.peerwork.auth.dto.AuthResponse;
 import ca.dal.peerwork.auth.dto.LoginRequest;
 import ca.dal.peerwork.auth.dto.RegisterRequest;
@@ -79,7 +80,7 @@ public class AuthService {
     /** US-01: creates an unverified account and sends the verification email. */
     @Transactional
     public UserDto register(RegisterRequest request) {
-        String email = request.email().trim().toLowerCase();
+        String email = EmailAddresses.normalize(request.email());
         if (userRepository.existsByEmail(email)) {
             throw new EmailAlreadyRegisteredException(email);
         }
@@ -112,7 +113,7 @@ public class AuthService {
     /** US-02 AC3: invalidates outstanding tokens and sends a fresh link. */
     @Transactional
     public void resendVerification(String emailRaw) {
-        String email = emailRaw.trim().toLowerCase();
+        String email = EmailAddresses.normalize(emailRaw);
         var user = userRepository.findByEmail(email);
         if (user.isEmpty()) {
             return; // do not reveal whether the address is registered
@@ -127,7 +128,7 @@ public class AuthService {
     /** US-03 AC1: verifies credentials and issues a JWT for verified accounts. */
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
-        String email = request.email().trim().toLowerCase();
+        String email = EmailAddresses.normalize(request.email());
         User user =
                 userRepository
                         .findByEmail(email)
@@ -165,7 +166,7 @@ public class AuthService {
      */
     @Transactional
     public void requestPasswordReset(String emailRaw) {
-        String email = emailRaw.trim().toLowerCase();
+        String email = EmailAddresses.normalize(emailRaw);
         var user = userRepository.findByEmail(email);
         if (user.isEmpty() || user.get().getPasswordHash() == null) {
             return; // do not reveal whether the address is registered
