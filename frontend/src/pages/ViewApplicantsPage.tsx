@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link as RouterLink, useParams } from 'react-router-dom';
 import {
   Alert,
@@ -74,7 +74,8 @@ export default function ApplicantsPage() {
   }, [id, invalidPostingId]);
 
   const currentResult = result?.postingId === id ? result : null;
-  const applicants = currentResult?.applicants ?? [];
+  // Memoised so the payment-status effect below does not re-run on every render while loading.
+  const applicants = useMemo(() => currentResult?.applicants ?? [], [currentResult]);
   const error = currentResult?.error ?? '';
   const loading = !invalidPostingId && currentResult === null;
   const acceptedApplicantExists = applicants.some((applicant) => applicant.status === 'ACCEPTED');
