@@ -25,8 +25,8 @@ approvals. `CODEOWNERS` lists every team member as owner of the whole repo,
 so GitLab requests their review on each MR. The project uses fast-forward
 merges (a branch behind its target must be rebased or have the target merged
 in first), and the source branch is removed after merge. On merge requests
-the `branch-flow` CI job also checks that a `feature/*` branch targets
-`dev`.
+the `branch-flow` CI job also checks the route: a `feature/*` branch must
+target `dev`, and only `dev` may target `main` (a release).
 
 ## Secrets
 

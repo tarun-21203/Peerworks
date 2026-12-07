@@ -1,10 +1,22 @@
 # PeerWork Deployment
 
-Every merge to `dev` triggers the `deploy` job, which ships the app over
-SSH to the **Azure cloud VM** (`CLOUD_VM_*` variables): the public URL
-<https://20.63.11.0.sslip.io>, reachable from everywhere without the VPN. The
-job is skipped when the cloud VM is not configured, and fails when the deploy
-or its health check fails.
+The app is deployed over SSH to one **Azure cloud VM** (`CLOUD_VM_*`
+variables), which serves two separate sites, reachable from everywhere without
+the VPN:
+
+| Branch | Job | URL | Folder | Service | Port | Database |
+| ------ | --- | --- | ------ | ------- | ---- | -------- |
+| `dev` | `deploy` | <https://20.63.11.0.sslip.io> | `/srv/peerwork` | `peerwork-api` | 8080 | `peerwork` |
+| `main` | `deploy-production` | <https://prod.20.63.11.0.sslip.io> | `/srv/peerwork-prod` | `peerwork-api-prod` | 8081 | `peerwork_prod` |
+
+Both jobs extend `.deploy-to-azure` and differ only in `DEPLOY_PATH`,
+`SERVICE_NAME`, `API_PORT` and `URL_VARIABLE` (`CLOUD_VM_URL` or
+`CLOUD_VM_PROD_URL`). A job is skipped when its target is not configured, and
+fails when the deploy or its health check fails.
+
+The workflow rules run a single pipeline per push to a feature branch with an
+open merge request, but `dev` and `main` always run their branch pipeline,
+because that is the pipeline that deploys.
 
 ## Targets
 
@@ -138,6 +150,42 @@ EnvironmentFile=/srv/peerwork/backend/.env
 EnvironmentFile=-/srv/peerwork/backend/db.env
 ```
 
+### Production site (`main`) on the same VM
+
+Production was added beside dev with its own folder, service, database and
+Caddy site; nothing is shared with dev except the VM, Java, MySQL and Caddy:
+
+```bash
+sudo mkdir -p /srv/peerwork-prod/backend /srv/peerwork-prod/web
+sudo chown -R peerwork:peerwork /srv/peerwork-prod
+# database peerwork_prod and user peerwork_prod, created as for dev; then:
+cat > /srv/peerwork-prod/backend/db.env <<ENV      # chmod 600
+SERVER_PORT=8081
+DB_URL=jdbc:mysql://localhost:3306/peerwork_prod?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+DB_USERNAME=peerwork_prod
+DB_PASSWORD=<generated on the VM>
+ENV
+```
+
+`/etc/systemd/system/peerwork-api-prod.service` is the dev unit with the
+`/srv/peerwork-prod` paths (and `After=network.target mysql.service`), and the
+Caddyfile has a second site:
+
+```
+prod.20.63.11.0.sslip.io {
+    handle /api/* {
+        reverse_proxy 127.0.0.1:8081
+    }
+    handle {
+        root * /srv/peerwork-prod/web
+        try_files {path} /index.html
+        file_server
+    }
+}
+```
+
+The two Java services and MySQL use about 2.5 GB of the VM's 4 GB.
+
 Stop billing while it is not needed, and start it again later (the IP stays):
 
 ```bash
@@ -177,7 +225,8 @@ team, back up the database, and then:
 | `CLOUD_VM_HOST`     | —                             | `20.63.11.0` (Azure)         |
 | `CLOUD_VM_USER`     | —                             | `peerwork`                   |
 | `CLOUD_VM_SSH_KEY`  | —                             | private deploy key           |
-| `CLOUD_VM_URL`      | —                             | `https://20.63.11.0.sslip.io` |
+| `CLOUD_VM_URL`      | —                             | `https://20.63.11.0.sslip.io` (dev) |
+| `CLOUD_VM_PROD_URL` | —                             | `https://prod.20.63.11.0.sslip.io` (production, `main`) |
 
 Plus every name in `ci/deploy-env-vars.txt` (DB, JWT, mail).
 `FRONTEND_BASE_URL` is set automatically from each target's URL (the `.env`

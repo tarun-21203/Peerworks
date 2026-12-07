@@ -383,7 +383,7 @@ the Dal Docker runner (tag `dalfcs_docker_kvm`).
 
 | Stage | Job | What it does |
 | ----- | --- | ------------ |
-| validate | `branch-flow` | Merge requests only: the source branch must be `feature/*` and the target `dev` |
+| validate | `branch-flow` | Merge requests only: `feature/*` into `dev`, or `dev` into `main` for a release; anything else fails. Skips the checkout, so it takes seconds |
 | test | `backend-test` | `mvn test`, then `mvn jacoco:check`: fails below 75% line coverage; publishes the JUnit XML report and the pipeline's coverage value |
 | test | `frontend-test` | `npm ci`, `tsc --noEmit`, `npm run test:coverage`: fails on a type error, a failing test or below 75% line coverage |
 | test | `code-quality` | PMD over the backend, published as a GitLab Code Quality report on the merge request (see [Test coverage](#test-coverage)) |
@@ -391,6 +391,7 @@ the Dal Docker runner (tag `dalfcs_docker_kvm`).
 | build | `backend-build` | `mvn -DskipTests package`; keeps the JAR as an artifact for a week |
 | build | `frontend-build` | `npm ci`, `npm run build`; keeps `frontend/dist/` as an artifact for a week |
 | deploy | `deploy` | `dev` branch only: ships the JAR and `dist/` to the Azure VM and checks it answers (see below) |
+| deploy | `deploy-production` | `main` branch only: ships the same build to the production site on the Azure VM and checks it answers (see below) |
 
 A push to a branch that has an open merge request runs only the merge request
 pipeline, not a second identical branch pipeline, so the single Dal runner is not
@@ -401,19 +402,25 @@ installs from the cache instead of the network.
 
 ## Deployment
 
-**Live (`dev`): <https://20.63.11.0.sslip.io>**, on an Azure VM, reachable from
-anywhere without the VPN.
+Both sites run on one Azure VM and are reachable from anywhere without the VPN:
 
-Every merge into `dev` runs the `deploy` job. It writes the server's `.env`
-from CI/CD variables (`ci/render_env.py` checks every name in
-`ci/deploy-env-vars.txt` first), copies the backend JAR and the frontend
-`dist/` to the Azure VM (`CLOUD_VM_*` variables) with `rsync`, restarts the
-`peerwork-api` systemd service, and checks that the API answers on the VM and
-at its public URL.
+| Branch | Site | Deploy job | On the VM |
+| ------ | ---- | ---------- | --------- |
+| `dev` | <https://20.63.11.0.sslip.io> | `deploy` | `/srv/peerwork`, service `peerwork-api`, port 8080, database `peerwork` |
+| `main` (production) | <https://prod.20.63.11.0.sslip.io> | `deploy-production` | `/srv/peerwork-prod`, service `peerwork-api-prod`, port 8081, database `peerwork_prod` |
 
-The app's database is MySQL 8 on the same VM. Its settings live in
-`/srv/peerwork/backend/db.env`, which the service reads after the `.env` the
-deploy job writes, so the database password never leaves the VM.
+Every merge into `dev` runs `deploy`, and every merge into `main` runs
+`deploy-production`. Each writes its site's `.env` from CI/CD variables
+(`ci/render_env.py` checks every name in `ci/deploy-env-vars.txt` first),
+copies the backend JAR and the frontend `dist/` to its folder with `rsync`,
+restarts its systemd service, and checks that the API answers on the VM and at
+its public URL. Both jobs share one template (`.deploy-to-azure`) in
+`.gitlab-ci.yml`.
+
+Each site has its own MySQL 8 database on the VM. Its settings (and, for
+production, `SERVER_PORT=8081`) live in that site's `backend/db.env`, which the
+service reads after the `.env` the deploy job writes, so the database
+passwords never leave the VM. Dev and production data are separate.
 
 The team deployed to the course VM (`csci5308-vm3.research.cs.dal.ca`) until
 2026-12-07 and moved to Azure that day. The course VM went down, the TA
@@ -454,7 +461,8 @@ page-level journey and the admin suspension and dispute flows are in
 - `main` ← `dev` ← `feature/*`. Each story is built on its own
   `feature/#US-<n>-…` branch and merged into `dev` through a merge request;
   the `branch-flow` CI job enforces the source and target. `dev` is merged
-  into `main` for releases.
+  into `main` for a release, the only other route `branch-flow` allows; that
+  merge deploys the production site.
 - Nobody pushes directly to `main` or `dev`. A merge request into `dev`
   needs one approval from a team member, and one into `main` needs two. The
   author cannot approve their own merge request.

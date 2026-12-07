@@ -15,7 +15,9 @@
 workflow:
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
-    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+    # dev and main are exempt: their branch pipelines are the ones that deploy,
+    # so they must run even while a merge request from them is open.
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_COMMIT_BRANCH !~ /^(dev|main)$/
       when: never
     - if: $CI_COMMIT_BRANCH
 
@@ -43,22 +45,27 @@ stages:
 branch-flow:
   stage: validate
   image: alpine:3.20
+  # The check only reads CI variables, so skip the checkout and the clean-up of
+  # the previous job's files (which took several minutes on the shared runner).
+  variables:
+    GIT_STRATEGY: none
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
   script:
     - |
-      case "$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME" in
-        feature/*) ;;
+      # Two routes are allowed: feature/* -> dev for work, and dev -> main for
+      # a release.
+      SOURCE="$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME"
+      TARGET="$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+      case "$SOURCE -> $TARGET" in
+        "feature/"*" -> dev") ;;
+        "dev -> main") ;;
         *)
-          echo "Source branch must be feature/* (got '$CI_MERGE_REQUEST_SOURCE_BRANCH_NAME')"
+          echo "Merge requests go feature/* -> dev, or dev -> main for a release (got '$SOURCE -> $TARGET')"
           exit 1
           ;;
       esac
-      if [ "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" != "dev" ]; then
-        echo "Feature branches merge into dev (got '$CI_MERGE_REQUEST_TARGET_BRANCH_NAME')"
-        exit 1
-      fi
-      echo "Branch flow OK: $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME -> $CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+      echo "Branch flow OK: $SOURCE -> $TARGET"
 
 # --- Backend -----------------------------------------------------------------
 backend-test:
@@ -162,8 +169,9 @@ frontend-build:
     expire_in: 1 week
 
 # --- Deploy --------------------------------------------------------------------
-# deploy runs ONLY on the dev branch — in practice, right after a merge
-# request is merged. It ships the merged tree over SSH to the Azure cloud VM
+# deploy runs ONLY on dev, and deploy-production ONLY on main — in practice,
+# right after a merge request is merged. Both ship the merged tree over SSH to
+# the Azure cloud VM
 # (CLOUD_VM_*), which serves the app publicly. The team moved off the course
 # VM on 2026-12-07: it went down, and its DEVINT database no longer matches
 # the code's migrations (see docs/DEPLOYMENT.md). The job:
@@ -183,7 +191,7 @@ frontend-build:
 # skips gracefully instead of failing.
 #
 # VM provisioning (one-time) is documented in docs/DEPLOYMENT.md.
-deploy:
+.deploy-to-azure:
   stage: deploy
   image: alpine:3.20
   # Never cancelled half way: a cut-off deploy could leave the VM half updated.
@@ -191,11 +199,10 @@ deploy:
   # Backstop: a healthy deploy takes a few minutes; never hold the runner for
   # the default hour.
   timeout: 20m
+  # Both jobs use the "production" environment because the deploy variables
+  # (CLOUD_VM_*, DB, JWT, mail) are scoped to it in GitLab.
   environment:
     name: production
-    url: $CLOUD_VM_URL
-  variables:
-    DEPLOY_PATH: "/srv/peerwork"
   needs:
     - job: backend-build
       artifacts: true
@@ -206,7 +213,9 @@ deploy:
   script:
     - |
       # Deploy to the cloud VM. Skipped when it is not configured; a failed
-      # deploy or health check fails the job.
+      # deploy or health check fails the job. Each job sets where the app
+      # lives (DEPLOY_PATH), its systemd service (SERVICE_NAME), its local
+      # port (API_PORT) and which variable holds its public URL (URL_VARIABLE).
       deploy_to() {
         TARGET_HOST="$1"; TARGET_USER="$2"; TARGET_KEY="$3"; TARGET_URL="$4"
         echo "=== Deploying to $TARGET_URL ($TARGET_HOST) ==="
@@ -223,9 +232,9 @@ deploy:
         JAR=$(ls backend/target/peerwork-backend-*.jar | head -1)
         rsync -az --delete -e "ssh $SSH_OPTS" "$JAR" "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/backend/app.jar" || return 1
         rsync -az --delete -e "ssh $SSH_OPTS" frontend/dist/ "$TARGET_USER@$TARGET_HOST:$DEPLOY_PATH/web/" || return 1
-        ssh $SSH_OPTS "$TARGET_USER@$TARGET_HOST" "sudo systemctl restart peerwork-api" || return 1
+        ssh $SSH_OPTS "$TARGET_USER@$TARGET_HOST" "sudo systemctl restart $SERVICE_NAME" || return 1
         for i in $(seq 1 12); do
-          if ssh $SSH_OPTS "$TARGET_USER@$TARGET_HOST" "curl -fs --max-time 10 http://127.0.0.1:8080/api/v1/health"; then
+          if ssh $SSH_OPTS "$TARGET_USER@$TARGET_HOST" "curl -fs --max-time 10 http://127.0.0.1:$API_PORT/api/v1/health"; then
             echo "API is up on $TARGET_HOST."
             break
           fi
@@ -242,10 +251,11 @@ deploy:
         done
       }
       mkdir -p ~/.ssh && chmod 700 ~/.ssh
+      APP_URL=$(printenv "$URL_VARIABLE" || true)
       FAILED=0
       DEPLOYED=""
-      if [ -n "$CLOUD_VM_HOST" ] && [ -n "$CLOUD_VM_SSH_KEY" ]; then
-        if deploy_to "$CLOUD_VM_HOST" "$CLOUD_VM_USER" "$CLOUD_VM_SSH_KEY" "$CLOUD_VM_URL"; then
+      if [ -n "$CLOUD_VM_HOST" ] && [ -n "$CLOUD_VM_SSH_KEY" ] && [ -n "$APP_URL" ]; then
+        if deploy_to "$CLOUD_VM_HOST" "$CLOUD_VM_USER" "$CLOUD_VM_SSH_KEY" "$APP_URL"; then
           DEPLOYED="$DEPLOYED cloud"
         else
           echo "Deploy to cloud VM FAILED."
@@ -265,8 +275,35 @@ deploy:
         exit 0
       fi
       echo "Deployed to:$DEPLOYED"
+
+# dev: every merge into dev updates https://20.63.11.0.sslip.io.
+deploy:
+  extends: .deploy-to-azure
+  environment:
+    name: production
+    url: $CLOUD_VM_URL
+  variables:
+    DEPLOY_PATH: "/srv/peerwork"
+    SERVICE_NAME: "peerwork-api"
+    API_PORT: "8080"
+    URL_VARIABLE: "CLOUD_VM_URL"
   rules:
     - if: $CI_COMMIT_BRANCH == "dev"
+
+# main: every merge into main updates https://prod.20.63.11.0.sslip.io, the
+# production copy on the same VM with its own service, port and database.
+deploy-production:
+  extends: .deploy-to-azure
+  environment:
+    name: production
+    url: $CLOUD_VM_PROD_URL
+  variables:
+    DEPLOY_PATH: "/srv/peerwork-prod"
+    SERVICE_NAME: "peerwork-api-prod"
+    API_PORT: "8081"
+    URL_VARIABLE: "CLOUD_VM_PROD_URL"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
 
 # --- Code quality ------------------------------------------------------------
 # GitLab's default Code-Quality template cannot run on the Dal runner: its
