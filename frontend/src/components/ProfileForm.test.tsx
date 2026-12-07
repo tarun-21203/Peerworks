@@ -33,9 +33,10 @@ function chip(name: string) {
   return screen.getByRole('button', { name });
 }
 
-async function fillAboutYou() {
-  await userEvent.type(screen.getByLabelText(/full name/i), 'Sam Lee');
-  await userEvent.type(screen.getByLabelText(/department/i), 'Computer Science');
+// Set in one change each: typing key by key re-renders the whole form and is slow on the CI runner.
+function fillAboutYou() {
+  fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Sam Lee' } });
+  fireEvent.change(screen.getByLabelText(/department/i), { target: { value: 'Computer Science' } });
 }
 
 describe('ProfileForm', () => {
@@ -48,8 +49,8 @@ describe('ProfileForm', () => {
   it('saves the profile with the chosen tags', async () => {
     renderForm();
 
-    await fillAboutYou();
-    await userEvent.type(screen.getByLabelText(/bio/i), 'Third-year CS');
+    fillAboutYou();
+    fireEvent.change(screen.getByLabelText(/bio/i), { target: { value: 'Third-year CS' } });
     await userEvent.click(chip('Tutoring'));
     await userEvent.click(chip('Java'));
     await userEvent.click(screen.getByRole('button', { name: 'Save profile' }));

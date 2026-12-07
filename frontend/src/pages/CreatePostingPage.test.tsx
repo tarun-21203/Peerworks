@@ -37,10 +37,13 @@ function renderAt(path: string) {
   );
 }
 
+// The long text fields are set in one change: typing them key by key re-renders the whole
+// form per keystroke and took over 15 s on the shared CI runner. The hours and compensation
+// are still typed, since their filters act on each keystroke.
 async function fillRequiredFields() {
-  await userEvent.type(screen.getByLabelText(/^title/i), 'Logo design');
-  await userEvent.type(screen.getByLabelText(/^description/i), 'A logo for our society');
-  await userEvent.type(screen.getByLabelText(/^skill needed/i), 'Illustrator');
+  fireEvent.change(screen.getByLabelText(/^title/i), { target: { value: 'Logo design' } });
+  fireEvent.change(screen.getByLabelText(/^description/i), { target: { value: 'A logo for our society' } });
+  fireEvent.change(screen.getByLabelText(/^skill needed/i), { target: { value: 'Illustrator' } });
   await userEvent.type(screen.getByLabelText(/^hours per week/i), '6');
   await userEvent.type(screen.getByLabelText(/^compensation per hour/i), '30');
 }

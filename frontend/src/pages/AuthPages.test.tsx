@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,11 +53,12 @@ beforeEach(() => {
 });
 
 describe('SignUpPage (US-01)', () => {
+  // Set in one change each: typing key by key re-renders the whole form and is slow on the CI runner.
   async function fillForm(confirm = PASSWORD) {
-    await userEvent.type(screen.getByLabelText(/full name/i), '  Sam Lee ');
-    await userEvent.type(screen.getByLabelText(/university email/i), ' sam@dal.ca ');
-    await userEvent.type(screen.getByLabelText(/^password/i), PASSWORD);
-    await userEvent.type(screen.getByLabelText(/confirm password/i), confirm);
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: '  Sam Lee ' } });
+    fireEvent.change(screen.getByLabelText(/university email/i), { target: { value: ' sam@dal.ca ' } });
+    fireEvent.change(screen.getByLabelText(/^password/i), { target: { value: PASSWORD } });
+    fireEvent.change(screen.getByLabelText(/confirm password/i), { target: { value: confirm } });
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
   }
 

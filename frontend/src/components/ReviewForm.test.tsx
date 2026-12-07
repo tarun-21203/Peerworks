@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ReviewForm from './ReviewForm';
@@ -31,7 +31,7 @@ describe('ReviewForm (US-43)', () => {
     renderForm();
 
     await userEvent.click(await screen.findByRole('radio', { name: '4 Stars' }));
-    await userEvent.type(screen.getByLabelText('Comment (optional)'), '  Great work  ');
+    fireEvent.change(screen.getByLabelText('Comment (optional)'), { target: { value: '  Great work  ' } });
     await userEvent.click(screen.getByRole('button', { name: 'Submit review' }));
 
     expect(reviews.createReview).toHaveBeenCalledWith(7, { rating: 4, comment: 'Great work' });
