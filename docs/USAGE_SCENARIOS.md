@@ -115,8 +115,10 @@ A complete profile is needed to publish a posting (section 4).
 1. She selects **Create posting** in the sidebar (`/create-posting`).
 2. She fills in **Title**, **Description**, **Skill needed**, **Domain**
    (Software, Data Science, Design, Research or Tutoring),
-   **Commitment type** (Part-time, Flexible or One-time), **Time commitment**
-   (for example "10 hours/week") and the compensation.
+   **Commitment type** (Part-time, Flexible or One-time), **Hours per week**
+   (a whole number from 1 to 168; one-time jobs ask for **Total hours**
+   instead) and the compensation in dollars and cents. The hours field
+   accepts digits only.
    - Part-time and Flexible postings ask for **Compensation per hour**.
    - One-time postings ask for **Total compensation (flat fee)**.
 3. She selects **Publish posting**. Missing fields are highlighted and the

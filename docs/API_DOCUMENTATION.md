@@ -107,6 +107,7 @@ Request:
 Backend responsibilities:
 
 - Validate the Dal email requirement (`AUTH_EMAIL_DOMAIN`, default `dal.ca`).
+- Validate the name: required, at most 255 characters.
 - Validate the password: at least 10 characters with upper- and lowercase
   letters, a digit and a symbol.
 - Check whether the email already exists (`409` if it does).
@@ -250,8 +251,8 @@ Create and update take the same body:
 }
 ```
 
-Rules: `name` and `department` are required, `bio` is optional (max 500
-characters), at least one interest is required, and skills are optional.
+Rules: `name` and `department` are required (at most 255 characters each), `bio` is
+optional (max 500 characters), at least one interest is required, and skills are optional.
 Unknown tag IDs are rejected with `400`.
 
 Response:
@@ -395,7 +396,22 @@ The frontend must not be trusted to provide the poster identity.
 
 Rules: `title`, `description`, `skillNeeded`, `domain`, `timeCommitment` and
 `commitmentType` are required, and `compensation` must be greater than 0. A missing
-field is rejected with `400` and named in `fieldErrors` (see Standard Response Format).
+or invalid field is rejected with `400` and named in `fieldErrors` (see Standard
+Response Format). The limits match the `postings` table:
+
+| Field | Rule |
+| ----- | ---- |
+| `title`, `skillNeeded` | at most 255 characters |
+| `description` | at most 5000 characters |
+| `domain` | one of `Software`, `Data Science`, `Design`, `Research`, `Tutoring` (any letter case) |
+| `timeCommitment` | whole hours from 1 to 168 with their unit: `"10 hours/week"`, `"1 hour/week"`, or `"6 hours total"` for a one-time job |
+| `commitmentType` | `PART_TIME`, `FLEXIBLE` or `ONE_TIME` |
+| `compensation` | greater than 0, at most `99999999.99`, at most two decimals |
+
+The create form sends `timeCommitment` built from a digits-only hours field, so the
+unit always matches the commitment type. Postings saved before this rule may still
+hold free text such as `"3 hrs/week"`; they are shown as stored and must be given a
+valid value when edited.
 Only a student with an active profile (a department and at least one interest, as for
 `profileComplete`) can publish; otherwise the response is `403` with
 `"Please complete your profile first."`. For `ONE_TIME` postings the compensation is a
@@ -993,8 +1009,9 @@ Request:
 }
 ```
 
-`cardNumber` must be 16 digits, `expiry` `MM/YY` and `cvc` 3 digits (`400`
-with `fieldErrors` otherwise). The card `4242424242424242` succeeds and
+`cardNumber` must be 16 digits, `expiry` `MM/YY` and not in the past (a card is
+valid through its expiry month; `"This card has expired"` otherwise), and `cvc`
+3 digits (`400` with `fieldErrors` otherwise). The card `4242424242424242` succeeds and
 `4000000000000002` (or any other number) is declined.
 
 Response data:
@@ -1042,7 +1059,8 @@ The caller saves (or replaces) their own payout details:
 }
 ```
 
-`accountNumber` must be 7 to 12 digits; the holder and bank are required.
+`accountNumber` must be 7 to 12 digits; the holder and bank are required and at most
+100 characters each.
 A complete profile is needed (`403` otherwise). Only the last four digits
 are stored, and responses carry only them:
 

@@ -121,7 +121,7 @@ tags. Interests drive the default feed (US-13) and matching notifications
 | `description` | TEXT | |
 | `skill_needed` | VARCHAR(255) NULL | |
 | `domain` | VARCHAR(100) | Software, Data Science, Design, Research or Tutoring |
-| `time_commitment` | VARCHAR(100) | Free text, for example "10 hours/week" |
+| `time_commitment` | VARCHAR(100) | Whole hours with their unit, "10 hours/week" or "6 hours total" (the API enforces it; older rows may hold free text) |
 | `commitment_type` | VARCHAR(50) | `PART_TIME`, `FLEXIBLE` or `ONE_TIME` |
 | `compensation` | DECIMAL(10,2) | Per hour, or a flat fee for `ONE_TIME`; this is the escrow amount |
 | `status` | VARCHAR(20) | See section 5 |
