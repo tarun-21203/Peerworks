@@ -71,27 +71,22 @@ public class ApplicationService {
             throw new AlreadyAppliedException();
         }
 
-        User applicant = userRepository.findById(applicantId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found: " + applicantId));
+        User applicant = findUser(applicantId);
 
         Application application = new Application(posting, applicant, request.shortNote());
         Application saved = applicationRepository.save(application);
 
         // US-23: the poster hears about the new applicant; the posting leads to its applicants.
-        notificationService.createNotification(
-                posting.getPoster(),
-                NEW_APPLICATION,
-                applicant.getName() + " applied to your posting: \"" + posting.getTitle() + "\"",
-                posting.getId());
+        String message = applicant.getName() + " applied to your posting: \"" + posting.getTitle() + "\"";
+        notificationService.createNotification(posting.getPoster(), NEW_APPLICATION, message, posting.getId());
 
         return toDto(saved);
     }
 
     @Transactional(readOnly = true)
     public List<ApplicationDto> getUserApplications(Long applicantId) {
-        // US-15 AC3: the poster's contact is shared only once the application is accepted.
         return applicationRepository.findByApplicantId(applicantId).stream()
-                .map(application -> toDto(application, application.getStatus() == ApplicationStatus.ACCEPTED))
+                .map(this::toApplicantView)
                 .toList();
     }
 
@@ -110,26 +105,14 @@ public class ApplicationService {
     }
 
     public ApplicationDto acceptApplication(Long applicationId, Long posterId) {
-        Long postingId = applicationRepository.findPostingIdById(applicationId)
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
-        Posting posting = postingRepository.findByIdForUpdate(postingId)
-                .orElseThrow(() -> new PostingNotFoundException(postingId));
-
-        if (!posting.getPoster().getId().equals(posterId)) {
-            throw new UnauthorizedPostingAccessException();
-        }
-
-        Application application = applicationRepository.findByIdForUpdate(applicationId)
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
-        if (application.getStatus() != ApplicationStatus.PENDING) {
-            throw new ApplicationNotPendingException(applicationId);
-        }
+        Posting posting = lockedPostingOf(applicationId, posterId);
+        Long postingId = posting.getId();
+        Application application = lockedPendingApplication(applicationId);
         if (applicationRepository.existsByPostingIdAndStatus(postingId, ApplicationStatus.ACCEPTED)) {
             throw new ApplicationAcceptanceConflictException(postingId);
         }
 
-        List<Application> remainingPendingApplications = applicationRepository
-                .findByPostingIdAndStatusAndIdNot(postingId, ApplicationStatus.PENDING, applicationId);
+        List<Application> remainingPendingApplications = otherPendingApplications(postingId, applicationId);
 
         application.setStatus(ApplicationStatus.ACCEPTED);
         
@@ -147,20 +130,8 @@ public class ApplicationService {
     }
 
     public ApplicationDto declineApplication(Long applicationId, Long posterId) {
-        Long postingId = applicationRepository.findPostingIdById(applicationId)
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
-        Posting posting = postingRepository.findByIdForUpdate(postingId)
-                .orElseThrow(() -> new PostingNotFoundException(postingId));
-
-        if (!posting.getPoster().getId().equals(posterId)) {
-            throw new UnauthorizedPostingAccessException();
-        }
-
-        Application application = applicationRepository.findByIdForUpdate(applicationId)
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
-        if (application.getStatus() != ApplicationStatus.PENDING) {
-            throw new ApplicationNotPendingException(applicationId);
-        }
+        Posting posting = lockedPostingOf(applicationId, posterId);
+        Application application = lockedPendingApplication(applicationId);
 
         application.setStatus(ApplicationStatus.DECLINED);
         Application saved = applicationRepository.save(application);
@@ -171,11 +142,47 @@ public class ApplicationService {
 
     /** US-22: tells the applicant how the poster decided, linking to the posting. */
     private void notifyOutcome(Application application, Posting posting, String type, String outcome) {
-        notificationService.createNotification(
-                application.getApplicant(),
-                type,
-                "You were " + outcome + " for \"" + posting.getTitle() + "\"",
-                posting.getId());
+        String message = "You were " + outcome + " for \"" + posting.getTitle() + "\"";
+        notificationService.createNotification(application.getApplicant(), type, message, posting.getId());
+    }
+
+    /**
+     * The posting an application belongs to, locked for the poster's decision. The posting is
+     * locked before the application, so two decisions on the same posting run one after the other.
+     */
+    private Posting lockedPostingOf(Long applicationId, Long posterId) {
+        Long postingId = applicationRepository.findPostingIdById(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Posting posting = postingRepository.findByIdForUpdate(postingId)
+                .orElseThrow(() -> new PostingNotFoundException(postingId));
+        if (!posting.getPoster().getId().equals(posterId)) {
+            throw new UnauthorizedPostingAccessException();
+        }
+        return posting;
+    }
+
+    /** The application, locked, provided the poster has not decided on it yet. */
+    private Application lockedPendingApplication(Long applicationId) {
+        Application application = applicationRepository.findByIdForUpdate(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        if (application.getStatus() != ApplicationStatus.PENDING) {
+            throw new ApplicationNotPendingException(applicationId);
+        }
+        return application;
+    }
+
+    private List<Application> otherPendingApplications(Long postingId, Long acceptedId) {
+        return applicationRepository.findByPostingIdAndStatusAndIdNot(postingId, ApplicationStatus.PENDING, acceptedId);
+    }
+
+    private User findUser(Long userId) {
+        return userRepository.findById(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found: " + userId));
+    }
+
+    /** US-15 AC3: the poster's contact is shared only once the application is accepted. */
+    private ApplicationDto toApplicantView(Application application) {
+        return toDto(application, application.getStatus() == ApplicationStatus.ACCEPTED);
     }
 
     private ApplicationDto toDto(Application application) {
