@@ -12,6 +12,10 @@ import {
   Typography,
 } from '@mui/material';
 import { apiErrorMessage } from '../lib/api';
+import { cardExpiryError } from '../lib/validation';
+
+/** Keeps only digits, up to the field's length. */
+const digits = (value: string, max: number) => value.replace(/\D/g, '').slice(0, max);
 import { paymentService } from '../services/paymentService';
 import type { Payment } from '../types';
 
@@ -43,12 +47,9 @@ export default function PaymentForm({ open, applicationId, onClose, onPaid }: Pa
     } else {
       setCardError('');
     }
-    if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(expiry.trim())) {
-      setExpiryError('Enter the expiry as MM/YY');
-      valid = false;
-    } else {
-      setExpiryError('');
-    }
+    const expiryProblem = cardExpiryError(expiry);
+    setExpiryError(expiryProblem);
+    if (expiryProblem) valid = false;
     if (!/^\d{3}$/.test(cvc.trim())) {
       setCvcError('Enter the 3-digit CVC');
       valid = false;
@@ -109,7 +110,7 @@ export default function PaymentForm({ open, applicationId, onClose, onPaid }: Pa
             <TextField
               label="Card number"
               value={cardNumber}
-              onChange={(event) => setCardNumber(event.target.value)}
+              onChange={(event) => setCardNumber(digits(event.target.value, 16))}
               error={cardError !== ''}
               helperText={cardError || 'Test card 4242424242424242 succeeds; 4000000000000002 declines.'}
               slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 16 } }}
@@ -127,7 +128,7 @@ export default function PaymentForm({ open, applicationId, onClose, onPaid }: Pa
             <TextField
               label="CVC"
               value={cvc}
-              onChange={(event) => setCvc(event.target.value)}
+              onChange={(event) => setCvc(digits(event.target.value, 3))}
               error={cvcError !== ''}
               helperText={cvcError}
               slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 3 } }}

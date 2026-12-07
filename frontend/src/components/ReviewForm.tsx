@@ -6,6 +6,7 @@ import {
   CircularProgress,
   FormControl,
   FormControlLabel,
+  FormHelperText,
   FormLabel,
   Radio,
   RadioGroup,
@@ -29,6 +30,7 @@ export default function ReviewForm({ applicationId, revieweeName }: ReviewFormPr
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [ratingError, setRatingError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -49,7 +51,10 @@ export default function ReviewForm({ applicationId, revieweeName }: ReviewFormPr
   }, [applicationId]);
 
   const handleSubmit = async () => {
-    if (rating === null) return;
+    if (rating === null) {
+      setRatingError('Choose a rating from 1 to 5');
+      return;
+    }
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -96,13 +101,16 @@ export default function ReviewForm({ applicationId, revieweeName }: ReviewFormPr
       }}
     >
       <Typography sx={{ fontWeight: 700, color: '#111827' }}>Review {revieweeName}</Typography>
-      <FormControl>
+      <FormControl error={!!ratingError}>
         <FormLabel id={`review-rating-label-${applicationId}`}>Rating</FormLabel>
         <RadioGroup
           row
           name={`review-rating-${applicationId}`}
           value={rating ?? ''}
-          onChange={(event) => setRating(Number(event.target.value))}
+          onChange={(event) => {
+            setRating(Number(event.target.value));
+            setRatingError('');
+          }}
           aria-labelledby={`review-rating-label-${applicationId}`}
         >
           {[1, 2, 3, 4, 5].map((value) => (
@@ -114,6 +122,7 @@ export default function ReviewForm({ applicationId, revieweeName }: ReviewFormPr
             />
           ))}
         </RadioGroup>
+        {ratingError && <FormHelperText>{ratingError}</FormHelperText>}
       </FormControl>
       <TextField
         label="Comment (optional)"
@@ -129,7 +138,7 @@ export default function ReviewForm({ applicationId, revieweeName }: ReviewFormPr
         <Button
           variant="contained"
           disableElevation
-          disabled={rating === null || submitting}
+          disabled={submitting}
           onClick={() => void handleSubmit()}
           sx={{ backgroundColor: '#1B4D3E', '&:hover': { backgroundColor: '#163F33' } }}
         >

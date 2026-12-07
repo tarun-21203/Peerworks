@@ -12,6 +12,7 @@ import {
   Typography,
 } from '@mui/material';
 import { apiErrorMessage } from '../lib/api';
+import { LIMITS, firstError, maxLengthError, requiredError } from '../lib/validation';
 import { payoutService } from '../services/payoutService';
 import type { PayoutDetails } from '../types';
 
@@ -51,18 +52,17 @@ export default function PayoutForm({ open, existing, onClose, onSaved }: PayoutF
 
   const handleSave = async () => {
     let valid = true;
-    if (accountHolderName.trim() === '') {
-      setHolderError('Enter the account holder name');
-      valid = false;
-    } else {
-      setHolderError('');
-    }
-    if (bankName.trim() === '') {
-      setBankError('Enter the bank name');
-      valid = false;
-    } else {
-      setBankError('');
-    }
+    const holderProblem = firstError(
+      requiredError(accountHolderName, 'Enter the account holder name'),
+      maxLengthError(accountHolderName, LIMITS.payoutText, 'Account holder name'),
+    );
+    const bankProblem = firstError(
+      requiredError(bankName, 'Enter the bank name'),
+      maxLengthError(bankName, LIMITS.payoutText, 'Bank name'),
+    );
+    setHolderError(holderProblem);
+    setBankError(bankProblem);
+    if (holderProblem || bankProblem) valid = false;
     if (!/^\d{7,12}$/.test(accountNumber.trim())) {
       setAccountError('Enter an account number of 7 to 12 digits');
       valid = false;
@@ -135,7 +135,7 @@ export default function PayoutForm({ open, existing, onClose, onSaved }: PayoutF
             <TextField
               label="Account number"
               value={accountNumber}
-              onChange={(event) => setAccountNumber(event.target.value)}
+              onChange={(event) => setAccountNumber(event.target.value.replace(/\D/g, '').slice(0, 12))}
               error={accountError !== ''}
               helperText={accountError || '7 to 12 digits. Only the last 4 digits are kept.'}
               slotProps={{ htmlInput: { inputMode: 'numeric', maxLength: 12 } }}
