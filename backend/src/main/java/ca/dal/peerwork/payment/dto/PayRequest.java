@@ -1,5 +1,6 @@
 package ca.dal.peerwork.payment.dto;
 
+import ca.dal.peerwork.payment.UnexpiredCard;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 
@@ -11,6 +12,7 @@ public record PayRequest(
                 String cardNumber,
         @NotNull(message = "Expiry is required")
                 @Pattern(regexp = "(0[1-9]|1[0-2])/\\d{2}", message = "Expiry must be MM/YY")
+                @UnexpiredCard
                 String expiry,
         @NotNull(message = "CVC is required")
                 @Pattern(regexp = "\\d{3}", message = "CVC must be 3 digits")
