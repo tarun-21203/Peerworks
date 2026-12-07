@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   Alert,
   Box,
@@ -25,8 +25,18 @@ type PayoutFormProps = {
 
 /** Set up (or update) the bank account a confirmed booking is paid out to (US-40). */
 export default function PayoutForm({ open, existing, onClose, onSaved }: PayoutFormProps) {
-  const [accountHolderName, setAccountHolderName] = useState('');
-  const [bankName, setBankName] = useState('');
+  return (
+    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="payout-title">
+      {/* A new form each time the dialog opens, so it always starts from the saved details. */}
+      <PayoutFormContent key={open ? 'open' : 'closed'} existing={existing} onClose={onClose} onSaved={onSaved} />
+    </Dialog>
+  );
+}
+
+function PayoutFormContent({ existing, onClose, onSaved }: Omit<PayoutFormProps, 'open'>) {
+  // Holder and bank are prefilled when updating; the account number is always re-entered, never shown back.
+  const [accountHolderName, setAccountHolderName] = useState(existing?.accountHolderName ?? '');
+  const [bankName, setBankName] = useState(existing?.bankName ?? '');
   const [accountNumber, setAccountNumber] = useState('');
   const [holderError, setHolderError] = useState('');
   const [bankError, setBankError] = useState('');
@@ -34,21 +44,6 @@ export default function PayoutForm({ open, existing, onClose, onSaved }: PayoutF
   const [saveError, setSaveError] = useState('');
   const [saved, setSaved] = useState<PayoutDetails | null>(null);
   const [saving, setSaving] = useState(false);
-
-  // Prefill holder/bank when updating existing details; the account number
-  // is always re-entered, never shown back.
-  useEffect(() => {
-    if (open) {
-      setAccountHolderName(existing?.accountHolderName ?? '');
-      setBankName(existing?.bankName ?? '');
-      setAccountNumber('');
-      setHolderError('');
-      setBankError('');
-      setAccountError('');
-      setSaveError('');
-      setSaved(null);
-    }
-  }, [open, existing]);
 
   const handleSave = async () => {
     let valid = true;
@@ -89,7 +84,7 @@ export default function PayoutForm({ open, existing, onClose, onSaved }: PayoutF
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm" aria-labelledby="payout-title">
+    <>
       <DialogTitle id="payout-title" sx={{ fontWeight: 700 }}>
         {existing ? 'Update payout details' : 'Set up payout details'}
       </DialogTitle>
@@ -158,6 +153,6 @@ export default function PayoutForm({ open, existing, onClose, onSaved }: PayoutF
           </Button>
         )}
       </DialogActions>
-    </Dialog>
+    </>
   );
 }

@@ -42,7 +42,8 @@ const SESSION_CHECK_INTERVAL_MS = 5000;
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserDto | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Only a stored token needs checking with the backend; without one there is nothing to load.
+  const [loading, setLoading] = useState(() => localStorage.getItem(TOKEN_STORAGE_KEY) !== null);
   const [suspendedNotice, setSuspendedNotice] = useState<SuspendedNotice | null>(null);
 
   // US-46: any request can find the session suspended.
@@ -54,11 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // On load, validate any stored token against the backend (server is the
   // source of truth; revoked/expired tokens sign the user out).
   useEffect(() => {
-    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
-    if (!token) {
-      setLoading(false);
-      return;
-    }
+    if (localStorage.getItem(TOKEN_STORAGE_KEY) === null) return;
     fetchCurrentUser()
       .then(setUser)
       .catch((error: unknown) => {
@@ -123,6 +120,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+// The hook lives beside its provider on purpose: every page and test imports (and mocks) it
+// from here. The rule only concerns hot reload during development, not the built app.
+// oxlint-disable-next-line react/only-export-components
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');

@@ -27,11 +27,16 @@ const COMMITMENT_OPTIONS = [
   { label: 'One-time', value: 'ONE_TIME' },
 ];
 
+interface FeedResult {
+  key: string;
+  postings: PostingSummary[];
+  error: string | null;
+}
+
 export default function BrowsePostingsPage() {
   const navigate = useNavigate();
-  const [postings, setPostings] = useState<PostingSummary[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  // The last feed answer, tagged with the filters it was for (see feedKey below).
+  const [feed, setFeed] = useState<FeedResult | null>(null);
   const [selectedDomain, setSelectedDomain] = useState<string>('All');
   const [selectedCommitment, setSelectedCommitment] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -72,13 +77,19 @@ export default function BrowsePostingsPage() {
     setSelectedDomain('All');
   };
 
+  // The feed is loading until an answer for exactly the current filters has arrived, so a
+  // change of filter shows the spinner without resetting state inside the effect.
+  const feedKey = JSON.stringify([selectedDomain, selectedCommitment, searchQuery, interestFilterOn]);
+  const currentFeed = feed?.key === feedKey ? feed : null;
+  const loading = currentFeed === null;
+  const postings = currentFeed?.postings ?? [];
+  const error = currentFeed?.error ?? null;
+
   useEffect(() => {
     // Wait for the profile so the first request already uses the interests.
     if (interestNames === null) return;
 
     let active = true;
-    setLoading(true);
-    setError(null);
 
     const timer = setTimeout(() => {
       postingService
@@ -89,17 +100,13 @@ export default function BrowsePostingsPage() {
           matchInterests: interestFilterOn,
         })
         .then((data) => {
-          if (active) {
-            setPostings(data);
-          }
+          if (active) setFeed({ key: feedKey, postings: data, error: null });
         })
         .catch((err: unknown) => {
           if (active) {
-            setError(apiErrorMessage(err, 'Could not load postings. Please try again.'));
+            const message = apiErrorMessage(err, 'Could not load postings. Please try again.');
+            setFeed({ key: feedKey, postings: [], error: message });
           }
-        })
-        .finally(() => {
-          if (active) setLoading(false);
         });
     }, searchQuery.trim() ? 200 : 0);
 
@@ -107,7 +114,7 @@ export default function BrowsePostingsPage() {
       active = false;
       clearTimeout(timer);
     };
-  }, [selectedDomain, selectedCommitment, searchQuery, interestNames, interestFilterOn]);
+  }, [feedKey, selectedDomain, selectedCommitment, searchQuery, interestNames, interestFilterOn]);
 
   return (
     <Layout>
