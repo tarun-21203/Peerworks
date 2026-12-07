@@ -1,5 +1,6 @@
 import axios from 'axios';
 import api from './api';
+import { LIMITS, firstError, maxLengthError, requiredError } from './validation';
 
 export interface Tag {
   id: number;
@@ -70,8 +71,13 @@ export async function updateProfile(input: ProfileInput): Promise<Profile> {
 /** Client-side copy of the backend rules (US-04 AC2, US-05 AC2, US-06 AC2). */
 export function validateProfile(input: ProfileInput): Partial<Record<keyof ProfileInput, string>> {
   const errors: Partial<Record<keyof ProfileInput, string>> = {};
-  if (!input.name.trim()) errors.name = 'Name is required';
-  if (!input.department.trim()) errors.department = 'Department is required';
+  const nameError = firstError(requiredError(input.name, 'Name is required'), maxLengthError(input.name, LIMITS.name, 'Name'));
+  const departmentError = firstError(
+    requiredError(input.department, 'Department is required'),
+    maxLengthError(input.department, LIMITS.department, 'Department'),
+  );
+  if (nameError) errors.name = nameError;
+  if (departmentError) errors.department = departmentError;
   if (input.interestIds.length === 0) errors.interestIds = 'Choose at least one interest tag';
   return errors;
 }

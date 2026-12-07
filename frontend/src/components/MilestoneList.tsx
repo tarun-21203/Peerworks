@@ -4,6 +4,7 @@ import { Alert, Box, Button, Chip, Stack, TextField, Typography } from '@mui/mat
 import { apiErrorMessage } from '../lib/api';
 import { projectService } from '../services/projectService';
 import type { Milestone, MilestoneInput } from '../types';
+import { firstError, maxLengthError, notPastDateError, requiredError } from '../lib/validation';
 import { formatCalendarDate, localIsoDate } from '../utils/formatters';
 
 /**
@@ -27,11 +28,15 @@ const NOTE_MAX = 500;
 
 type FieldErrors = Partial<Record<keyof MilestoneInput, string>>;
 
-function validate(input: MilestoneInput): FieldErrors {
-  const errors: FieldErrors = {};
-  if (!input.title.trim()) errors.title = 'Title is required';
-  if (!input.dueDate) errors.dueDate = 'Due date is required';
-  return errors;
+const TITLE_MAX = 200;
+
+/** The server's milestone rules (US-33): a title of up to 200 characters and a due date from today on. */
+function validate(input: MilestoneInput, today: string): FieldErrors {
+  const errors: FieldErrors = {
+    title: firstError(requiredError(input.title, 'Title is required'), maxLengthError(input.title, TITLE_MAX, 'Title')),
+    dueDate: notPastDateError(input.dueDate, today),
+  };
+  return Object.fromEntries(Object.entries(errors).filter(([, message]) => message)) as FieldErrors;
 }
 
 /** Field errors from a 400, so the missing items are named whichever side caught them. */
@@ -354,7 +359,7 @@ function EditMilestoneForm({
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const input = { title: title.trim(), dueDate };
-    const errors = validate(input);
+    const errors = validate(input, today);
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
     setSaving(true);
@@ -417,7 +422,7 @@ function AddMilestoneForm({ applicationId, onAdded }: { applicationId: number; o
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const input = { title: title.trim(), dueDate };
-    const errors = validate(input);
+    const errors = validate(input, today);
     setFieldErrors(errors);
     if (Object.keys(errors).length > 0) return;
     setSaving(true);

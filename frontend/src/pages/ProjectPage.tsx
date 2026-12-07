@@ -20,6 +20,7 @@ import Layout from '../components/Layout';
 import { apiErrorMessage } from '../lib/api';
 import { projectService } from '../services/projectService';
 import type { Booking, Milestone, Project, ProposeBookingInput } from '../types';
+import { moneyError, notPastDateError, requiredError } from '../lib/validation';
 import { formatCalendarDate, localIsoDate } from '../utils/formatters';
 import MilestoneList from '../components/MilestoneList';
 
@@ -706,12 +707,14 @@ function ProposeBookingForm({ applicationId, onBooking }: { applicationId: numbe
   const [sending, setSending] = useState(false);
   const [today] = useState(() => localIsoDate(new Date()));
 
+  // The server's booking rules (US-32): a scope, a due date from today on, and a money amount if paying.
   function validate(): FieldErrors {
-    const errors: FieldErrors = {};
-    if (!scope.trim()) errors.scope = 'Scope is required';
-    if (!dueDate) errors.dueDate = 'Due date is required';
-    if (payThroughPeerWork && !(Number(amount) > 0)) errors.amount = 'Enter the agreed amount';
-    return errors;
+    const errors: FieldErrors = {
+      scope: requiredError(scope, 'Scope is required'),
+      dueDate: notPastDateError(dueDate, today),
+      amount: payThroughPeerWork ? moneyError(amount, 'Agreed amount') : '',
+    };
+    return Object.fromEntries(Object.entries(errors).filter(([, message]) => message)) as FieldErrors;
   }
 
   async function handleSubmit(event: FormEvent) {
@@ -772,12 +775,14 @@ function ProposeBookingForm({ applicationId, onBooking }: { applicationId: numbe
       {payThroughPeerWork && (
         <TextField
           label="Agreed amount ($)"
-          type="number"
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          onChange={(e) => {
+            // Dollars and cents only: any other change is ignored.
+            if (/^\d{0,8}(\.\d{0,2})?$/.test(e.target.value)) setAmount(e.target.value);
+          }}
           error={Boolean(fieldErrors.amount)}
           helperText={fieldErrors.amount}
-          slotProps={{ htmlInput: { min: 0.01, step: 0.01 } }}
+          slotProps={{ htmlInput: { inputMode: 'decimal' } }}
           sx={{ maxWidth: 240 }}
         />
       )}
