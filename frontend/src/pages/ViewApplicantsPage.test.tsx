@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -466,5 +466,142 @@ describe('ApplicantsPage payments (US-41)', () => {
     expect(await card.findByText('Payment held')).toBeInTheDocument();
     expect(card.queryByRole('button', { name: 'Submit review' })).toBeNull();
     expect(reviews.getApplicationStatus).not.toHaveBeenCalled();
+  });
+});
+
+// US-17 and US-18: the poster accepts one applicant or declines any pending one.
+describe('ApplicantsPage accept and decline', () => {
+  const priya = applicant({ id: 7, applicantName: 'Priya Nair' });
+  const omar = applicant({ id: 8, applicantId: 3, applicantName: 'Omar Haddad', applicantEmail: 'omar@dal.ca' });
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    service.getPostingApplications.mockResolvedValue([priya, omar]);
+    payment.getPaymentStatus.mockResolvedValue(noPayment(7));
+  });
+
+  it('counts the applicants', async () => {
+    renderPage();
+
+    expect(await screen.findByText('2 applicants')).toBeInTheDocument();
+  });
+
+  // US-17 AC2: accepting one applicant declines the other pending ones and fills the posting.
+  it('accepts an applicant, declines the rest and shows the contact', async () => {
+    service.acceptApplication.mockResolvedValue({ ...priya, status: 'ACCEPTED' });
+    renderPage();
+
+    await userEvent.click(within(await cardFor('Priya Nair')).getByRole('button', { name: 'Accept' }));
+
+    expect(service.acceptApplication).toHaveBeenCalledWith(7);
+    expect(await screen.findByText('Priya Nair has been accepted.')).toBeInTheDocument();
+    expect(within(await cardFor('Priya Nair')).getByRole('link', { name: 'priya@dal.ca' })).toBeInTheDocument();
+    const omarCard = await cardFor('Omar Haddad');
+    expect(within(omarCard).getByText('Declined')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument();
+  });
+
+  it('declines one applicant and leaves the others pending', async () => {
+    service.declineApplication.mockResolvedValue({ ...omar, status: 'DECLINED' });
+    renderPage();
+
+    await userEvent.click(within(await cardFor('Omar Haddad')).getByRole('button', { name: 'Decline' }));
+
+    expect(await screen.findByText('Omar Haddad was declined.')).toBeInTheDocument();
+    expect(within(await cardFor('Omar Haddad')).getByText('Declined')).toBeInTheDocument();
+    expect(within(await cardFor('Priya Nair')).getByRole('button', { name: 'Accept' })).toBeInTheDocument();
+  });
+
+  it.each([
+    ['accepting', 'Accept', () => service.acceptApplication, 'Could not accept this applicant. Please try again.'],
+    ['declining', 'Decline', () => service.declineApplication, 'Could not decline this applicant. Please try again.'],
+  ] as const)('shows an error when %s fails', async (_label, button, action, message) => {
+    action().mockRejectedValue(new Error('offline'));
+    renderPage();
+
+    await userEvent.click(within(await cardFor('Priya Nair')).getByRole('button', { name: button }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(within(await cardFor('Priya Nair')).getByRole('button', { name: 'Accept' })).toBeInTheDocument();
+  });
+
+  it('shows the API reason when accepting is refused', async () => {
+    service.acceptApplication.mockRejectedValue(apiError(409, { message: 'This posting is already filled.' }));
+    renderPage();
+
+    await userEvent.click(within(await cardFor('Priya Nair')).getByRole('button', { name: 'Accept' }));
+
+    expect(await screen.findByText('This posting is already filled.')).toBeInTheDocument();
+  });
+});
+
+describe('ApplicantsPage states and details (US-16)', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    payment.getPaymentStatus.mockResolvedValue(noPayment(7));
+  });
+
+  it('says when nobody has applied yet', async () => {
+    service.getPostingApplications.mockResolvedValue([]);
+    renderPage();
+
+    expect(await screen.findByText('No applicants yet')).toBeInTheDocument();
+    expect(screen.getByText('0 applicants')).toBeInTheDocument();
+  });
+
+  it('shows the error when the applicants cannot load', async () => {
+    service.getPostingApplications.mockRejectedValue(apiError(403, { message: 'Only the poster can see this.' }));
+    renderPage();
+
+    expect(await screen.findByText('Only the poster can see this.')).toBeInTheDocument();
+  });
+
+  it('refuses a posting id that is not a number', () => {
+    render(
+      <MemoryRouter initialEntries={['/my-postings/abc/applicants']}>
+        <Routes>
+          <Route path="/my-postings/:id/applicants" element={<ApplicantsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText('Invalid posting.')).toBeInTheDocument();
+    expect(service.getPostingApplications).not.toHaveBeenCalled();
+  });
+
+  it('shows an applicant\'s full details in a dialog', async () => {
+    service.getPostingApplications.mockResolvedValue([
+      applicant({
+        applicantBio: 'Second-year CS student',
+        applicantInterests: [{ id: 1, name: 'Tutoring' }],
+        shortNote: 'I aced CSCI 2110.',
+      }),
+    ]);
+    renderPage();
+
+    await userEvent.click(within(await cardFor('Priya Nair')).getByRole('button', { name: 'View details' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Priya Nair' });
+    expect(dialog).toHaveTextContent('Computer Science');
+    expect(dialog).toHaveTextContent('Tutoring');
+    expect(dialog).toHaveTextContent('Second-year CS student');
+    expect(dialog).toHaveTextContent('I aced CSCI 2110.');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('fills in what an applicant left empty', async () => {
+    service.getPostingApplications.mockResolvedValue([
+      applicant({ applicantDepartment: '', applicantInterests: [], shortNote: '' }),
+    ]);
+    renderPage();
+
+    await userEvent.click(within(await cardFor('Priya Nair')).getByRole('button', { name: 'View details' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent('Department not provided');
+    expect(dialog).toHaveTextContent('No interests provided.');
+    expect(dialog).toHaveTextContent('No bio provided.');
+    expect(dialog).toHaveTextContent('No note provided.');
   });
 });

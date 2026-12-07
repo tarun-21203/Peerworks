@@ -1,0 +1,199 @@
+import type { ReactNode } from 'react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import CreatePostingPage from './CreatePostingPage';
+import { useAuth } from '../auth/AuthContext';
+import { postingService } from '../services/postingService';
+import { apiError } from '../test/apiErrors';
+import { postingDetail, student } from '../test/fixtures';
+
+vi.mock('../components/Layout', () => ({
+  default: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
+
+vi.mock('../auth/AuthContext', () => ({ useAuth: vi.fn() }));
+
+vi.mock('../services/postingService', () => ({
+  postingService: { createPosting: vi.fn(), updatePosting: vi.fn(), getPostingById: vi.fn() },
+}));
+
+const postings = vi.mocked(postingService);
+
+function Location() {
+  return <span data-testid="location">{useLocation().pathname}</span>;
+}
+
+function renderAt(path: string) {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/postings/new" element={<CreatePostingPage />} />
+        <Route path="/my-postings/:id/edit" element={<CreatePostingPage />} />
+        <Route path="*" element={<Location />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+async function fillRequiredFields() {
+  await userEvent.type(screen.getByLabelText(/^title/i), 'Logo design');
+  await userEvent.type(screen.getByLabelText(/^description/i), 'A logo for our society');
+  await userEvent.type(screen.getByLabelText(/^skill needed/i), 'Illustrator');
+  await userEvent.type(screen.getByLabelText(/^time commitment/i), '6 hours total');
+  await userEvent.type(screen.getByLabelText(/^compensation per hour/i), '30');
+}
+
+describe('CreatePostingPage', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(useAuth).mockReturnValue({ user: student() } as unknown as ReturnType<typeof useAuth>);
+  });
+
+  // US-07 AC1: a published posting opens on its own page.
+  it('publishes the posting and opens it', async () => {
+    postings.createPosting.mockResolvedValue(postingDetail({ id: 12 }));
+    renderAt('/postings/new');
+
+    await fillRequiredFields();
+    await userEvent.click(screen.getByRole('button', { name: 'Publish posting' }));
+
+    expect(postings.createPosting).toHaveBeenCalledWith({
+      title: 'Logo design',
+      description: 'A logo for our society',
+      skillNeeded: 'Illustrator',
+      domain: 'Software',
+      timeCommitment: '6 hours total',
+      commitmentType: 'PART_TIME',
+      compensation: 30,
+    });
+    expect(await screen.findByTestId('location')).toHaveTextContent('/postings/12');
+  });
+
+  // A one-time job is paid as a flat fee, so the compensation label changes.
+  it('asks for a flat fee for a one-time job', async () => {
+    renderAt('/postings/new');
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Commitment type' }));
+    await userEvent.click(screen.getByRole('option', { name: 'One-time' }));
+
+    expect(screen.getByLabelText(/total compensation \(flat fee\)/i)).toBeInTheDocument();
+    expect(screen.getByText('One payment for the whole task')).toBeInTheDocument();
+  });
+
+  // US-07 AC2: the API owns the required-field rules; each message shows under its field.
+  it('shows the field errors the API returns', async () => {
+    postings.createPosting.mockRejectedValue(
+      apiError(400, { fieldErrors: { title: 'Title is required', compensation: 'Compensation is required' } }),
+    );
+    renderAt('/postings/new');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Publish posting' }));
+
+    expect(await screen.findByText('Please fill in the highlighted fields.')).toBeInTheDocument();
+    expect(screen.getByText('Title is required')).toBeInTheDocument();
+    expect(screen.getByText('Compensation is required')).toBeInTheDocument();
+    expect(postings.createPosting).toHaveBeenCalledWith(expect.objectContaining({ compensation: null }));
+  });
+
+  it('clears a field error once the field is typed in', async () => {
+    postings.createPosting.mockRejectedValue(apiError(400, { fieldErrors: { title: 'Title is required' } }));
+    renderAt('/postings/new');
+    await userEvent.click(screen.getByRole('button', { name: 'Publish posting' }));
+    await screen.findByText('Title is required');
+
+    await userEvent.type(screen.getByLabelText(/^title/i), 'L');
+
+    expect(screen.queryByText('Title is required')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['the API message', apiError(409, { message: 'Complete your profile first.' }), 'Complete your profile first.'],
+    ['a fallback for any other failure', new Error('offline'), 'Could not publish the posting. Please try again.'],
+  ])('shows %s when publishing fails', async (_label, error, message) => {
+    postings.createPosting.mockRejectedValue(error);
+    renderAt('/postings/new');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Publish posting' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  });
+
+  // US-04 AC3: an incomplete profile cannot publish.
+  it('blocks publishing until the profile is complete', () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: student({ profileComplete: false }),
+    } as unknown as ReturnType<typeof useAuth>);
+    renderAt('/postings/new');
+
+    expect(screen.getByText(/complete your profile to publish a posting/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Publish posting' })).toBeDisabled();
+  });
+
+  it('goes back to the feed on Cancel', async () => {
+    renderAt('/postings/new');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/postings');
+  });
+
+  describe('editing (US-10)', () => {
+    it('prefills the form and saves the changes', async () => {
+      postings.getPostingById.mockResolvedValue(postingDetail({ id: 4, isOwner: true, skillNeeded: undefined }));
+      postings.updatePosting.mockResolvedValue(postingDetail({ id: 4 }));
+      renderAt('/my-postings/4/edit');
+
+      const title = await screen.findByLabelText(/^title/i);
+      expect(title).toHaveValue('Calculus tutor');
+      expect(screen.getByLabelText(/^skill needed/i)).toHaveValue('');
+      await userEvent.clear(title);
+      await userEvent.type(title, 'Calculus and algebra tutor');
+      await userEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+
+      expect(postings.updatePosting).toHaveBeenCalledWith(
+        '4',
+        expect.objectContaining({ title: 'Calculus and algebra tutor', compensation: 25, domain: 'Tutoring' }),
+      );
+      expect(await screen.findByTestId('location')).toHaveTextContent('/postings/4');
+    });
+
+    it.each([
+      ['someone else\'s posting', postingDetail({ isOwner: false }), 'You can only edit your own postings.'],
+      ['a closed posting', postingDetail({ isOwner: true, status: 'CLOSED' }), 'Only open postings can be edited.'],
+    ])('refuses to edit %s', async (_label, posting, message) => {
+      postings.getPostingById.mockResolvedValue(posting);
+      renderAt('/my-postings/4/edit');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(message);
+      expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+    });
+
+    it('says when the posting cannot be loaded', async () => {
+      postings.getPostingById.mockRejectedValue(new Error('offline'));
+      renderAt('/my-postings/4/edit');
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this posting. Please try again.');
+    });
+
+    it('uses the edit fallback message when saving fails', async () => {
+      postings.getPostingById.mockResolvedValue(postingDetail({ isOwner: true }));
+      postings.updatePosting.mockRejectedValue(new Error('offline'));
+      renderAt('/my-postings/4/edit');
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Save changes' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not save your changes. Please try again.');
+    });
+
+    it('goes back to My postings on Cancel', async () => {
+      postings.getPostingById.mockResolvedValue(postingDetail({ isOwner: true }));
+      renderAt('/my-postings/4/edit');
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+      expect(screen.getByTestId('location')).toHaveTextContent('/my-postings');
+    });
+  });
+});
