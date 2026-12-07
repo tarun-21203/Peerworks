@@ -1072,6 +1072,31 @@ recorded as deferred in `docs/quality/US-37-track-my-projects-smells.csv`:
 it touches several members' stories at once, so it is a team decision rather
 than a change to make inside one smell pass.
 
+**Implementation smells, whole backend.** DesigniteJava 2.x was run over
+the entire backend on 2026-12-07, before and after a clean-up pass. The
+report is
+[docs/quality/codebase/ImplementationSmells.csv](docs/quality/codebase/ImplementationSmells.csv):
+every finding has a disposition and a justification. 60 findings before,
+32 after; the 28 fixed ones are listed with the commit that fixed them, and
+the 443 backend tests stayed green after every commit.
+
+- Fixed (28): long lookups and statements in `ApplicationService`,
+  `ReviewService`, `PostingService`, `NotificationService`,
+  `GlobalExceptionHandler`, `JwtAuthenticationFilter` and two controllers.
+  Accept and decline shared three locked lookups, now `lockedPostingOf` and
+  `lockedPendingApplication`; the suspended-account error body is built in
+  one factory, `AccountSuspendedError.forbidden`, instead of in two places;
+  and `DisputeService` builds both decision messages from one `Decision`
+  record instead of a five-parameter method.
+- Justified (32): 15 record (DTO) constructors with one argument per field,
+  service constructors that inject their collaborators, the JPA entity
+  constructors of `Posting` and `Review`, the feed query's six JPQL bind
+  parameters, the five slots of the HTML email template, and
+  `projectStatus`, an exhaustive switch over `BookingStatus`.
+
+Magic numbers, complex conditionals, long methods, empty catch blocks and
+missing defaults: none in the backend.
+
 ### Per story
 
 The payment module (US-39) is the worked example. Each class has one job:
