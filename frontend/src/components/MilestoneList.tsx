@@ -210,7 +210,8 @@ function MilestoneRow({
           </Typography>
         )}
       </Box>
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexShrink: 0 }}>
+      {/* Wraps onto a second line on the narrowest phones instead of pushing a button off-screen. */}
+      <Stack direction="row" useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
         <Chip
           label={STATUS_LABELS[milestone.status]}
           size="small"

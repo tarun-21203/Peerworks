@@ -60,7 +60,7 @@ export default function LandingPage() {
           borderColor: 'divider',
         }}
       >
-        <Container maxWidth="lg" sx={{ display: 'flex', alignItems: 'center', py: 1.75, gap: 4 }}>
+        <Container maxWidth="lg" sx={{ display: 'flex', alignItems: 'center', py: 1.75, px: { xs: 1.5, sm: 3 }, gap: { xs: 1, sm: 4 } }}>
           <RouterLink to="/" style={{ textDecoration: 'none' }}>
             <Logo />
           </RouterLink>
@@ -75,11 +75,23 @@ export default function LandingPage() {
               </Link>
             ))}
           </Box>
-          <Box sx={{ display: 'flex', gap: 1, ml: 'auto' }}>
-            <Button component={RouterLink} to="/login" variant="text">
+          {/* On a phone the two buttons stay on one line each: no wrapping, smaller, and no arrow. */}
+          <Box sx={{ display: 'flex', gap: 1, ml: 'auto', flexShrink: 0 }}>
+            <Button component={RouterLink} to="/login" variant="text" sx={{ whiteSpace: 'nowrap', minWidth: 0, px: { xs: 1, sm: 2 } }}>
               Log in
             </Button>
-            <Button component={RouterLink} to="/signup" variant="contained" endIcon={<ArrowIcon />}>
+            <Button
+              component={RouterLink}
+              to="/signup"
+              variant="contained"
+              endIcon={<ArrowIcon />}
+              sx={{
+                whiteSpace: 'nowrap',
+                px: { xs: 1.25, sm: 2 },
+                fontSize: { xs: '0.8125rem', sm: undefined },
+                '& .MuiButton-endIcon': { display: { xs: 'none', sm: 'inherit' } },
+              }}
+            >
               Get Started
             </Button>
           </Box>
