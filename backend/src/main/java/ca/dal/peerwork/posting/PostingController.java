@@ -88,8 +88,8 @@ public class PostingController {
             @Valid @RequestBody ApplyPostingRequest request,
             @AuthenticationPrincipal Long currentUserId) {
         ApplicationDto application = applicationService.applyToPosting(postingId, request, currentUserId);
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Application submitted successfully", application));
+        ApiResponse<ApplicationDto> body = ApiResponse.success("Application submitted successfully", application);
+        return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
 
     @GetMapping("/my")

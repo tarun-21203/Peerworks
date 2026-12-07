@@ -81,8 +81,8 @@ public class ProjectController {
             @PathVariable Long bookingId,
             @Valid @RequestBody RaiseDisputeRequest request,
             @AuthenticationPrincipal Long currentUserId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Dispute raised", projectService.raiseDispute(bookingId, request, currentUserId)));
+        BookingDto booking = projectService.raiseDispute(bookingId, request, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("Dispute raised", booking));
     }
 
     /** AC2: the other side adds their own account to an open dispute. */
@@ -91,8 +91,8 @@ public class ProjectController {
             @PathVariable Long bookingId,
             @Valid @RequestBody RespondDisputeRequest request,
             @AuthenticationPrincipal Long currentUserId) {
-        return ResponseEntity.ok(ApiResponse.success(
-                "Response added", projectService.respondToDispute(bookingId, request, currentUserId)));
+        BookingDto booking = projectService.respondToDispute(bookingId, request, currentUserId);
+        return ResponseEntity.ok(ApiResponse.success("Response added", booking));
     }
 
     // US-33: milestones of the confirmed booking
