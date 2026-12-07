@@ -20,14 +20,15 @@ import ca.dal.peerwork.exception.DomainExceptions.ReviewNotFoundException;
 import ca.dal.peerwork.exception.DomainExceptions.ReviewNotAllowedException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
-import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -41,23 +42,22 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> handleValidation(
             MethodArgumentNotValidException ex, HttpServletRequest request) {
-        String message =
-                ex.getBindingResult().getFieldErrors().stream()
-                        .map(e -> e.getField() + ": " + e.getDefaultMessage())
-                        .collect(Collectors.joining("; "));
+        String message = summaryOf(ex.getBindingResult().getFieldErrors());
         Map<String, String> fieldErrors = new LinkedHashMap<>();
         ex.getBindingResult()
                 .getFieldErrors()
                 .forEach(e -> fieldErrors.putIfAbsent(e.getField(), e.getDefaultMessage()));
         HttpStatus status = HttpStatus.BAD_REQUEST;
-        return ResponseEntity.status(status)
-                .body(
-                        ApiError.of(
-                                status.value(),
-                                status.getReasonPhrase(),
-                                message,
-                                request.getRequestURI(),
-                                fieldErrors));
+        String path = request.getRequestURI();
+        ApiError body = ApiError.of(status.value(), status.getReasonPhrase(), message, path, fieldErrors);
+        return ResponseEntity.status(status).body(body);
+    }
+
+    /** "field: message" for every rejected field, so the plain message still names them all. */
+    private static String summaryOf(List<FieldError> fieldErrors) {
+        return fieldErrors.stream()
+                .map(e -> e.getField() + ": " + e.getDefaultMessage())
+                .collect(Collectors.joining("; "));
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
@@ -183,18 +183,10 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(DomainExceptions.AccountSuspendedException.class)
     public ResponseEntity<AccountSuspendedError> handleAccountSuspended(
             DomainExceptions.AccountSuspendedException ex, HttpServletRequest request) {
-        HttpStatus status = HttpStatus.FORBIDDEN;
-        return ResponseEntity.status(status)
-                .body(
-                        new AccountSuspendedError(
-                                Instant.now(),
-                                status.value(),
-                                status.getReasonPhrase(),
-                                ex.getMessage(),
-                                request.getRequestURI(),
-                                DomainExceptions.AccountSuspendedException.CODE,
-                                ex.getAdminEmails(),
-                                ex.getReason()));
+        String path = request.getRequestURI();
+        AccountSuspendedError body =
+                AccountSuspendedError.forbidden(ex.getMessage(), path, ex.getAdminEmails(), ex.getReason());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
     }
 
     @ExceptionHandler(DomainExceptions.CannotSuspendAdminException.class)
@@ -227,12 +219,7 @@ public class GlobalExceptionHandler {
 
     private ResponseEntity<ApiError> error(
             HttpStatus status, String message, HttpServletRequest request) {
-        return ResponseEntity.status(status)
-                .body(
-                        ApiError.of(
-                                status.value(),
-                                status.getReasonPhrase(),
-                                message,
-                                request.getRequestURI()));
+        ApiError body = ApiError.of(status.value(), status.getReasonPhrase(), message, request.getRequestURI());
+        return ResponseEntity.status(status).body(body);
     }
 }

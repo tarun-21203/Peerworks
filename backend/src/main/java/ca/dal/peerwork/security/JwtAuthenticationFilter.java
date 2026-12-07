@@ -164,17 +164,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         HttpStatus status = HttpStatus.FORBIDDEN;
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        objectMapper.writeValue(
-                response.getWriter(),
-                new AccountSuspendedError(
-                        Instant.now(),
-                        status.value(),
-                        status.getReasonPhrase(),
-                        AccountSuspendedException.MESSAGE,
-                        path,
-                        AccountSuspendedException.CODE,
-                        userRepository.findEmailsByRole(Role.ADMIN),
-                        reason));
+        List<String> adminEmails = userRepository.findEmailsByRole(Role.ADMIN);
+        AccountSuspendedError body =
+                AccountSuspendedError.forbidden(AccountSuspendedException.MESSAGE, path, adminEmails, reason);
+        objectMapper.writeValue(response.getWriter(), body);
     }
 
     private void writeError(HttpServletResponse response, HttpStatus status, String message)
