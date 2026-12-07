@@ -169,9 +169,9 @@ frontend-build:
     expire_in: 1 week
 
 # --- Deploy --------------------------------------------------------------------
-# deploy runs ONLY on dev, and deploy-production ONLY on main — in practice,
-# right after a merge request is merged. Both ship the merged tree over SSH to
-# the Azure cloud VM
+# deploy runs automatically on dev, right after a merge request is merged;
+# deploy-production runs on main only when started by hand. Both ship the
+# merged tree over SSH to the Azure cloud VM
 # (CLOUD_VM_*), which serves the app publicly. The team moved off the course
 # VM on 2026-12-07: it went down, and its DEVINT database no longer matches
 # the code's migrations (see docs/DEPLOYMENT.md). The job:
@@ -290,8 +290,10 @@ deploy:
   rules:
     - if: $CI_COMMIT_BRANCH == "dev"
 
-# main: every merge into main updates https://prod.20.63.11.0.sslip.io, the
-# production copy on the same VM with its own service, port and database.
+# main: deploys https://prod.20.63.11.0.sslip.io, the production copy on the
+# same VM with its own service, port and database. It never runs by itself: a
+# merge into main tests and builds, then this job waits until someone starts
+# it (Pipelines -> the main pipeline -> deploy-production -> Run).
 deploy-production:
   extends: .deploy-to-azure
   environment:
@@ -304,6 +306,10 @@ deploy-production:
     URL_VARIABLE: "CLOUD_VM_PROD_URL"
   rules:
     - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+      # The main pipeline shows as passed while the deploy is still waiting;
+      # the deploy is a decision, not a failing step.
+      allow_failure: true
 
 # --- Code quality ------------------------------------------------------------
 # GitLab's default Code-Quality template cannot run on the Dal runner: its

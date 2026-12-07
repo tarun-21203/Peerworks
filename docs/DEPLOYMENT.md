@@ -9,6 +9,11 @@ the VPN:
 | `dev` | `deploy` | <https://20.63.11.0.sslip.io> | `/srv/peerwork` | `peerwork-api` | 8080 | `peerwork` |
 | `main` | `deploy-production` | <https://prod.20.63.11.0.sslip.io> | `/srv/peerwork-prod` | `peerwork-api-prod` | 8081 | `peerwork_prod` |
 
+`deploy` runs by itself after every merge into `dev`. `deploy-production` is a
+manual job: after a merge into `main` it waits until someone starts it
+(**Build → Pipelines →** the `main` pipeline → `deploy-production` **→ Run**),
+so production changes only when the team decides to release.
+
 Both jobs extend `.deploy-to-azure` and differ only in `DEPLOY_PATH`,
 `SERVICE_NAME`, `API_PORT` and `URL_VARIABLE` (`CLOUD_VM_URL` or
 `CLOUD_VM_PROD_URL`). A job is skipped when its target is not configured, and

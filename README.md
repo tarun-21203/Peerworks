@@ -391,7 +391,7 @@ the Dal Docker runner (tag `dalfcs_docker_kvm`).
 | build | `backend-build` | `mvn -DskipTests package`; keeps the JAR as an artifact for a week |
 | build | `frontend-build` | `npm ci`, `npm run build`; keeps `frontend/dist/` as an artifact for a week |
 | deploy | `deploy` | `dev` branch only: ships the JAR and `dist/` to the Azure VM and checks it answers (see below) |
-| deploy | `deploy-production` | `main` branch only: ships the same build to the production site on the Azure VM and checks it answers (see below) |
+| deploy | `deploy-production` | `main` branch only, **manual**: waits for someone to start it, then ships the build to the production site on the Azure VM and checks it answers (see below) |
 
 A push to a branch that has an open merge request runs only the merge request
 pipeline, not a second identical branch pipeline, so the single Dal runner is not
@@ -409,8 +409,11 @@ Both sites run on one Azure VM and are reachable from anywhere without the VPN:
 | `dev` | <https://20.63.11.0.sslip.io> | `deploy` | `/srv/peerwork`, service `peerwork-api`, port 8080, database `peerwork` |
 | `main` (production) | <https://prod.20.63.11.0.sslip.io> | `deploy-production` | `/srv/peerwork-prod`, service `peerwork-api-prod`, port 8081, database `peerwork_prod` |
 
-Every merge into `dev` runs `deploy`, and every merge into `main` runs
-`deploy-production`. Each writes its site's `.env` from CI/CD variables
+Every merge into `dev` runs `deploy` automatically. Production is released by
+hand: merge `dev` into `main` through a merge request, then start
+`deploy-production` in GitLab (**Build → Pipelines →** the `main` pipeline →
+`deploy-production` **→ Run**). Until someone starts it, the production site
+keeps its previous version. Each job writes its site's `.env` from CI/CD variables
 (`ci/render_env.py` checks every name in `ci/deploy-env-vars.txt` first),
 copies the backend JAR and the frontend `dist/` to its folder with `rsync`,
 restarts its systemd service, and checks that the API answers on the VM and at
@@ -462,7 +465,8 @@ page-level journey and the admin suspension and dispute flows are in
   `feature/#US-<n>-…` branch and merged into `dev` through a merge request;
   the `branch-flow` CI job enforces the source and target. `dev` is merged
   into `main` for a release, the only other route `branch-flow` allows; that
-  merge deploys the production site.
+  merge runs the tests and builds, and production is deployed when someone
+  starts the manual `deploy-production` job.
 - Nobody pushes directly to `main` or `dev`. A merge request into `dev`
   needs one approval from a team member, and one into `main` needs two. The
   author cannot approve their own merge request.
