@@ -175,18 +175,24 @@ public class DisputeService {
         User other = released ? poster : applicant;
         String verb = released ? "released" : "refunded";
         Long applicationId = application.getId();
-        String receiverMessage = decidedMessage(application, payment, booking, verb, YOU);
-        String otherMessage = decidedMessage(application, payment, booking, verb, receiver.getName());
+        Decision decision = Decision.of(application, payment, booking, verb);
+        String receiverMessage = decision.messageFor(YOU);
+        String otherMessage = decision.messageFor(receiver.getName());
         notificationService.createNotification(receiver, DISPUTE_RESOLVED, receiverMessage, applicationId);
         notificationService.createNotification(other, DISPUTE_RESOLVED, otherMessage, applicationId);
     }
 
-    private static String decidedMessage(
-            Application application, Payment payment, Booking booking, String verb, String recipient) {
-        String title = titleOf(application);
-        String amount = payment.getAmount().toPlainString();
-        String note = booking.getDisputeDecisionNote();
-        return String.format(DECIDED_MESSAGE, title, amount, verb, recipient, note);
+    /** What both students are told about a decided dispute; only the recipient's name differs. */
+    private record Decision(String title, String amount, String verb, String note) {
+
+        static Decision of(Application application, Payment payment, Booking booking, String verb) {
+            String amount = payment.getAmount().toPlainString();
+            return new Decision(titleOf(application), amount, verb, booking.getDisputeDecisionNote());
+        }
+
+        String messageFor(String recipient) {
+            return String.format(DECIDED_MESSAGE, title, amount, verb, recipient, note);
+        }
     }
 
     /**
