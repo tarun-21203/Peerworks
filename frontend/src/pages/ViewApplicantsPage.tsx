@@ -247,38 +247,56 @@ export default function ApplicantsPage() {
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             {applicants.map((applicant) => (
               <Card key={applicant.id} elevation={0} sx={cardSx}>
-                <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 2, p: 2.5 }}>
-                  <Avatar sx={{ bgcolor: '#E7F0EC', color: '#1B4D3E', fontWeight: 700 }}>
-                    {getInitials(applicant.applicantName)}
-                  </Avatar>
-                  <Box>
-                    <Typography sx={{ fontWeight: 700, color: '#111827' }}>
-                      {applicant.applicantName}
-                    </Typography>
-                    <Typography sx={{ color: '#6B7280', fontSize: '0.875rem' }}>
-                      {applicant.applicantDepartment || 'Department not provided'}
-                    </Typography>
-                    {applicant.status === 'ACCEPTED' && applicant.applicantEmail && (
-                      <Typography
-                        sx={{ color: '#4B5563', fontSize: '0.875rem', fontWeight: 700, mt: 0.5 }}
-                      >
-                        Contact:{' '}
-                        <Link href={`mailto:${applicant.applicantEmail}`} underline="hover">
-                          {applicant.applicantEmail}
-                        </Link>
+                <CardContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, p: { xs: 2, sm: 2.5 } }}>
+                  <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+                    <Avatar sx={{ bgcolor: '#E7F0EC', color: '#1B4D3E', fontWeight: 700 }}>
+                      {getInitials(applicant.applicantName)}
+                    </Avatar>
+                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                      <Typography sx={{ fontWeight: 700, color: '#111827' }}>
+                        {applicant.applicantName}
                       </Typography>
-                    )}
+                      <Typography sx={{ color: '#6B7280', fontSize: '0.875rem' }}>
+                        {applicant.applicantDepartment || 'Department not provided'}
+                      </Typography>
+                      {applicant.status === 'ACCEPTED' && applicant.applicantEmail && (
+                        <Typography
+                          sx={{ color: '#4B5563', fontSize: '0.875rem', fontWeight: 700, mt: 0.5, overflowWrap: 'anywhere' }}
+                        >
+                          Contact:{' '}
+                          <Link href={`mailto:${applicant.applicantEmail}`} underline="hover">
+                            {applicant.applicantEmail}
+                          </Link>
+                        </Typography>
+                      )}
+                    </Box>
+                    {/* Status and payment state sit beside the name; the actions get their own row below. */}
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'flex-end' }}>
+                      {applicant.status !== 'PENDING' && (
+                        <Chip
+                          label={getStatusLabel(applicant.status)}
+                          color={getStatusColor(applicant.status)}
+                          size="small"
+                          sx={
+                            applicant.status === 'ACCEPTED' || applicant.status === 'DECLINED'
+                              ? { '& .MuiChip-label': { color: '#FFFFFF !important' } }
+                              : undefined
+                          }
+                        />
+                      )}
+                      {applicant.status === 'ACCEPTED' && paymentChip(applicant, paymentStatuses[applicant.id])}
+                    </Box>
                   </Box>
-                  <Stack
-                    direction={{ xs: 'column', sm: 'row' }}
-                    spacing={{ xs: 1, sm: 2 }}
-                    sx={{ ml: 'auto', alignItems: { xs: 'stretch', sm: 'center' } }}
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      gap: 1,
+                      justifyContent: { xs: 'stretch', sm: 'flex-end' },
+                      // Two buttons per row on a phone, side by side on wider screens.
+                      '& > *': { flex: { xs: '1 1 calc(50% - 4px)', sm: '0 0 auto' } },
+                    }}
                   >
-                    <Stack
-                      direction={{ xs: 'column', sm: 'row' }}
-                      spacing={{ xs: 1, sm: 4 }}
-                      sx={{ alignItems: { xs: 'stretch', sm: 'center' } }}
-                    >
                       {applicant.status === 'PENDING' && !acceptedApplicantExists && (
                         <Button
                           variant="contained"
@@ -313,55 +331,16 @@ export default function ApplicantsPage() {
                           )}
                         </Button>
                       )}
-                      {applicant.status !== 'PENDING' && (
-                        <Chip
-                          label={getStatusLabel(applicant.status)}
-                          color={getStatusColor(applicant.status)}
-                          size="small"
-                          sx={
-                            applicant.status === 'ACCEPTED' || applicant.status === 'DECLINED'
-                              ? { '& .MuiChip-label': { color: '#FFFFFF !important' } }
-                              : undefined
-                          }
-                        />
-                      )}
-                      {/* US-39: the poster pays the agreed amount into escrow for the accepted applicant. */}
-                      {/* US-41/US-36: once held, it is released when the poster completes the project on its project page. */}
-                      {applicant.status === 'ACCEPTED' &&
-                        (paymentStatuses[applicant.id]?.status === 'HELD' ? (
-                          <Chip
-                            label="Payment held"
-                            color="success"
-                            size="small"
-                            sx={{ '& .MuiChip-label': { color: '#FFFFFF !important' } }}
-                          />
-                        ) : paymentStatuses[applicant.id]?.status === 'REFUNDED' ? (
-                          // US-47 (and US-38): the payment went back to the poster; nothing to pay.
-                          <Chip label="Payment refunded" size="small" />
-                        ) : paymentStatuses[applicant.id]?.status === 'RELEASED' ? (
-                          <Chip
-                            label="Payment released"
-                            color="success"
-                            size="small"
-                            sx={{ '& .MuiChip-label': { color: '#FFFFFF !important' } }}
-                          />
-                        ) : applicant.completedAt ? (
-                          <Chip
-                            label="Project complete"
-                            color="success"
-                            size="small"
-                            sx={{ '& .MuiChip-label': { color: '#FFFFFF !important' } }}
-                          />
-                        ) : (
-                          <Button
-                            variant="outlined"
-                            onClick={() => setPayingApplicant(applicant)}
-                            sx={{ whiteSpace: 'nowrap' }}
-                          >
-                            Pay into escrow
-                          </Button>
-                        ))}
-                    </Stack>
+                    {/* US-39: the poster pays the agreed amount into escrow for the accepted applicant. */}
+                    {applicant.status === 'ACCEPTED' && paymentChip(applicant, paymentStatuses[applicant.id]) === null && (
+                      <Button
+                        variant="outlined"
+                        onClick={() => setPayingApplicant(applicant)}
+                        sx={{ whiteSpace: 'nowrap' }}
+                      >
+                        Pay into escrow
+                      </Button>
+                    )}
                     {/* US-32: the booking and the work happen on the project with the accepted applicant */}
                     {applicant.status === 'ACCEPTED' && (
                       <Button
@@ -391,7 +370,7 @@ export default function ApplicantsPage() {
                     >
                       View details
                     </Button>
-                  </Stack>
+                  </Box>
                 </CardContent>
                 <ApplicantReviewSummary
                   applicantId={applicant.applicantId}
@@ -558,6 +537,21 @@ function ApplicantReviewSummary({
       </Box>
     </CardContent>
   );
+}
+
+/**
+ * US-41, US-36 and US-47: what happened to the escrow payment of an accepted applicant, as a chip;
+ * null while nothing is held yet, so the poster is offered "Pay into escrow" instead.
+ */
+function paymentChip(applicant: Application, payment: Payment | undefined) {
+  const whiteLabel = { '& .MuiChip-label': { color: '#FFFFFF !important' } };
+  if (payment?.status === 'HELD') return <Chip label="Payment held" color="success" size="small" sx={whiteLabel} />;
+  if (payment?.status === 'REFUNDED') return <Chip label="Payment refunded" size="small" />;
+  if (payment?.status === 'RELEASED') {
+    return <Chip label="Payment released" color="success" size="small" sx={whiteLabel} />;
+  }
+  if (applicant.completedAt) return <Chip label="Project complete" color="success" size="small" sx={whiteLabel} />;
+  return null;
 }
 
 function getStatusLabel(status: Application['status']): string {
