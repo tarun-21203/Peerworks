@@ -22,11 +22,15 @@ export default defineConfig({
     testTimeout: 15000,
     // Line coverage (v8 provider): `npm run test:coverage` prints the text
     // report and writes coverage/coverage-summary.json and coverage/index.html.
-    // The 75% line threshold mirrors the backend's JaCoCo gate (measured
-    // 81.83% on 2026-12-06); the run fails below it.
+    // `include` counts every source file, not only the ones some test happens
+    // to import, so a page without tests shows up as uncovered. The 75% line
+    // threshold mirrors the backend's JaCoCo gate; the run fails below it.
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json-summary', 'html'],
+      include: ['src/**/*.{ts,tsx}'],
+      // Test code, the test helpers and the browser entry point are not app logic under test.
+      exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/main.tsx', 'src/**/*.d.ts'],
       thresholds: {
         lines: 75,
       },
