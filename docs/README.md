@@ -18,7 +18,7 @@ test and deployment instructions are in the [project README](../README.md).
 | [Security](SECURITY.md) | Branch protection, merge request approvals, secrets and application security |
 | [Code quality reports](quality/) | DesigniteJava smell reports, one CSV per story, each finding with a disposition and justification |
 
-The `superpowers/` folder keeps the design specs and implementation plans
+The `design/` folder keeps the design specs and implementation plans
 written before the booking and milestone stories (US-32 to US-35) were built.
 
 ## Design Images

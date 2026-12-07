@@ -1,21 +1,19 @@
 # Confirm or Send Back a Milestone (US-35) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** The poster confirms an awaiting milestone (→ COMPLETE) or sends it back with a note (→ TO_DO, applicant notified and can read the note).
 
 **Architecture:** Two new endpoints on `ProjectController` backed by `ProjectService`; a nullable `send_back_note` column on `milestones`; Project page buttons in `MilestoneList`.
 
 **Tech Stack:** Spring Boot 3.3 / JPA / Flyway / H2 tests; React 18 + MUI + Vitest + Testing Library.
 
-**Spec:** `docs/superpowers/specs/2026-11-24-confirm-or-send-back-a-milestone-design.md`
+**Spec:** `docs/design/specs/2026-11-24-confirm-or-send-back-a-milestone-design.md`
 
 ## Global Constraints
 
 - Branch `feature/#US-35-confirm-or-send-back-a-milestone`, from `dev` (US-34 merged); MR targets `dev`.
 - Migration `V21__add_milestone_send_back_note.sql`, valid MySQL 8.
 - Note: required, ≤ 500 characters. Notification types `MILESTONE_CONFIRMED`, `MILESTONE_SENT_BACK`; `relatedId` = application id.
-- Commits end `(US-35)`; failing-test commit precedes its implementation commit; no Claude attribution.
+- Commits end `(US-35)`; failing-test commit precedes its implementation commit.
 
 ## Review Focus
 

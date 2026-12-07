@@ -1,14 +1,12 @@
 # Bookings and Milestones Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Let a poster and their accepted applicant agree a booking, track the work in milestones, and let the applicant mark a milestone done.
 
 **Architecture:** New `project` package (Booking, Milestone entities + repositories + one `ProjectController`), one `ProjectService` that owns all access checks, notifications via the existing `NotificationService`. One React `ProjectPage` at `/applications/:applicationId/project` backed by `projectService.ts`.
 
 **Tech Stack:** Java 21, Spring Boot 3.3, JPA, Flyway (MySQL 8), H2 in tests, MockMvc; React 19, MUI 9, Vitest + Testing Library.
 
-**Spec:** `docs/superpowers/specs/2026-11-16-bookings-and-milestones-design.md`
+**Spec:** `docs/design/specs/2026-11-16-bookings-and-milestones-design.md`
 
 ## Global Constraints
 
