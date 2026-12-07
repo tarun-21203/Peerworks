@@ -40,6 +40,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.stereotype.Service;
@@ -101,8 +102,12 @@ public class ProjectService {
     private static final String CANCELLATION_DECLINED_MESSAGE =
             "%s wants to keep \"%s\" going, so it was not cancelled.";
 
+    /** How a project, a cancellation or a dispute names the side of the viewer or requester. */
+    private static final String ROLE_POSTER = "POSTER";
+    private static final String ROLE_APPLICANT = "APPLICANT";
+
     /** A booking that is waiting, under way or finished: no new one can be sent while one exists. */
-    private static final EnumSet<BookingStatus> LIVE = EnumSet.of(
+    private static final Set<BookingStatus> LIVE = EnumSet.of(
             BookingStatus.PROPOSED,
             BookingStatus.CONFIRMED,
             BookingStatus.IN_DISPUTE,
@@ -110,7 +115,7 @@ public class ProjectService {
             BookingStatus.CANCELLED);
 
     /** A booking that went ahead keeps its milestones on show: under way, disputed or finished. */
-    private static final EnumSet<BookingStatus> MILESTONES_VISIBLE = EnumSet.of(
+    private static final Set<BookingStatus> MILESTONES_VISIBLE = EnumSet.of(
             BookingStatus.CONFIRMED,
             BookingStatus.IN_DISPUTE,
             BookingStatus.COMPLETED,
@@ -146,7 +151,7 @@ public class ProjectService {
     // US-37: my projects
 
     /** Bookings that went ahead: their project is under way or finished. */
-    private static final EnumSet<BookingStatus> WENT_AHEAD =
+    private static final Set<BookingStatus> WENT_AHEAD =
             EnumSet.of(BookingStatus.CONFIRMED, BookingStatus.IN_DISPUTE, BookingStatus.COMPLETED,
                     BookingStatus.CANCELLED);
 
@@ -158,7 +163,7 @@ public class ProjectService {
     private static final Comparator<Booking> LATEST_DUE_FIRST = Comparator.comparing(Booking::getDueDate).reversed();
 
     /** Milestones still to be finished; the soonest one is what is due next. */
-    private static final EnumSet<MilestoneStatus> OPEN_MILESTONES =
+    private static final Set<MilestoneStatus> OPEN_MILESTONES =
             EnumSet.of(MilestoneStatus.TO_DO, MilestoneStatus.AWAITING_CONFIRMATION);
 
     /**
@@ -190,7 +195,7 @@ public class ProjectService {
                 application.getId(),
                 posting.getId(),
                 posting.getTitle(),
-                viewerIsPoster ? "POSTER" : "APPLICANT",
+                viewerIsPoster ? ROLE_POSTER : ROLE_APPLICANT,
                 other.getName(),
                 projectStatus(booking),
                 nextDueDate(booking));
@@ -217,7 +222,7 @@ public class ProjectService {
                 posting.getTitle(),
                 poster.getName(),
                 applicant.getName(),
-                isPoster(application, userId) ? "POSTER" : "APPLICANT",
+                isPoster(application, userId) ? ROLE_POSTER : ROLE_APPLICANT,
                 projectStatus(booking),
                 booking == null ? null : toDto(booking),
                 milestones,
@@ -655,7 +660,7 @@ public class ProjectService {
             return null;
         }
         User requester = booking.getCancelRequestedBy();
-        String requestedBy = isPoster(application, requester.getId()) ? "POSTER" : "APPLICANT";
+        String requestedBy = isPoster(application, requester.getId()) ? ROLE_POSTER : ROLE_APPLICANT;
         return new CancellationDto(requestedBy, booking.getCancelReason(), booking.getCancelRequestedAt());
     }
 
@@ -746,7 +751,7 @@ public class ProjectService {
         if (userId == null) {
             return null;
         }
-        return userId.equals(application.getApplicant().getId()) ? "APPLICANT" : "POSTER";
+        return userId.equals(application.getApplicant().getId()) ? ROLE_APPLICANT : ROLE_POSTER;
     }
 
     static MilestoneDto toDto(Milestone milestone) {
