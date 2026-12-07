@@ -38,26 +38,21 @@ public class ReviewService {
 
     public ReviewDto createReview(Long reviewerId, Long applicationId, CreateReviewRequest request) {
         // lock application while checking eligibility and duplicate reviews
-        Application application = applicationRepository.findByIdForUpdate(applicationId)
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Application application = lockedApplication(applicationId);
         ReviewParticipants participants = resolveReviewParticipants(application, reviewerId);
         validateReviewEligibility(application);
         if (reviewRepository.existsByApplicationIdAndReviewerId(applicationId, reviewerId)) {
             throw new DuplicateReviewException();
         }
 
-        Review review = new Review(
-                application, participants.reviewer(), participants.reviewee(), request.rating(), request.comment());
+        Review review = newReview(application, participants, request);
         return toDto(reviewRepository.saveAndFlush(review));
     }
 
     @Transactional(readOnly = true)
     public ApplicationReviewStatusDto applicationReviewStatus(Long userId, Long applicationId) {
-        Application application = applicationRepository.findById(applicationId)
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
-        boolean isParticipant = application.getPosting().getPoster().getId().equals(userId)
-                || application.getApplicant().getId().equals(userId);
-        if (!isParticipant) {
+        Application application = findApplication(applicationId);
+        if (!isParticipant(application, userId)) {
             throw new ReviewNotAllowedException();
         }
 
@@ -66,6 +61,30 @@ public class ReviewService {
                 && reviewRepository.existsByApplicationIdAndReviewerId(applicationId, userId);
         return new ApplicationReviewStatusDto(
                 applicationId, application.getCompletedAt(), completed && !hasReviewed, hasReviewed);
+    }
+
+    private Application lockedApplication(Long applicationId) {
+        return applicationRepository.findByIdForUpdate(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+    }
+
+    private Application findApplication(Long applicationId) {
+        return applicationRepository.findById(applicationId)
+                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+    }
+
+    /** Only the poster and the applicant of an application take part in its reviews. */
+    private static boolean isParticipant(Application application, Long userId) {
+        Long posterId = application.getPosting().getPoster().getId();
+        Long applicantId = application.getApplicant().getId();
+        return posterId.equals(userId) || applicantId.equals(userId);
+    }
+
+    private static Review newReview(
+            Application application, ReviewParticipants participants, CreateReviewRequest request) {
+        User reviewer = participants.reviewer();
+        User reviewee = participants.reviewee();
+        return new Review(application, reviewer, reviewee, request.rating(), request.comment());
     }
 
     private ReviewParticipants resolveReviewParticipants(Application application, Long reviewerId) {
