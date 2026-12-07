@@ -24,6 +24,7 @@ CSCI 5308 (Advanced Topics in Software Development), Fall 2026, Group 03.
 - [Documentation](#documentation)
 - [Workflow](#workflow)
 - [Test-Driven Development (TDD)](#test-driven-development-tdd)
+- [Test coverage](#test-coverage)
 - [Design principles](#design-principles)
 
 ## Features
@@ -342,15 +343,16 @@ export MAIL_FROM='PeerWork <you@gmail.com>'   # Gmail sends as the signed-in acc
 
 ```bash
 cd backend
-mvn test                      # 422 tests; H2 in-memory database, no MySQL or SMTP needed
+mvn test                      # 443 tests; H2 in-memory database, no MySQL or SMTP needed
 
 cd ../frontend
 npx tsc --noEmit              # type check
-npm test                      # 205 tests in 27 files (Vitest + Testing Library)
+npm test                      # 437 tests in 43 files (Vitest + Testing Library)
+npm run test:coverage         # the same tests with line coverage (fails below 75%)
 npm run lint                  # oxlint
 ```
 
-- **Integration tests.** 36 of the 48 backend test classes are
+- **Integration tests.** 37 of the 49 backend test classes are
   `*IntegrationTest` classes. Each one boots the full Spring context and
   calls the real REST endpoints through MockMvc, with JWT authentication,
   validation, services, repositories and the database all involved. They
@@ -361,20 +363,15 @@ npm run lint                  # oxlint
   `StrongPasswordValidatorTest`), `JwtServiceTest`, the simulated payment
   gateway, payment state transitions and the services (`AuthServiceTest`,
   `PostingServiceTest`, `ProfileServiceTest` and others, with Mockito).
-- **Frontend tests.** One test file per page or component renders it in
-  jsdom, drives it as a user would, and checks the calls to the mocked API
-  services.
-- **Coverage.** Measure backend line coverage with JaCoCo without changing
-  the build:
-
-  ```bash
-  cd backend
-  mvn org.jacoco:jacoco-maven-plugin:0.8.12:prepare-agent test org.jacoco:jacoco-maven-plugin:0.8.12:report
-  ```
-
-  The HTML report is written to `backend/target/site/jacoco/index.html`.
-  On `dev` (5 December 2026) the backend suite covers 97.1% of lines (2365
-  of 2435) and 90.4% of branches.
+- **Frontend tests.** Every page, component, service and route guard has
+  tests. Each page test renders the page in jsdom, drives it as a user
+  would (typing, clicking, keyboard), and checks the calls to the mocked API
+  services and where the app navigates. Shared test data lives in
+  `src/test/fixtures.ts`, and `src/test/media.ts` switches a test to a
+  phone-sized screen for the drawer and card layouts.
+- **Coverage.** Both suites measure line coverage and fail below 75%; the
+  numbers and how to read the reports are in
+  [Test coverage](#test-coverage).
 - **TDD.** Stories from US-28 onward were built test-first. The failing-test
   commit for each one is recorded under
   [Test-Driven Development (TDD)](#test-driven-development-tdd).
@@ -387,8 +384,9 @@ the Dal Docker runner (tag `dalfcs_docker_kvm`).
 | Stage | Job | What it does |
 | ----- | --- | ------------ |
 | validate | `branch-flow` | Merge requests only: the source branch must be `feature/*` and the target `dev` |
-| test | `backend-test` | `mvn test`; publishes the JUnit XML report so results show on the merge request |
-| test | `frontend-test` | `npm ci`, `tsc --noEmit`, `npm test` |
+| test | `backend-test` | `mvn test`, then `mvn jacoco:check`: fails below 75% line coverage; publishes the JUnit XML report and the pipeline's coverage value |
+| test | `frontend-test` | `npm ci`, `tsc --noEmit`, `npm run test:coverage`: fails on a type error, a failing test or below 75% line coverage |
+| test | `code-quality` | PMD over the backend, published as a GitLab Code Quality report on the merge request (see [Test coverage](#test-coverage)) |
 | test | `secret_detection` | GitLab Secret Detection template: scans for committed credentials |
 | build | `backend-build` | `mvn -DskipTests package`; keeps the JAR as an artifact for a week |
 | build | `frontend-build` | `npm ci`, `npm run build`; keeps `frontend/dist/` as an artifact for a week |
@@ -447,6 +445,11 @@ Stories US-25–US-27 were written test-after and are not claimed as TDD.
 So were the profile and tag stories US-04–US-06 (15–19 October, before
 the team adopted TDD at US-28), and US-23, whose new-applicant
 notification already existed when its acceptance tests were written.
+The other early stories, US-01–US-03, US-07–US-12, US-14 and
+US-16–US-20 (12–29 October), were also built before the team adopted TDD:
+their history shows the implementation commit before the test commit, so
+they have no record here. US-13, US-15, US-21, US-22 and US-24 were built
+test-first and are recorded below.
 From US-28 onward, each
 story follows TDD: the failing test commit comes first, then the
 implementation commit, then this record.
@@ -946,41 +949,130 @@ implementation commit, then this record.
   endpoint and the View Applicants complete button are removed (`f816e7f`,
   `52960e0`).
 
+- Email normalisation (clean-code fix, found by PMD
+  `UseLocaleWithCaseConversions`): test-first commit `66d1618`
+  (`AuthServiceTest`, 2 tests: with the JVM's default locale set to Turkish,
+  registering `IRIS@dal.ca` stores `iris@dal.ca`, and logging in as
+  `IRIS@dal.ca` finds the `iris@dal.ca` account; both failed before the fix,
+  because `toLowerCase()` gave the dotless `ırıs@dal.ca`). Implementation
+  commit `a5deb5f` (`EmailAddresses.normalize` with `Locale.ROOT`, used by
+  registration, login, verification resend, password reset and
+  `DalEmailValidator`).
+- Feed filter spellings (US-12 smell fix, not claimed as TDD): the first
+  extraction of `isAnyDomain` and `isAnyCommitment` (`83f86b6`) was made
+  before these tests existed, so the tests were written as characterisation
+  tests and checked against the original code. Commit `0c5cc03` (`PostingFeedServiceTest`, 19 tests: every accepted "any"
+  spelling of the commitment and of the domain filters nothing, `part-time`
+  and `Part time` map to `PART_TIME`, an unknown value is ignored, a chosen
+  domain is trimmed) passes both before and after the refactor. They were
+  run against the original `PostingService` from `dev` to confirm the
+  behaviour was unchanged; the follow-up refactor `6efc45e` (the spellings
+  become the `ANY_COMMITMENT` set) was then made with them green.
+
 ## Test coverage
 
-Backend line coverage is measured with JaCoCo 0.8.12
-(`jacoco-maven-plugin`, `prepare-agent` and `report` bound to the `test`
-phase in `backend/pom.xml`). Run the backend tests and generate the
-report with `mvn test` in `backend/`; the HTML report is
-`backend/target/site/jacoco/index.html` and the XML report
-`backend/target/site/jacoco/jacoco.xml`. In CI the `backend-test` job
-prints the overall line coverage as `LINE_COVERAGE: NN.NN%` and GitLab
-records it on the pipeline. The build enforces a minimum of 75% line
-coverage: `mvn jacoco:check` runs in `backend-test` and fails the job
-below that threshold. Measured on 2026-12-05 (pipeline #471035, 420
-backend tests, 0 failures): **97.12%** line coverage (2,361 of 2,431
-lines covered).
+Both suites measure line coverage and fail the build below 75%, so the
+pipeline goes red the moment coverage drops under the bar.
 
-Frontend line coverage is measured with Vitest's v8 provider
-(`@vitest/coverage-v8`, configured in `frontend/vite.config.ts`). Run the
-frontend tests with coverage using `npm run test:coverage` in `frontend/`;
-the HTML report is `frontend/coverage/index.html` and the JSON summary
-`frontend/coverage/coverage-summary.json`. In CI the `frontend-test` job
-runs the tests with coverage and prints the overall line coverage as
-`FRONTEND_LINE_COVERAGE: NN.NN%`. A minimum of 75% line coverage is
-enforced by the threshold in `vite.config.ts`. Measured on 2026-12-06
-(local run): **81.83%** line coverage (1,090 of 1,332 lines covered).
+| Suite | Tool | Line coverage | Branch coverage | Tests |
+| ----- | ---- | ------------- | --------------- | ----- |
+| Backend | JaCoCo 0.8.12 | **97.20%** (2,393 of 2,462 lines) | 91.51% | 443 |
+| Frontend | Vitest v8 | **92.84%** of every source file | 86.13% | 437 |
 
-Code quality is checked in CI by the `code-quality` job, which runs PMD
-7.17.0 (`maven-pmd-plugin` 3.28.0) over the backend with the
-`bestpractices`, `errorprone` and `design` rulesets and publishes the
-findings as a GitLab Code Quality report
-(`gl-code-quality-report.json`, shown on the merge request). The job is
-informational and never fails. On 2026-12-05 it reported 126 findings
-(123 major, 1 minor, 2 critical), mostly `MissingSerialVersionUID` on
-the JPA entities (44) and `DataClass` on the data records (14).
+Measured locally on 2026-12-07 on `feature/rubric-completion`; CI prints the
+same figures on every pipeline.
+
+**Backend.** `jacoco-maven-plugin` binds `prepare-agent` and `report` to the
+`test` phase in `backend/pom.xml`, so `mvn test` in `backend/` writes the
+HTML report to `backend/target/site/jacoco/index.html` and the XML report to
+`backend/target/site/jacoco/jacoco.xml`. `mvn jacoco:check` enforces the
+75% minimum; the `backend-test` job runs it after the tests, prints the
+overall line coverage as `LINE_COVERAGE: NN.NN%`, and GitLab records that
+value on the pipeline.
+
+**Frontend.** `npm run test:coverage` in `frontend/` runs the tests with
+Vitest's v8 provider (`@vitest/coverage-v8`, configured in
+`frontend/vite.config.ts`) and writes `frontend/coverage/index.html` and
+`frontend/coverage/coverage-summary.json`. The configuration counts every
+file under `src/`, not only the files some test happens to import, so a page
+without tests shows up as uncovered instead of being left out of the total.
+Test files, the test helpers in `src/test/` and the browser entry point
+`src/main.tsx` are excluded. The `frontend-test` job prints the result as
+`FRONTEND_LINE_COVERAGE: NN.NN%`, and the threshold in `vite.config.ts`
+fails the run below 75%. (Before this was set, the reported 81.83% counted
+only the 27 files the tests imported; across all of `src/` coverage was 58%.
+The missing pages, services and route guards now have tests.)
+
+**Code quality.** The `code-quality` job runs PMD 7 (`maven-pmd-plugin`
+3.28.0) over the backend with the `bestpractices`, `errorprone` and `design`
+rulesets and publishes the findings as a GitLab Code Quality report
+(`gl-code-quality-report.json`, shown on the merge request). GitLab's own
+Code Quality template cannot run on the Dal runner (its CodeClimate images
+are pulled from Docker Hub and the pull is denied), so PMD produces a report
+in the same format. The job is informational and never fails.
+
+The 2026-12-07 pass fixed every finding that pointed at a real defect or at
+duplicated logic (249 findings before, 233 after):
+
+- `UseLocaleWithCaseConversions` (6): email addresses were lower-cased with
+  the server's default locale, so on a Turkish-locale server `IRIS@dal.ca`
+  became `ırıs@dal.ca` and the account could not be found at login. The
+  addresses are now normalised in one place, `EmailAddresses.normalize`,
+  with `Locale.ROOT` (test-first: `66d1618`, then `a5deb5f`).
+- `LiteralsFirstInComparisons` (4) and `UnusedNullCheckInEquals` (1) in
+  `PostingService`: the feed's "All" and "Any commitment" checks are the
+  named `isAnyDomain` and `isAnyCommitment`, the latter a set lookup
+  (`83f86b6`, `6efc45e`; the accepted spellings are pinned by tests in
+  `0c5cc03`).
+- `LooseCoupling` (4) and `AvoidDuplicateLiterals` (3): `ProjectService`
+  declares its status sets as `Set`, names the `ROLE_POSTER` and
+  `ROLE_APPLICANT` values (`aa98f4d`), and `EmailService` builds every
+  greeting in one `greeting` helper (`0175c22`).
+
+What is left is reported on purpose: `LawOfDemeter` (134) counts every
+getter call on a JPA entity or DTO; `MissingSerialVersionUID` (44) is on
+JPA entities and exceptions that are never Java-serialised; `DataClass` (14)
+is on records and DTOs whose only job is to carry data; and the two
+priority-2 findings are a level guard on an `error`-level log call (always
+on) and a missing `@FunctionalInterface` on `PaymentGateway`, which is a port
+for swapping in a real gateway, not a lambda target. `TooManyMethods` (11)
+is reported on the services that own a whole flow; `ProjectService`, the
+largest, is discussed under [Design principles](#design-principles).
 
 ## Design principles
+
+### Across the application
+
+The same structure repeats in every feature, so each principle below holds
+for the whole codebase, not one module.
+
+| Principle | How the code follows it | Example |
+| --------- | ----------------------- | ------- |
+| Single Responsibility | Each layer has one job. A controller maps HTTP to one service call and back; a service holds the rules for one flow; a repository only queries; an entity only carries its row. | `PostingController.getOpenPostings` builds a `PostingFeedFilter` from the query string, makes one `PostingService` call and wraps the result. It holds no rules of its own. |
+| Open/Closed | New behaviour plugs in beside the old instead of editing it. | A real payment gateway is a new `PaymentGateway` implementation; `PaymentService` does not change. A new validation rule is a new constraint annotation, like `@DalEmail` (`DalEmailValidator`) and `@StrongPassword` (`StrongPasswordValidator`). |
+| Liskov Substitution | Callers depend only on the contract, so any implementation works. | The service unit tests (for example `AuthServiceTest`) pass Mockito mocks in place of every Spring Data repository, and the service code runs unchanged. `SimulatedPaymentGatewayTest` drives the simulation only through the `PaymentGateway` type. |
+| Interface Segregation | Interfaces are small and specific to their clients. | `PaymentGateway` has one method, `charge`. Each repository (20 of them) declares only the queries its own service needs, for example `PostingRepository.findOpenPostingsWithFilters`. |
+| Dependency Inversion | High-level services receive their collaborators through the constructor as interfaces; Spring wires the implementations. | `PaymentService` takes a `PaymentGateway`, never `new SimulatedPaymentGateway()`. All 16 services and 18 controllers use constructor injection, with no field injection. |
+| High cohesion | Classes are grouped by feature (`posting`, `application`, `project`, `payment`, `review`, `admin` and others), and each class does one thing. | LCOM is 0.0 for the controllers and most services measured below; the per-story values follow. |
+| Low coupling | Features talk through events and DTOs, not through each other's internals. | Publishing a posting only raises a `PostingPublishedEvent`; `PostingMatchNotifier` reacts after the commit (US-21), so the posting flow knows nothing about notifications and a notification failure cannot undo the posting. Controllers return DTO records, never JPA entities. |
+| Don't Repeat Yourself | A rule lives in one place. | Email addresses are normalised only in `EmailAddresses.normalize`; every domain error is mapped to an HTTP status only in `GlobalExceptionHandler`; the frontend calls the API only through `src/services/*` and `src/lib/api.ts`. |
+| Least Knowledge | Services name the objects they need instead of chaining through the entity graph. | `ProjectService` reads a milestone's application through `applicationOf` and the other person through `otherPerson`, not `milestone.getBooking().getApplication().getApplicant()`. |
+
+The frontend follows the same split: pages render and handle user input,
+`src/services/*` hold one function per endpoint, `src/lib/api.ts` owns the
+HTTP client, the token and the error shape, and `AuthContext` owns the
+session. Page tests mock the services, which is only possible because pages
+never call Axios directly.
+
+**Known trade-off.** `ProjectService` holds the whole project lifecycle
+(booking, milestones, disputes, cancellation, completion and My Projects;
+LCOM 0.07, but PMD flags it as a possible God Class and DesigniteJava as
+Insufficient Modularization). Splitting it into one service per flow is
+recorded as deferred in `docs/quality/US-37-track-my-projects-smells.csv`:
+it touches several members' stories at once, so it is a team decision rather
+than a change to make inside one smell pass.
+
+### Per story
 
 The payment module (US-39) is the worked example. Each class has one job:
 `PaymentService` runs the escrow pay and status read, `SimulatedPaymentGateway`
