@@ -54,8 +54,13 @@ public class EmailService {
         return expiry;
     }
 
+    /** The opening line of every email; the caller escapes the name for HTML. */
+    private static String greeting(String name) {
+        return "Hi " + name + ",";
+    }
+
     private String verificationText(String name, String verificationLink, String expiry) {
-        String text = "Hi " + name + ",\n\n";
+        String text = greeting(name) + "\n\n";
         text += "Welcome to PeerWork, the job board for Dalhousie students. To finish";
         text += " creating your account, please confirm your Dal email address by opening";
         text += " this link:\n\n";
@@ -68,7 +73,7 @@ public class EmailService {
     }
 
     private String verificationHtml(String name, String verificationLink, String expiry) {
-        String greeting = "Hi " + escape(name) + ",";
+        String greeting = greeting(escape(name));
         String intro = "Welcome to PeerWork, the job board for Dalhousie students. To finish";
         intro += " creating your account, please confirm your Dal email address.";
         String footnote = expiry + " If you didn't create a PeerWork account, you can ignore this email.";
@@ -76,7 +81,7 @@ public class EmailService {
     }
 
     private String passwordResetText(String name, String resetLink, String note) {
-        String text = "Hi " + name + ",\n\n";
+        String text = greeting(name) + "\n\n";
         text += "We received a request to reset your PeerWork password. Open this link";
         text += " to choose a new one:\n\n";
         text += resetLink;
@@ -88,7 +93,7 @@ public class EmailService {
     }
 
     private String passwordResetHtml(String name, String resetLink, String note) {
-        String greeting = "Hi " + escape(name) + ",";
+        String greeting = greeting(escape(name));
         String intro = "We received a request to reset your PeerWork password. Use the button";
         intro += " below to choose a new one.";
         return layout(greeting, intro, "Reset my password", resetLink, note);

@@ -23,7 +23,10 @@ public class StrongPasswordValidator implements ConstraintValidator<StrongPasswo
         if (value.length() < MIN_PASSWORD_LENGTH || value.length() > MAX_PASSWORD_LENGTH) {
             return false;
         }
-        boolean upper = false, lower = false, digit = false, special = false;
+        boolean upper = false;
+        boolean lower = false;
+        boolean digit = false;
+        boolean special = false;
         for (char c : value.toCharArray()) {
             if (Character.isUpperCase(c)) {
                 upper = true;
