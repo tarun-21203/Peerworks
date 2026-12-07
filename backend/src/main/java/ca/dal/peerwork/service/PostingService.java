@@ -24,6 +24,7 @@ import ca.dal.peerwork.user.UserRepository;
 import ca.dal.peerwork.user.Role;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
@@ -292,12 +293,13 @@ public class PostingService {
     }
 
     /** The commitment dropdown's "any" choices, as the frontend and older clients send them. */
+    private static final Set<String> ANY_COMMITMENT = Set.of("all", "any", "any commitment");
+
     private static boolean isAnyCommitment(String value) {
-        return value == null
-                || value.isBlank()
-                || "ALL".equalsIgnoreCase(value)
-                || "ANY".equalsIgnoreCase(value)
-                || "Any commitment".equalsIgnoreCase(value);
+        if (value == null || value.isBlank()) {
+            return true;
+        }
+        return ANY_COMMITMENT.contains(value.toLowerCase(Locale.ROOT));
     }
 
     private CommitmentType parseCommitmentType(String value) {
