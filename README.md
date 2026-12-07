@@ -976,7 +976,7 @@ pipeline goes red the moment coverage drops under the bar.
 
 | Suite | Tool | Line coverage | Branch coverage | Tests |
 | ----- | ---- | ------------- | --------------- | ----- |
-| Backend | JaCoCo 0.8.12 | **97.20%** (2,393 of 2,462 lines) | 91.51% | 443 |
+| Backend | JaCoCo 0.8.12 | **97.18%** (2,380 of 2,449 lines) | 91.45% | 443 |
 | Frontend | Vitest v8 | **92.84%** of every source file | 86.13% | 437 |
 
 Measured locally on 2026-12-07 on `feature/rubric-completion`; CI prints the
