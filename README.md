@@ -343,11 +343,11 @@ export MAIL_FROM='PeerWork <you@gmail.com>'   # Gmail sends as the signed-in acc
 
 ```bash
 cd backend
-mvn test                      # 443 tests; H2 in-memory database, no MySQL or SMTP needed
+mvn test                      # 469 tests; H2 in-memory database, no MySQL or SMTP needed
 
 cd ../frontend
 npx tsc --noEmit              # type check
-npm test                      # 437 tests in 43 files (Vitest + Testing Library)
+npm test                      # 509 tests in 45 files (Vitest + Testing Library)
 npm run test:coverage         # the same tests with line coverage (fails below 75%)
 npm run lint                  # oxlint
 ```
@@ -969,6 +969,22 @@ implementation commit, then this record.
   behaviour was unchanged; the follow-up refactor `6efc45e` (the spellings
   become the `ANY_COMMITMENT` set) was then made with them green.
 
+- Input validation across every form (found while testing the create form: a
+  time commitment of "hiiq" was accepted). Server side: test-first commit
+  `0d17a50` (26 tests in `CreatePostingIntegrationTest`,
+  `AuthControllerIntegrationTest`, `ProfileControllerIntegrationTest`,
+  `PayoutIntegrationTest` and `PaymentIntegrationTest`: a time commitment that is
+  not 1 to 168 whole hours with its unit, a title, skill, description, domain or
+  commitment type the form cannot produce, a compensation with three decimals or
+  over the column's size, a sign-up or profile name over 255 characters, payout
+  names over 100 characters and an expired card are each a `400` naming the field;
+  19 failed before the fix, the others already held). Implementation commit
+  `83b971e`. Browser side: test-first commits `5c864a2` (the shared rules in
+  `validation.test.ts`), `20d56e3` (create form), `3081a43` (sign-up, login, reset
+  and resend), `504d6be` (payment, payout and review forms) and `90fbe6b` (booking,
+  milestone and profile forms); each failed before its implementation commit:
+  `a4e15e4`, `6bb1a7e`, `6a234e7`, `3efe7c1` and `cd9b21e`.
+
 ## Test coverage
 
 Both suites measure line coverage and fail the build below 75%, so the
@@ -976,8 +992,8 @@ pipeline goes red the moment coverage drops under the bar.
 
 | Suite | Tool | Line coverage | Branch coverage | Tests |
 | ----- | ---- | ------------- | --------------- | ----- |
-| Backend | JaCoCo 0.8.12 | **97.18%** (2,380 of 2,449 lines) | 91.45% | 443 |
-| Frontend | Vitest v8 | **92.84%** of every source file | 86.13% | 437 |
+| Backend | JaCoCo 0.8.12 | **97.28%** (2,392 of 2,459 lines) | 91.54% | 469 |
+| Frontend | Vitest v8 | **93.46%** of every source file | 87.04% | 509 |
 
 Measured locally on 2026-12-07 on `feature/rubric-completion`; CI prints the
 same figures on every pipeline.
