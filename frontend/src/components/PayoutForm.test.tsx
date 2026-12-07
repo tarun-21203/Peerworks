@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PayoutForm from './PayoutForm';
@@ -115,5 +115,28 @@ describe('PayoutForm (US-40)', () => {
     expect(screen.getByLabelText('Account holder name')).toHaveValue('Jane Doe');
     expect(screen.getByLabelText('Bank name')).toHaveValue('Scotiabank');
     expect(screen.getByLabelText('Account number')).toHaveValue('');
+  });
+
+  // The payout_details columns hold 100 characters.
+  it('refuses a holder or bank name longer than 100 characters without calling the service', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    fireEvent.change(screen.getByLabelText('Account holder name'), { target: { value: 'x'.repeat(101) } });
+    fireEvent.change(screen.getByLabelText('Bank name'), { target: { value: 'y'.repeat(101) } });
+    await user.type(screen.getByLabelText('Account number'), '1234567');
+    await user.click(screen.getByRole('button', { name: 'Save payout details' }));
+
+    expect(await screen.findByText('Account holder name must be 100 characters or fewer')).toBeInTheDocument();
+    expect(screen.getByText('Bank name must be 100 characters or fewer')).toBeInTheDocument();
+    expect(service.savePayoutDetails).not.toHaveBeenCalled();
+  });
+
+  it('takes only digits for the account number', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.type(screen.getByLabelText('Account number'), 'ab12-34');
+
+    expect(screen.getByLabelText('Account number')).toHaveValue('1234');
   });
 });

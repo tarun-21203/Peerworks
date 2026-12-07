@@ -106,4 +106,27 @@ describe('PaymentForm (US-39)', () => {
     expect(await screen.findByText('Enter a 16-digit card number')).toBeInTheDocument();
     expect(service.pay).not.toHaveBeenCalled();
   });
+
+  it('refuses an expired card without calling the service', async () => {
+    const user = userEvent.setup();
+    renderForm();
+    await user.type(screen.getByLabelText('Card number'), '4242424242424242');
+    await user.type(screen.getByLabelText('Expiry (MM/YY)'), '01/20');
+    await user.type(screen.getByLabelText('CVC'), '123');
+    await user.click(screen.getByRole('button', { name: 'Pay' }));
+
+    expect(await screen.findByText('This card has expired')).toBeInTheDocument();
+    expect(service.pay).not.toHaveBeenCalled();
+  });
+
+  it('takes only digits for the card number and CVC', async () => {
+    const user = userEvent.setup();
+    renderForm();
+
+    await user.type(screen.getByLabelText('Card number'), 'abcd 4242');
+    await user.type(screen.getByLabelText('CVC'), 'x1y2');
+
+    expect(screen.getByLabelText('Card number')).toHaveValue('4242');
+    expect(screen.getByLabelText('CVC')).toHaveValue('12');
+  });
 });
