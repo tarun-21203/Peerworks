@@ -6,6 +6,7 @@ import ForgotPasswordPage from './ForgotPasswordPage';
 import ResetPasswordPage from './ResetPasswordPage';
 import SignUpPage from './SignUpPage';
 import VerifyEmailPage from './VerifyEmailPage';
+import LoginPage from './LoginPage';
 import { useAuth } from '../auth/AuthContext';
 import { forgotPassword, resendVerification, resetPassword, verifyEmail } from '../lib/api';
 import { apiError } from '../test/apiErrors';
@@ -39,6 +40,7 @@ function renderAt(entry: string | { pathname: string; state: unknown }) {
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/login" element={<LoginPage />} />
         <Route path="*" element={<Location />} />
       </Routes>
     </MemoryRouter>,
@@ -47,7 +49,7 @@ function renderAt(entry: string | { pathname: string; state: unknown }) {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(useAuth).mockReturnValue({ register } as unknown as ReturnType<typeof useAuth>);
+  vi.mocked(useAuth).mockReturnValue({ register, login: vi.fn() } as unknown as ReturnType<typeof useAuth>);
 });
 
 describe('SignUpPage (US-01)', () => {
@@ -75,7 +77,34 @@ describe('SignUpPage (US-01)', () => {
 
     await fillForm('Different!Pass1');
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Passwords do not match.');
+    expect(screen.getByText('Passwords do not match')).toBeInTheDocument();
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  // The form checks the server's rules first and names each problem under its field.
+  it('names every missing field and sends nothing', async () => {
+    renderAt('/signup');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(screen.getByText('Name is required')).toBeInTheDocument();
+    expect(screen.getByText('Email is required')).toBeInTheDocument();
+    expect(screen.getByText('Password is required')).toBeInTheDocument();
+    expect(screen.getByText('Confirm your password')).toBeInTheDocument();
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it('refuses a non-Dal email and a weak password before sending', async () => {
+    renderAt('/signup');
+
+    await userEvent.type(screen.getByLabelText(/full name/i), 'Sam Lee');
+    await userEvent.type(screen.getByLabelText(/university email/i), 'sam@gmail.com');
+    await userEvent.type(screen.getByLabelText(/^password/i), 'weakpass');
+    await userEvent.type(screen.getByLabelText(/confirm password/i), 'weakpass');
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(screen.getByText('Use your @dal.ca email address')).toBeInTheDocument();
+    expect(screen.getByText(/password must be at least 10 characters/i)).toBeInTheDocument();
     expect(register).not.toHaveBeenCalled();
   });
 
@@ -138,6 +167,16 @@ describe('VerifyEmailPage (US-02)', () => {
     expect(screen.getByText(/enter your dal email below/i)).toBeInTheDocument();
   });
 
+  it('refuses a non-Dal address before resending', async () => {
+    renderAt('/verify-email');
+
+    await userEvent.type(screen.getByLabelText(/dal email/i), 'sam@gmail.com');
+    await userEvent.click(screen.getByRole('button', { name: 'Resend' }));
+
+    expect(screen.getByText('Use your @dal.ca email address')).toBeInTheDocument();
+    expect(resendVerification).not.toHaveBeenCalled();
+  });
+
   it('shows the error when resending fails', async () => {
     vi.mocked(resendVerification).mockRejectedValue(new Error('offline'));
     vi.mocked(verifyEmail).mockRejectedValue(apiError(400, { message: 'This link has expired.' }));
@@ -151,7 +190,28 @@ describe('VerifyEmailPage (US-02)', () => {
   });
 });
 
+describe('LoginPage checks', () => {
+  it('asks for the email and password before trying to log in', async () => {
+    renderAt('/login');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+
+    expect(screen.getByText('Email is required')).toBeInTheDocument();
+    expect(screen.getByText('Password is required')).toBeInTheDocument();
+  });
+});
+
 describe('ForgotPasswordPage (US-03)', () => {
+  it('refuses an address that is not an email before sending', async () => {
+    renderAt('/forgot-password');
+
+    await userEvent.type(screen.getByLabelText(/dal email/i), 'sam');
+    await userEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+
+    expect(screen.getByText('Enter a valid email address')).toBeInTheDocument();
+    expect(forgotPassword).not.toHaveBeenCalled();
+  });
+
   // The same answer for every address, so the page never reveals who is registered.
   it('sends the reset link and gives the same answer for every address', async () => {
     vi.mocked(forgotPassword).mockResolvedValue('Sent');
@@ -187,11 +247,21 @@ describe('ResetPasswordPage (US-03)', () => {
     expect(await screen.findByRole('link', { name: 'Log in with your new password' })).toBeInTheDocument();
   });
 
+  it('refuses a weak password before sending', async () => {
+    renderAt('/reset-password?token=tok');
+
+    await userEvent.type(screen.getByLabelText(/new password/i), 'weak');
+    await userEvent.click(screen.getByRole('button', { name: 'Reset password' }));
+
+    expect(screen.getByText(/password must be at least 10 characters/i)).toBeInTheDocument();
+    expect(resetPassword).not.toHaveBeenCalled();
+  });
+
   it('shows why the reset was refused', async () => {
     vi.mocked(resetPassword).mockRejectedValue(apiError(400, { message: 'Password is too weak.' }));
     renderAt('/reset-password?token=tok');
 
-    await userEvent.type(screen.getByLabelText(/new password/i), 'weak');
+    await userEvent.type(screen.getByLabelText(/new password/i), PASSWORD);
     await userEvent.click(screen.getByRole('button', { name: 'Reset password' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Password is too weak.');
