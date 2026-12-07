@@ -11,6 +11,8 @@ export default function PasswordField({
   required = true,
   helperText,
   fullWidth,
+  error,
+  onBlur,
 }: {
   label: string;
   value: string;
@@ -19,6 +21,9 @@ export default function PasswordField({
   required?: boolean;
   helperText?: string;
   fullWidth?: boolean;
+  /** Shows the field in red; the message goes in helperText. */
+  error?: boolean;
+  onBlur?: () => void;
 }) {
   const [showPassword, setShowPassword] = useState(false);
 
@@ -32,6 +37,8 @@ export default function PasswordField({
       autoComplete={autoComplete}
       helperText={helperText}
       fullWidth={fullWidth}
+      error={error}
+      onBlur={onBlur}
       slotProps={{
         input: {
           endAdornment: (

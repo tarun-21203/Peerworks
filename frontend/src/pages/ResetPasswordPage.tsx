@@ -4,6 +4,7 @@ import { Alert, Box, Button, Link } from '@mui/material';
 import { apiErrorMessage, resetPassword } from '../lib/api';
 import AuthLayout from '../components/AuthLayout';
 import PasswordField from '../components/PasswordField';
+import { strongPasswordError } from '../lib/validation';
 
 /** Sets a new password from a ?token= reset link. Logic unchanged. */
 export default function ResetPasswordPage() {
@@ -13,10 +14,14 @@ export default function ResetPasswordPage() {
   const [newPassword, setNewPassword] = useState('');
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    const problem = strongPasswordError(newPassword);
+    setPasswordError(problem);
+    if (problem) return;
     try {
       await resetPassword(token, newPassword);
       setDone(true);
@@ -41,14 +46,18 @@ export default function ResetPasswordPage() {
         </Alert>
       ) : (
         token && (
-          <Box component="form" onSubmit={onSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <Box component="form" noValidate onSubmit={onSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             {error && <Alert severity="error">{error}</Alert>}
             <PasswordField
               label="New password"
               value={newPassword}
-              onChange={setNewPassword}
+              onChange={(value) => {
+                setNewPassword(value);
+                setPasswordError('');
+              }}
               fullWidth
-              helperText="10+ characters with upper/lowercase, a digit and a special character."
+              error={!!passwordError}
+              helperText={passwordError || '10+ characters with upper/lowercase, a digit and a special character.'}
             />
             <Button type="submit" variant="contained" size="large" fullWidth>
               Reset password

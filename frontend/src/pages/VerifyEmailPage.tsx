@@ -3,6 +3,7 @@ import { Link as RouterLink, useLocation, useSearchParams } from 'react-router-d
 import { Alert, Box, Button, Link, TextField, Typography } from '@mui/material';
 import { apiErrorMessage, resendVerification, verifyEmail } from '../lib/api';
 import AuthLayout from '../components/AuthLayout';
+import { dalEmailError } from '../lib/validation';
 
 /**
  * Two modes:
@@ -22,6 +23,7 @@ export default function VerifyEmailPage() {
   const [message, setMessage] = useState('');
   const [email, setEmail] = useState(signedUpEmail);
   const [resent, setResent] = useState(false);
+  const [emailError, setEmailError] = useState('');
 
   useEffect(() => {
     if (!token) return;
@@ -38,6 +40,9 @@ export default function VerifyEmailPage() {
 
   async function onResend(e: React.FormEvent) {
     e.preventDefault();
+    const problem = dalEmailError(email);
+    setEmailError(problem);
+    if (problem) return;
     try {
       await resendVerification(email.trim());
       setResent(true);
@@ -73,13 +78,18 @@ export default function VerifyEmailPage() {
               If the email is registered, a new verification link is on its way.
             </Alert>
           ) : (
-            <Box component="form" onSubmit={onResend} sx={{ mt: 2, display: 'flex', gap: 1 }}>
+            <Box component="form" noValidate onSubmit={onResend} sx={{ mt: 2, display: 'flex', gap: 1 }}>
               <TextField
                 label="Dal email"
                 type="email"
                 size="small"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setEmailError('');
+                }}
+                error={!!emailError}
+                helperText={emailError || undefined}
                 required
                 fullWidth
               />

@@ -7,6 +7,7 @@ import { accountSuspendedNotice, apiErrorMessage, type SuspendedNotice } from '.
 import AccountSuspendedDialog from '../components/AccountSuspendedDialog';
 import AuthLayout from '../components/AuthLayout';
 import PasswordField from '../components/PasswordField';
+import { requiredError } from '../lib/validation';
 
 /** Log in — split branded layout. Logic unchanged. */
 export default function LoginPage() {
@@ -19,10 +20,17 @@ export default function LoginPage() {
   // US-46 AC2: a suspended account gets a popup with the reason and every admin instead.
   const [suspendedNotice, setSuspendedNotice] = useState<SuspendedNotice | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({ email: '', password: '' });
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    const found = {
+      email: requiredError(email, 'Email is required'),
+      password: requiredError(password, 'Password is required'),
+    };
+    setFieldErrors(found);
+    if (found.email || found.password) return;
     setBusy(true);
     try {
       const user = await login(email.trim(), password);
@@ -46,12 +54,17 @@ export default function LoginPage() {
           {error}
         </Alert>
       )}
-      <Box component="form" onSubmit={onSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <Box component="form" noValidate onSubmit={onSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <TextField
           label="University email"
           type="email"
           value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setFieldErrors((prev) => ({ ...prev, email: '' }));
+          }}
+          error={!!fieldErrors.email}
+          helperText={fieldErrors.email || undefined}
           required
           autoComplete="email"
           placeholder="you@dal.ca"
@@ -59,7 +72,12 @@ export default function LoginPage() {
         <PasswordField
           label="Password"
           value={password}
-          onChange={setPassword}
+          onChange={(value) => {
+            setPassword(value);
+            setFieldErrors((prev) => ({ ...prev, password: '' }));
+          }}
+          error={!!fieldErrors.password}
+          helperText={fieldErrors.password || undefined}
           autoComplete="current-password"
         />
         {/* Log in comes before "Forgot password?" in the Tab order; `order` keeps the link shown above it. */}

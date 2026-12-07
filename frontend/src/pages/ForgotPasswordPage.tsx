@@ -3,16 +3,21 @@ import { Link as RouterLink } from 'react-router-dom';
 import { Alert, Box, Button, Link, TextField } from '@mui/material';
 import { apiErrorMessage, forgotPassword } from '../lib/api';
 import AuthLayout from '../components/AuthLayout';
+import { dalEmailError } from '../lib/validation';
 
 /** Requests a password reset link. Always shows the same message (no enumeration). Logic unchanged. */
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
   const [error, setError] = useState('');
+  const [emailError, setEmailError] = useState('');
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    const problem = dalEmailError(email);
+    setEmailError(problem);
+    if (problem) return;
     try {
       await forgotPassword(email.trim());
       setSent(true);
@@ -31,13 +36,18 @@ export default function ForgotPasswordPage() {
           If the email is registered, a password reset link is on its way. It expires in 1 hour.
         </Alert>
       ) : (
-        <Box component="form" onSubmit={onSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <Box component="form" noValidate onSubmit={onSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
           {error && <Alert severity="error">{error}</Alert>}
           <TextField
             label="Dal email"
             type="email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setEmailError('');
+            }}
+            error={!!emailError}
+            helperText={emailError || undefined}
             required
             fullWidth
           />
