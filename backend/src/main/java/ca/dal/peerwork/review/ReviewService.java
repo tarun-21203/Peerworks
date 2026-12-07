@@ -16,6 +16,7 @@ import ca.dal.peerwork.review.dto.ReviewSummaryDto;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,8 +65,8 @@ public class ReviewService {
     }
 
     private Application lockedApplication(Long applicationId) {
-        return applicationRepository.findByIdForUpdate(applicationId)
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Optional<Application> found = applicationRepository.findByIdForUpdate(applicationId);
+        return found.orElseThrow(() -> new ApplicationNotFoundException(applicationId));
     }
 
     private Application findApplication(Long applicationId) {

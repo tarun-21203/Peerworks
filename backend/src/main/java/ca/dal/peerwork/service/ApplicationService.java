@@ -22,6 +22,7 @@ import ca.dal.peerwork.tag.dto.TagDto;
 import ca.dal.peerwork.user.User;
 import ca.dal.peerwork.user.UserRepository;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -151,10 +152,10 @@ public class ApplicationService {
      * locked before the application, so two decisions on the same posting run one after the other.
      */
     private Posting lockedPostingOf(Long applicationId, Long posterId) {
-        Long postingId = applicationRepository.findPostingIdById(applicationId)
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
-        Posting posting = postingRepository.findByIdForUpdate(postingId)
-                .orElseThrow(() -> new PostingNotFoundException(postingId));
+        Optional<Long> foundPostingId = applicationRepository.findPostingIdById(applicationId);
+        Long postingId = foundPostingId.orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Optional<Posting> foundPosting = postingRepository.findByIdForUpdate(postingId);
+        Posting posting = foundPosting.orElseThrow(() -> new PostingNotFoundException(postingId));
         if (!posting.getPoster().getId().equals(posterId)) {
             throw new UnauthorizedPostingAccessException();
         }
@@ -163,8 +164,8 @@ public class ApplicationService {
 
     /** The application, locked, provided the poster has not decided on it yet. */
     private Application lockedPendingApplication(Long applicationId) {
-        Application application = applicationRepository.findByIdForUpdate(applicationId)
-                .orElseThrow(() -> new ApplicationNotFoundException(applicationId));
+        Optional<Application> found = applicationRepository.findByIdForUpdate(applicationId);
+        Application application = found.orElseThrow(() -> new ApplicationNotFoundException(applicationId));
         if (application.getStatus() != ApplicationStatus.PENDING) {
             throw new ApplicationNotPendingException(applicationId);
         }
