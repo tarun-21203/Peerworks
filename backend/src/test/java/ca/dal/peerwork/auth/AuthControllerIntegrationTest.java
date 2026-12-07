@@ -348,4 +348,21 @@ class AuthControllerIntegrationTest {
                                                         "newPassword", "NewStr0ng!Pass"))))
                 .andExpect(status().isBadRequest());
     }
+
+    // The users.name column holds 255 characters; a longer name used to fail with a 500.
+    @Test
+    void registerRejectsNameLongerThanTheColumn() throws Exception {
+        mockMvc.perform(
+                        post("/api/v1/auth/register")
+                                .contentType(APPLICATION_JSON)
+                                .content(
+                                        objectMapper.writeValueAsString(
+                                                Map.of(
+                                                        "name", "x".repeat(256),
+                                                        "email", "student@dal.ca",
+                                                        "password", "Str0ng!Pass1"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.name").value("Name must be 255 characters or fewer"));
+        assertTrue(userRepository.findAll().isEmpty());
+    }
 }

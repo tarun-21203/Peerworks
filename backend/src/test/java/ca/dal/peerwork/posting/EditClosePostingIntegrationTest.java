@@ -103,7 +103,7 @@ class EditClosePostingIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.title", is("Tutor for CSCI 2110 and 2100")))
                 .andExpect(jsonPath("$.data.skillNeeded", is("Java, Python")))
-                .andExpect(jsonPath("$.data.timeCommitment", is("5 hrs/week")))
+                .andExpect(jsonPath("$.data.timeCommitment", is("5 hours/week")))
                 .andExpect(jsonPath("$.data.status", is("OPEN")));
 
         Posting saved = postingRepository.findById(posting.getId()).orElseThrow();
@@ -217,7 +217,7 @@ class EditClosePostingIntegrationTest {
                 "Weekly help with data structures and discrete maths.",
                 "Java, Python",
                 "Tutoring",
-                "5 hrs/week",
+                "5 hours/week",
                 "PART_TIME",
                 new BigDecimal("25.00"));
     }

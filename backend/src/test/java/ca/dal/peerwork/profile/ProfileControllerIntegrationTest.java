@@ -244,4 +244,15 @@ class ProfileControllerIntegrationTest {
                 .andExpect(jsonPath("$.skills[0].name").value("C++"))
                 .andExpect(jsonPath("$.skills[1].name").value("React"));
     }
+
+    // The profile columns hold 255 characters; the message names the limit instead of a generic one.
+    @Test
+    void create_withNameOrDepartmentLongerThanTheColumn_isRejected() throws Exception {
+        send(post("/api/v1/profile"), profile("x".repeat(256), "y".repeat(256), List.of(software)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.name").value("Name must be 255 characters or fewer"))
+                .andExpect(jsonPath("$.fieldErrors.department").value("Department must be 255 characters or fewer"));
+
+        send(get("/api/v1/profile/me"), Map.of()).andExpect(status().isNotFound());
+    }
 }

@@ -29,6 +29,8 @@ import java.math.BigDecimal;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -193,8 +195,103 @@ class CreatePostingIntegrationTest {
                 "Weekly help with data structures assignments.",
                 "Java",
                 "Tutoring",
-                "3 hrs/week",
+                "3 hours/week",
                 "PART_TIME",
                 new BigDecimal("22.50"));
+    }
+
+    private CreatePostingRequest requestWith(
+            String title, String description, String skill, String domain, String time, String type, String pay) {
+        BigDecimal compensation = pay == null ? null : new BigDecimal(pay);
+        return new CreatePostingRequest(title, description, skill, domain, time, type, compensation);
+    }
+
+    private void expectRejected(CreatePostingRequest request, String field, String message) throws Exception {
+        mockMvc.perform(post("/api/v1/postings")
+                        .header("Authorization", "Bearer " + posterToken)
+                        .contentType(APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors." + field, is(message)));
+        assertEquals(0, postingRepository.count());
+    }
+
+    private void expectPublished(CreatePostingRequest request) throws Exception {
+        mockMvc.perform(post("/api/v1/postings")
+                        .header("Authorization", "Bearer " + posterToken)
+                        .contentType(APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated());
+    }
+
+    // Time commitment is a number of hours with its unit: hours/week, or hours total for a one-time job.
+    @ParameterizedTest
+    @ValueSource(strings = {"hiiq", "ten hours/week", "3 hrs/week", "0 hours/week", "169 hours/week", "10", "-5 hours/week"})
+    void createPosting_withTimeCommitmentThatIsNotHours_isRejected(String time) throws Exception {
+        expectRejected(
+                requestWith("Tutor", "Weekly help.", "Java", "Tutoring", time, "PART_TIME", "20"),
+                "timeCommitment",
+                "Enter the hours as a number from 1 to 168");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1 hour/week", "10 hours/week", "168 hours/week", "6 hours total"})
+    void createPosting_withHoursAndUnit_isPublished(String time) throws Exception {
+        expectPublished(requestWith("Tutor", "Weekly help.", "Java", "Tutoring", time, "PART_TIME", "20"));
+    }
+
+    @Test
+    void createPosting_withTitleLongerThanTheColumn_isRejected() throws Exception {
+        expectRejected(
+                requestWith("x".repeat(256), "Weekly help.", "Java", "Tutoring", "3 hours/week", "PART_TIME", "20"),
+                "title",
+                "Title must be 255 characters or fewer");
+    }
+
+    @Test
+    void createPosting_withSkillLongerThanTheColumn_isRejected() throws Exception {
+        expectRejected(
+                requestWith("Tutor", "Weekly help.", "x".repeat(256), "Tutoring", "3 hours/week", "PART_TIME", "20"),
+                "skillNeeded",
+                "Skill needed must be 255 characters or fewer");
+    }
+
+    @Test
+    void createPosting_withVeryLongDescription_isRejected() throws Exception {
+        expectRejected(
+                requestWith("Tutor", "x".repeat(5001), "Java", "Tutoring", "3 hours/week", "PART_TIME", "20"),
+                "description",
+                "Description must be 5000 characters or fewer");
+    }
+
+    @Test
+    void createPosting_withDomainNotInTheList_isRejected() throws Exception {
+        expectRejected(
+                requestWith("Tutor", "Weekly help.", "Java", "Cooking", "3 hours/week", "PART_TIME", "20"),
+                "domain",
+                "Choose a domain from the list");
+    }
+
+    // An unknown commitment type used to be stored silently as PART_TIME.
+    @Test
+    void createPosting_withUnknownCommitmentType_isRejected() throws Exception {
+        expectRejected(
+                requestWith("Tutor", "Weekly help.", "Java", "Tutoring", "3 hours/week", "WEEKENDS", "20"),
+                "commitmentType",
+                "Choose part-time, flexible or one-time");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-5", "0.001", "22.505", "100000000"})
+    void createPosting_withCompensationOutOfRange_isRejected(String pay) throws Exception {
+        CreatePostingRequest request =
+                requestWith("Tutor", "Weekly help.", "Java", "Tutoring", "3 hours/week", "PART_TIME", pay);
+        mockMvc.perform(post("/api/v1/postings")
+                        .header("Authorization", "Bearer " + posterToken)
+                        .contentType(APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.compensation").exists());
+        assertEquals(0, postingRepository.count());
     }
 }

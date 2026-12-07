@@ -262,7 +262,7 @@ class MatchingPostingNotificationIntegrationTest {
                 "Turn the club's Figma designs into React components.",
                 skillNeeded,
                 domain,
-                "10 hrs/week",
+                "10 hours/week",
                 "PART_TIME",
                 new BigDecimal("20.00"));
     }

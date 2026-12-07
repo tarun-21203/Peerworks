@@ -349,4 +349,25 @@ class PaymentIntegrationTest {
                                                 + "\",\"expiry\":\"13/99\",\"cvc\":\"12\"}"))
                 .andExpect(status().isBadRequest());
     }
+
+    // US-39: an expired card is refused before the gateway is asked; MM/YY alone used to pass.
+    @Test
+    void expiredCardIsRejected() throws Exception {
+        User poster = saveUser("poster@dal.ca", Role.STUDENT);
+        User applicant = saveUser("applicant@dal.ca", Role.STUDENT);
+        Posting posting = savePosting(poster, new BigDecimal("20.00"));
+        Application application = saveApplication(posting, applicant, ApplicationStatus.ACCEPTED);
+        String body = "{\"applicationId\":" + application.getId()
+                + ",\"cardNumber\":\"" + SUCCESS_CARD + "\",\"expiry\":\"01/20\",\"cvc\":\"123\"}";
+
+        mockMvc.perform(
+                        post("/api/v1/payments")
+                                .header("Authorization", "Bearer " + tokenFor(poster))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.expiry").value("This card has expired"));
+
+        org.junit.jupiter.api.Assertions.assertEquals(0, paymentRepository.count());
+    }
 }

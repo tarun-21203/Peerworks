@@ -455,4 +455,36 @@ class PayoutIntegrationTest {
         mockMvc.perform(get("/api/v1/payout-details/status"))
                 .andExpect(status().isUnauthorized());
     }
+
+    // The payout_details columns hold 100 characters; longer values used to fail with a 500.
+    @Test
+    void holderNameLongerThanTheColumnIsRejected() throws Exception {
+        User student = activeStudent("student@dal.ca");
+
+        mockMvc.perform(
+                        post("/api/v1/payout-details")
+                                .header("Authorization", "Bearer " + tokenFor(student))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(payoutBody("x".repeat(101), "Scotiabank", "1234567")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.accountHolderName")
+                        .value("Account holder name must be 100 characters or fewer"));
+
+        assertEquals(0, payoutRepository.count());
+    }
+
+    @Test
+    void bankNameLongerThanTheColumnIsRejected() throws Exception {
+        User student = activeStudent("student@dal.ca");
+
+        mockMvc.perform(
+                        post("/api/v1/payout-details")
+                                .header("Authorization", "Bearer " + tokenFor(student))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(payoutBody("Tarun Chauhan", "x".repeat(101), "1234567")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.bankName").value("Bank name must be 100 characters or fewer"));
+
+        assertEquals(0, payoutRepository.count());
+    }
 }

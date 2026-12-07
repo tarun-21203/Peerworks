@@ -196,7 +196,7 @@ class PostingControllerIntegrationTest {
                 "Help clean and analyze dataset.",
                 "Python",
                 "Data Science",
-                "5 hrs/week",
+                "5 hours/week",
                 "PART_TIME",
                 new BigDecimal("25.00"));
 
