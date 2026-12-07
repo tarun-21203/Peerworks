@@ -1,34 +1,30 @@
 # PeerWork Deployment
 
 Every merge to `dev` triggers the `deploy` job, which ships the app over
-SSH — same shape as the reference team's `deploy:development`. The job
-deploys to **every configured target**:
-
-1. **Course VM**: if `COURSE_VM_HOST` is SSH-reachable, deploy there.
-   Reachable only from Dal network / VPN.
-2. **Cloud VM**: if `CLOUD_VM_HOST` and `CLOUD_VM_SSH_KEY` are set, deploy
-   there too. Public IP, reachable from everywhere — this is the URL to
-   share with anyone outside Dal network.
-
-A target that is not configured is skipped; a configured target that fails
-fails the job.
+SSH to the **Azure cloud VM** (`CLOUD_VM_*` variables): the public URL
+<https://20.63.11.0.sslip.io>, reachable from everywhere without the VPN. The
+job is skipped when the cloud VM is not configured, and fails when the deploy
+or its health check fails.
 
 ## Targets
 
-|            | Course VM                              | Cloud VM (public)                |
-| ---------- | -------------------------------------- | -------------------------------- |
-| Host       | `csci5308-vm3.research.cs.dal.ca`      | public IP of your cloud VM       |
-| URL        | `https://<course-vm-public-ip>.sslip.io` | `https://<cloud-ip>.sslip.io`  |
-| CI vars    | `COURSE_VM_*`                          | `CLOUD_VM_*`                     |
+| | Azure cloud VM (the deploy target) | Course VM (no longer deployed to) |
+| --- | --- | --- |
+| Host | `20.63.11.0` | `csci5308-vm3.research.cs.dal.ca` |
+| URL | <https://20.63.11.0.sslip.io> | `http://dev.172-17-2-128.sslip.io` (Dal network or VPN) |
+| Database | MySQL 8 on the same VM (`db.env`) | `CSCI5308_3_DEVINT` on `db-5308.cs.dal.ca` |
+| CI variables | `CLOUD_VM_*` | `COURSE_VM_*` (unused since 2026-12-07) |
 
-The database (`db-5308.cs.dal.ca`) is external and shared by both targets.
-Both targets get the same `.env` (one `DB_URL`). If the cloud VM cannot
-reach the course database, it will need its own database — test
-reachability from the VM before relying on the cloud URL.
+The team moved to Azure on 2026-12-07. The course VM went down that day, the
+TA confirmed that other hosting is allowed, and its DEVINT database no longer
+matches the code's migrations (see below). When the VM came back it was still
+serving an older build, and it is no longer updated. The steps below still
+describe how such a VM is provisioned, and the DEVINT repair is kept in case
+the team returns to it.
 
 ## One-time VM provisioning (run on the VM)
 
-Applies to both targets. Needs Dal network for the course VM.
+Run on a fresh Ubuntu 22.04 VM (the Azure VM was set up this way).
 
 ```bash
 # 1. Java 21 (needed to run the backend JAR)
@@ -99,10 +95,9 @@ without any DNS setup, like the reference team):
 sudo systemctl reload caddy
 ```
 
-## The Azure cloud VM (live `dev` target)
+## The Azure cloud VM (the deploy target)
 
-The course VM went down on 2026-12-07, and the TA confirmed that other hosting
-is allowed, so `dev` is served from an Azure VM: **<https://20.63.11.0.sslip.io>**.
+`dev` is served from this Azure VM: **<https://20.63.11.0.sslip.io>**.
 
 | Item | Value |
 | ---- | ----- |
@@ -135,8 +130,8 @@ ENV
 ```
 
 The service reads `db.env` after the `.env` the deploy job writes, so the local
-database wins over the shared `DB_*` CI variables, and the password never
-leaves the VM. In `/etc/systemd/system/peerwork-api.service`:
+database wins over the `DB_*` CI variables (still pointed at DEVINT), and the
+password never leaves the VM. In `/etc/systemd/system/peerwork-api.service`:
 
 ```ini
 EnvironmentFile=/srv/peerwork/backend/.env
@@ -150,7 +145,7 @@ az vm deallocate -g peerwork-rg -n peerwork-dev
 az vm start      -g peerwork-rg -n peerwork-dev
 ```
 
-## Repairing the DEVINT database before the course VM serves `dev` again
+## Repairing the DEVINT database (only if the course VM is used again)
 
 The course VM uses `CSCI5308_3_DEVINT`. Its Flyway history recorded the
 user-suspension migration as **V13** (its number on the US-46 feature branch;
@@ -173,12 +168,12 @@ team, back up the database, and then:
 
 ## CI/CD variables (production environment, masked)
 
-| Variable            | Course VM target              | Cloud VM target              |
+| Variable            | Course VM (unused since 2026-12-07) | Azure cloud VM          |
 | ------------------- | ----------------------------- | ---------------------------- |
 | `COURSE_VM_HOST`    | `csci5308-vm3.research.cs.dal.ca` | —                          |
 | `COURSE_VM_USER`    | `student`                     | —                            |
 | `COURSE_VM_SSH_KEY` | private deploy key            | —                            |
-| `COURSE_VM_URL`     | `https://<ip>.sslip.io` (currently `https://198.18.187.175.sslip.io`; check it is the course VM's public URL before relying on it) | — |
+| `COURSE_VM_URL`     | `https://<ip>.sslip.io` (unused since the move to Azure) | — |
 | `CLOUD_VM_HOST`     | —                             | `20.63.11.0` (Azure)         |
 | `CLOUD_VM_USER`     | —                             | `peerwork`                   |
 | `CLOUD_VM_SSH_KEY`  | —                             | private deploy key           |

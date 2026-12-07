@@ -57,7 +57,7 @@ through as a usage scenario in
 | Backend tests | JUnit 5, Spring Boot Test, MockMvc, Spring Security Test, H2 in-memory database |
 | Frontend tests | Vitest 5, Testing Library, jsdom |
 | CI/CD | GitLab CI: validate, test, build and deploy stages, plus GitLab Secret Detection |
-| Hosting | Ubuntu VM: systemd runs the API JAR, Caddy serves the frontend and proxies `/api` over HTTPS |
+| Hosting | Azure Ubuntu VM: systemd runs the API JAR, Caddy serves the frontend and proxies `/api` over HTTPS, MySQL 8 on the same VM |
 
 ## Repository layout
 
@@ -259,7 +259,7 @@ npm run build                 # type-checks, then writes static files to fronten
 
 Serve `frontend/dist/` from any static web server and route `/api` to the
 backend. [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) shows the exact Caddy and
-systemd setup used on the course VM.
+systemd setup used on the Azure VM.
 
 ### 7. Optional: make yourself an administrator
 
@@ -390,7 +390,7 @@ the Dal Docker runner (tag `dalfcs_docker_kvm`).
 | test | `secret_detection` | GitLab Secret Detection template: scans for committed credentials |
 | build | `backend-build` | `mvn -DskipTests package`; keeps the JAR as an artifact for a week |
 | build | `frontend-build` | `npm ci`, `npm run build`; keeps `frontend/dist/` as an artifact for a week |
-| deploy | `deploy` | `dev` branch only: ships the JAR and `dist/` to the VM (see below) |
+| deploy | `deploy` | `dev` branch only: ships the JAR and `dist/` to the Azure VM and checks it answers (see below) |
 
 A push to a branch that has an open merge request runs only the merge request
 pipeline, not a second identical branch pipeline, so the single Dal runner is not
@@ -407,30 +407,25 @@ anywhere without the VPN.
 Every merge into `dev` runs the `deploy` job. It writes the server's `.env`
 from CI/CD variables (`ci/render_env.py` checks every name in
 `ci/deploy-env-vars.txt` first), copies the backend JAR and the frontend
-`dist/` to the VM with `rsync`, restarts the `peerwork-api` systemd service,
-and checks that the API answers on the VM and at its public URL. It deploys to
-every configured target:
+`dist/` to the Azure VM (`CLOUD_VM_*` variables) with `rsync`, restarts the
+`peerwork-api` systemd service, and checks that the API answers on the VM and
+at its public URL.
 
-| Target | Host | Database | Status |
-| ------ | ---- | -------- | ------ |
-| Cloud VM (Azure, `CLOUD_VM_*` variables) | `20.63.11.0` → <https://20.63.11.0.sslip.io> | MySQL 8 on the same VM | Live; deployed by every merge into `dev` |
-| Course VM (`COURSE_VM_*` variables) | `csci5308-vm3.research.cs.dal.ca` (Dal network or VPN) | `CSCI5308_3_DEVINT` on `db-5308.cs.dal.ca` | Skipped while unreachable (down since 2026-12-07; CS Help Desk ticket open) |
+The app's database is MySQL 8 on the same VM. Its settings live in
+`/srv/peerwork/backend/db.env`, which the service reads after the `.env` the
+deploy job writes, so the database password never leaves the VM.
 
-The Azure VM keeps its own database settings in `/srv/peerwork/backend/db.env`,
-which the service reads after the `.env` the deploy job writes, so the
-database password never leaves the VM and the shared `DB_*` CI variables stay
-pointed at DEVINT for the course VM.
-
-**Before using DEVINT again:** its Flyway history does not match the code. It
-recorded the user-suspension migration as V13 (the number it had on its
-feature branch, later renamed V19) and stops at V17, so the current code
-refuses to start against it (`Migration checksum mismatch for migration
-version 13`). The history has to be repaired before the course VM can serve
-`dev`; the steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+The team deployed to the course VM (`csci5308-vm3.research.cs.dal.ca`) until
+2026-12-07 and moved to Azure that day. The course VM went down, the TA
+confirmed that other hosting is allowed, and the course VM's DEVINT database
+no longer matches the code's migrations: it recorded the user-suspension
+migration as V13, the number it had on its feature branch, later renamed V19.
+How to repair DEVINT, should the team return to it, is in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 One-time VM provisioning (Java 21, Caddy for HTTPS and the `/api` proxy, the
-systemd unit, the Azure VM's local MySQL) and the required CI/CD variables are
-in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+systemd unit, the local MySQL) and the required CI/CD variables are in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Usage scenarios
 
