@@ -19,6 +19,16 @@ import {
 } from '@mui/material';
 import { useAuth } from '../auth/AuthContext';
 import Layout from '../components/Layout';
+import {
+  LIMITS,
+  firstError,
+  hoursError,
+  hoursFromTimeCommitment,
+  maxLengthError,
+  moneyError,
+  requiredError,
+  timeCommitmentText,
+} from '../lib/validation';
 import { postingService } from '../services/postingService';
 import type { CommitmentType } from '../types';
 
@@ -47,6 +57,42 @@ type FieldName =
 
 type FieldErrors = Partial<Record<FieldName, string>>;
 
+/** The form's values as typed; hours and compensation stay text until they are sent. */
+interface PostingForm {
+  title: string;
+  description: string;
+  skillNeeded: string;
+  hours: string;
+  compensation: string;
+}
+
+/** Every rule the server applies, checked before anything is sent. */
+function fieldErrorsOf(form: PostingForm): FieldErrors {
+  const errors: FieldErrors = {
+    title: firstError(
+      requiredError(form.title, 'Title is required'),
+      maxLengthError(form.title, LIMITS.title, 'Title'),
+    ),
+    description: firstError(
+      requiredError(form.description, 'Description is required'),
+      maxLengthError(form.description, LIMITS.description, 'Description'),
+    ),
+    skillNeeded: firstError(
+      requiredError(form.skillNeeded, 'Skill needed is required'),
+      maxLengthError(form.skillNeeded, LIMITS.skill, 'Skill needed'),
+    ),
+    timeCommitment: hoursError(form.hours),
+    compensation: moneyError(form.compensation, 'Compensation'),
+  };
+  return Object.fromEntries(Object.entries(errors).filter(([, message]) => message)) as FieldErrors;
+}
+
+/** Keeps only digits, so letters can never be typed into the hours. */
+const digitsOnly = (value: string) => value.replace(/\D/g, '').slice(0, 3);
+
+/** Dollars and cents only: a change that would make anything else is ignored. */
+const isMoneyDraft = (value: string) => /^\d{0,8}(\.\d{0,2})?$/.test(value);
+
 export default function CreatePostingPage() {
   const navigate = useNavigate();
   const { id } = useParams();
@@ -57,7 +103,7 @@ export default function CreatePostingPage() {
   const [description, setDescription] = useState('');
   const [skillNeeded, setSkillNeeded] = useState('');
   const [domain, setDomain] = useState('Software');
-  const [timeCommitment, setTimeCommitment] = useState('');
+  const [hours, setHours] = useState('');
   const [commitmentType, setCommitmentType] = useState<CommitmentType>('PART_TIME');
   const [compensation, setCompensation] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -84,7 +130,7 @@ export default function CreatePostingPage() {
           setDescription(posting.description);
           setSkillNeeded(posting.skillNeeded ?? '');
           setDomain(posting.domain);
-          setTimeCommitment(posting.timeCommitment);
+          setHours(hoursFromTimeCommitment(posting.timeCommitment));
           setCommitmentType(posting.commitmentType);
           setCompensation(String(posting.compensation));
         }
@@ -102,18 +148,23 @@ export default function CreatePostingPage() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const found = fieldErrorsOf({ title, description, skillNeeded, hours, compensation });
+    setFieldErrors(found);
+    if (Object.keys(found).length > 0) {
+      setFormError('Please fill in the highlighted fields.');
+      return;
+    }
     setSubmitting(true);
-    setFieldErrors({});
     setFormError('');
     try {
       const input = {
-        title,
-        description,
-        skillNeeded,
+        title: title.trim(),
+        description: description.trim(),
+        skillNeeded: skillNeeded.trim(),
         domain,
-        timeCommitment,
+        timeCommitment: timeCommitmentText(hours, commitmentType),
         commitmentType,
-        compensation: compensation === '' ? null : Number(compensation),
+        compensation: Number(compensation),
       };
       const saved = id
         ? await postingService.updatePosting(id, input)
@@ -138,6 +189,12 @@ export default function CreatePostingPage() {
   // Typing in a field clears its old error so the message doesn't linger.
   function clearError(field: FieldName) {
     setFieldErrors((prev) => ({ ...prev, [field]: undefined }));
+  }
+
+  // Leaving a field shows its problem straight away, before Publish is pressed.
+  function checkField(field: FieldName) {
+    const message = fieldErrorsOf({ title, description, skillNeeded, hours, compensation })[field];
+    setFieldErrors((prev) => ({ ...prev, [field]: message }));
   }
 
   return (
@@ -211,6 +268,7 @@ export default function CreatePostingPage() {
                     setTitle(e.target.value);
                     clearError('title');
                   }}
+                  onBlur={() => checkField('title')}
                   error={!!fieldErrors.title}
                   helperText={fieldErrors.title}
                   sx={{ gridColumn: '1 / -1' }}
@@ -223,6 +281,7 @@ export default function CreatePostingPage() {
                     setDescription(e.target.value);
                     clearError('description');
                   }}
+                  onBlur={() => checkField('description')}
                   multiline
                   rows={5}
                   error={!!fieldErrors.description}
@@ -257,22 +316,30 @@ export default function CreatePostingPage() {
                     setSkillNeeded(e.target.value);
                     clearError('skillNeeded');
                   }}
+                  onBlur={() => checkField('skillNeeded')}
                   error={!!fieldErrors.skillNeeded}
                   helperText={fieldErrors.skillNeeded}
                 />
 
                 <TextField
-                  label="Time commitment"
+                  label={isOneTime ? 'Total hours' : 'Hours per week'}
                   required
-                  value={timeCommitment}
+                  value={hours}
                   onChange={(e) => {
-                    setTimeCommitment(e.target.value);
+                    setHours(digitsOnly(e.target.value));
                     clearError('timeCommitment');
                   }}
+                  onBlur={() => checkField('timeCommitment')}
                   error={!!fieldErrors.timeCommitment}
-                  helperText={
-                    fieldErrors.timeCommitment ?? (isOneTime ? 'For example, 6 hours total' : 'For example, 10 hours/week')
-                  }
+                  helperText={fieldErrors.timeCommitment ?? 'A whole number from 1 to 168'}
+                  slotProps={{
+                    input: {
+                      endAdornment: (
+                        <InputAdornment position="end">{isOneTime ? 'hours total' : 'hours/week'}</InputAdornment>
+                      ),
+                    },
+                    htmlInput: { inputMode: 'numeric', maxLength: 3 },
+                  }}
                 />
                 <FormControl error={!!fieldErrors.commitmentType}>
                   <InputLabel id="commitment-label">Commitment type</InputLabel>
@@ -296,17 +363,18 @@ export default function CreatePostingPage() {
                 <TextField
                   label={isOneTime ? 'Total compensation (flat fee)' : 'Compensation per hour'}
                   required
-                  type="number"
                   value={compensation}
                   onChange={(e) => {
+                    if (!isMoneyDraft(e.target.value)) return;
                     setCompensation(e.target.value);
                     clearError('compensation');
                   }}
+                  onBlur={() => checkField('compensation')}
                   error={!!fieldErrors.compensation}
                   helperText={fieldErrors.compensation ?? (isOneTime ? 'One payment for the whole task' : undefined)}
                   slotProps={{
                     input: { startAdornment: <InputAdornment position="start">$</InputAdornment> },
-                    htmlInput: { min: 0, step: '0.01' },
+                    htmlInput: { inputMode: 'decimal' },
                   }}
                 />
 
