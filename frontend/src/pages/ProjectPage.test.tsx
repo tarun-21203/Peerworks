@@ -36,6 +36,16 @@ vi.mock('../services/projectService', () => ({
 
 const service = vi.mocked(projectService);
 
+/** A calendar day counted from today, so the tests do not expire as the real date moves on. */
+function inDays(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return localIsoDate(date);
+}
+
+const IN_A_WEEK = inDays(7);
+const IN_TWO_WEEKS = inDays(14);
+
 function booking(overrides: Partial<Booking> = {}): Booking {
   return {
     id: 5,
@@ -114,14 +124,14 @@ describe('ProjectPage booking (US-32)', () => {
     renderPage();
 
     await enterScope(user, 'Weekly tutoring for 4 weeks');
-    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2026-12-20' } });
+    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: IN_TWO_WEEKS } });
     await user.click(screen.getByLabelText('Pay through PeerWork'));
     await user.type(screen.getByLabelText('Agreed amount ($)'), '120');
     await user.click(screen.getByRole('button', { name: 'Send booking' }));
 
     expect(service.proposeBooking).toHaveBeenCalledWith('7', {
       scope: 'Weekly tutoring for 4 weeks',
-      dueDate: '2026-12-20',
+      dueDate: IN_TWO_WEEKS,
       amount: 120,
     });
     expect(await screen.findByText('Waiting for John Doe to confirm')).toBeInTheDocument();
@@ -134,11 +144,11 @@ describe('ProjectPage booking (US-32)', () => {
     renderPage();
 
     await enterScope(user, 'Design a poster');
-    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: '2026-12-01' } });
+    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: IN_A_WEEK } });
     expect(screen.queryByLabelText('Agreed amount ($)')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Send booking' }));
 
-    expect(service.proposeBooking).toHaveBeenCalledWith('7', { scope: 'Design a poster', dueDate: '2026-12-01' });
+    expect(service.proposeBooking).toHaveBeenCalledWith('7', { scope: 'Design a poster', dueDate: IN_A_WEEK });
   });
 
   it('names the missing details and sends nothing', async () => {
@@ -151,6 +161,32 @@ describe('ProjectPage booking (US-32)', () => {
     expect(screen.getByText('Scope is required')).toBeInTheDocument();
     expect(screen.getByText('Due date is required')).toBeInTheDocument();
     expect(service.proposeBooking).not.toHaveBeenCalled();
+  });
+
+  // The server refuses a past date; the form says so instead of sending it.
+  it('refuses a due date in the past', async () => {
+    service.getProject.mockResolvedValue(project());
+    const user = userEvent.setup();
+    renderPage();
+
+    await enterScope(user, 'Design a poster');
+    fireEvent.change(screen.getByLabelText('Due date'), { target: { value: inDays(-1) } });
+    await user.click(screen.getByRole('button', { name: 'Send booking' }));
+
+    expect(screen.getByText('Due date cannot be in the past')).toBeInTheDocument();
+    expect(service.proposeBooking).not.toHaveBeenCalled();
+  });
+
+  it('takes only dollars and cents for the agreed amount', async () => {
+    service.getProject.mockResolvedValue(project());
+    const user = userEvent.setup();
+    renderPage();
+
+    await enterScope(user, 'Design a poster');
+    await user.click(screen.getByLabelText('Pay through PeerWork'));
+    await user.type(screen.getByLabelText('Agreed amount ($)'), 'x120.555');
+
+    expect(screen.getByLabelText('Agreed amount ($)')).toHaveValue('120.55');
   });
 
   it('AC2: the applicant confirms and the project is in progress', async () => {
@@ -214,7 +250,7 @@ describe('ProjectPage booking (US-32)', () => {
 });
 
 function milestone(overrides: Partial<Milestone> = {}): Milestone {
-  return { id: 11, title: 'Week 1 lesson plan', dueDate: '2026-11-23', status: 'TO_DO', ...overrides };
+  return { id: 11, title: 'Week 1 lesson plan', dueDate: IN_A_WEEK, status: 'TO_DO', ...overrides };
 }
 
 function inProgress(milestones: Milestone[]): Project {
@@ -228,7 +264,7 @@ describe('ProjectPage milestones (US-33)', () => {
 
   it('AC1: lists the milestones for both of us as to do', async () => {
     service.getProject.mockResolvedValue(
-      inProgress([milestone(), milestone({ id: 12, title: 'Week 2 practice problems', dueDate: '2026-11-30' })]),
+      inProgress([milestone(), milestone({ id: 12, title: 'Week 2 practice problems', dueDate: IN_TWO_WEEKS })]),
     );
     renderPage();
 
@@ -240,15 +276,15 @@ describe('ProjectPage milestones (US-33)', () => {
 
   it('AC1: adding a milestone puts it on the project', async () => {
     service.getProject.mockResolvedValue(inProgress([]));
-    service.addMilestone.mockResolvedValue(milestone({ id: 13, title: 'Final review', dueDate: '2026-12-15' }));
+    service.addMilestone.mockResolvedValue(milestone({ id: 13, title: 'Final review', dueDate: IN_TWO_WEEKS }));
     const user = userEvent.setup();
     renderPage();
 
     await user.type(await screen.findByLabelText('Milestone title'), 'Final review');
-    fireEvent.change(screen.getByLabelText('Milestone due date'), { target: { value: '2026-12-15' } });
+    fireEvent.change(screen.getByLabelText('Milestone due date'), { target: { value: IN_TWO_WEEKS } });
     await user.click(screen.getByRole('button', { name: 'Add milestone' }));
 
-    expect(service.addMilestone).toHaveBeenCalledWith('7', { title: 'Final review', dueDate: '2026-12-15' });
+    expect(service.addMilestone).toHaveBeenCalledWith('7', { title: 'Final review', dueDate: IN_TWO_WEEKS });
     const list = await screen.findByRole('list', { name: 'Milestones' });
     expect(within(list).getByText('Final review')).toBeInTheDocument();
     expect(screen.getByLabelText('Milestone title')).toHaveValue('');
@@ -263,6 +299,19 @@ describe('ProjectPage milestones (US-33)', () => {
 
     expect(screen.getByText('Title is required')).toBeInTheDocument();
     expect(screen.getByText('Due date is required')).toBeInTheDocument();
+    expect(service.addMilestone).not.toHaveBeenCalled();
+  });
+
+  it('refuses a milestone dated in the past', async () => {
+    service.getProject.mockResolvedValue(inProgress([]));
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.type(await screen.findByLabelText('Milestone title'), 'Final review');
+    fireEvent.change(screen.getByLabelText('Milestone due date'), { target: { value: inDays(-3) } });
+    await user.click(screen.getByRole('button', { name: 'Add milestone' }));
+
+    expect(screen.getByText('Due date cannot be in the past')).toBeInTheDocument();
     expect(service.addMilestone).not.toHaveBeenCalled();
   });
 
@@ -289,7 +338,7 @@ describe('ProjectPage milestones (US-33)', () => {
     await user.type(title, 'Week 1 notes');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(service.updateMilestone).toHaveBeenCalledWith(11, { title: 'Week 1 notes', dueDate: '2026-11-23' });
+    expect(service.updateMilestone).toHaveBeenCalledWith(11, { title: 'Week 1 notes', dueDate: IN_A_WEEK });
     expect(await screen.findByText('Week 1 notes')).toBeInTheDocument();
     expect(screen.queryByText('Week 1 lesson plan')).toBeNull();
   });

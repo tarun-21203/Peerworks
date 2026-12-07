@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ProfileForm from './ProfileForm';
@@ -72,6 +72,19 @@ describe('ProfileForm', () => {
     expect(screen.getByText('Name is required')).toBeInTheDocument();
     expect(screen.getByText('Department is required')).toBeInTheDocument();
     expect(screen.getByText('Choose at least one interest tag')).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  // The profile columns hold 255 characters.
+  it('refuses a name or department longer than 255 characters', async () => {
+    renderForm({ ...empty, interestIds: [1] });
+    fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'x'.repeat(256) } });
+    fireEvent.change(screen.getByLabelText(/department/i), { target: { value: 'y'.repeat(256) } });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+
+    expect(screen.getByText('Name must be 255 characters or fewer')).toBeInTheDocument();
+    expect(screen.getByText('Department must be 255 characters or fewer')).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
