@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import ca.dal.peerwork.application.ApplicationRepository;
 import ca.dal.peerwork.posting.PostingRepository;
+import ca.dal.peerwork.posting.CommitmentType;
 import ca.dal.peerwork.posting.PostingStatus;
 import ca.dal.peerwork.posting.dto.PostingFeedFilter;
 import ca.dal.peerwork.profile.ProfileRepository;
@@ -20,6 +21,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -91,5 +95,52 @@ class PostingFeedServiceTest {
         postingService.getOpenPostings(new PostingFeedFilter(null, null, null, false), 7L);
 
         verify(tagService, never()).interestsOf(any());
+    }
+
+    // US-12: every "any" spelling the feed accepts means no commitment filter.
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"  ", "ALL", "all", "ANY", "Any", "Any commitment", "any COMMITMENT"})
+    void anyCommitmentSpelling_filtersNothing(String commitment) {
+        postingService.getOpenPostings(new PostingFeedFilter(null, commitment, null, false), null);
+
+        verify(postingRepository).findOpenPostingsWithFilters(
+                eq(PostingStatus.OPEN), isNull(), eq(true), anyList(), isNull(), isNull());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"PART_TIME", "part-time", "Part time"})
+    void commitmentSpelling_mapsToItsType(String commitment) {
+        postingService.getOpenPostings(new PostingFeedFilter(null, commitment, null, false), null);
+
+        verify(postingRepository).findOpenPostingsWithFilters(
+                eq(PostingStatus.OPEN), isNull(), eq(true), anyList(), eq(CommitmentType.PART_TIME), isNull());
+    }
+
+    @Test
+    void unknownCommitment_isIgnored() {
+        postingService.getOpenPostings(new PostingFeedFilter(null, "weekends", null, false), null);
+
+        verify(postingRepository).findOpenPostingsWithFilters(
+                eq(PostingStatus.OPEN), isNull(), eq(true), anyList(), isNull(), isNull());
+    }
+
+    // US-12: "All" (any case) or no domain means every domain; a real domain is trimmed.
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "All", "ALL"})
+    void anyDomainSpelling_filtersNothing(String domain) {
+        postingService.getOpenPostings(new PostingFeedFilter(domain, null, null, false), null);
+
+        verify(postingRepository).findOpenPostingsWithFilters(
+                eq(PostingStatus.OPEN), isNull(), eq(true), anyList(), isNull(), isNull());
+    }
+
+    @Test
+    void chosenDomain_isTrimmed() {
+        postingService.getOpenPostings(new PostingFeedFilter("  Design ", null, null, false), null);
+
+        verify(postingRepository).findOpenPostingsWithFilters(
+                eq(PostingStatus.OPEN), eq("Design"), eq(true), anyList(), isNull(), isNull());
     }
 }
