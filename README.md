@@ -80,7 +80,7 @@ frontend/                   React + TypeScript single-page app
 ci/                         deploy helper: env-file renderer, required variables, deploy public keys
 scripts/                    restore a database dump into a local MySQL (Docker or native)
 docs/                       architecture, API, database, flows, usage scenarios, deployment, security
-docs/quality/               DesigniteJava code smell reports, one CSV per story
+docs/quality/               DesigniteJava smell reports: whole backend per category (codebase/) and per story
 docker-compose.dev.yml      local MySQL 8 and Mailpit
 .gitlab-ci.yml              CI/CD pipeline
 ```
@@ -401,15 +401,36 @@ installs from the cache instead of the network.
 
 ## Deployment
 
+**Live (`dev`): <https://20.63.11.0.sslip.io>**, on an Azure VM, reachable from
+anywhere without the VPN.
+
 Every merge into `dev` runs the `deploy` job. It writes the server's `.env`
 from CI/CD variables (`ci/render_env.py` checks every name in
 `ci/deploy-env-vars.txt` first), copies the backend JAR and the frontend
 `dist/` to the VM with `rsync`, restarts the `peerwork-api` systemd service,
-and checks that the API answers. Targets: the course VM
-(`csci5308-vm3.research.cs.dal.ca`, reachable on the Dal network or VPN) and
-an optional public cloud VM. One-time VM provisioning (Java 21, Caddy for
-HTTPS and the `/api` proxy, the systemd unit) and the required CI/CD
-variables are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+and checks that the API answers on the VM and at its public URL. It deploys to
+every configured target:
+
+| Target | Host | Database | Status |
+| ------ | ---- | -------- | ------ |
+| Cloud VM (Azure, `CLOUD_VM_*` variables) | `20.63.11.0` → <https://20.63.11.0.sslip.io> | MySQL 8 on the same VM | Live; deployed by every merge into `dev` |
+| Course VM (`COURSE_VM_*` variables) | `csci5308-vm3.research.cs.dal.ca` (Dal network or VPN) | `CSCI5308_3_DEVINT` on `db-5308.cs.dal.ca` | Skipped while unreachable (down since 2026-12-07; CS Help Desk ticket open) |
+
+The Azure VM keeps its own database settings in `/srv/peerwork/backend/db.env`,
+which the service reads after the `.env` the deploy job writes, so the
+database password never leaves the VM and the shared `DB_*` CI variables stay
+pointed at DEVINT for the course VM.
+
+**Before using DEVINT again:** its Flyway history does not match the code. It
+recorded the user-suspension migration as V13 (the number it had on its
+feature branch, later renamed V19) and stops at V17, so the current code
+refuses to start against it (`Migration checksum mismatch for migration
+version 13`). The history has to be repaired before the course VM can serve
+`dev`; the steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+One-time VM provisioning (Java 21, Caddy for HTTPS and the `/api` proxy, the
+systemd unit, the Azure VM's local MySQL) and the required CI/CD variables are
+in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Usage scenarios
 
@@ -431,7 +452,7 @@ page-level journey and the admin suspension and dispute flows are in
 | [docs/DATA_FLOW.md](docs/DATA_FLOW.md) | How data moves from page to database and back |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | VM provisioning, CI/CD variables, verification |
 | [docs/SECURITY.md](docs/SECURITY.md) | Branch protection, approvals, secrets, application security |
-| [docs/quality/](docs/quality/) | DesigniteJava smell reports with a disposition for each finding |
+| [docs/quality/](docs/quality/) | DesigniteJava smell reports with a disposition for each finding: the whole backend per category in `codebase/` (architecture, design, implementation), and one CSV per story |
 
 ## Workflow
 
@@ -1094,6 +1115,32 @@ Insufficient Modularization). Splitting it into one service per flow is
 recorded as deferred in `docs/quality/US-37-track-my-projects-smells.csv`:
 it touches several members' stories at once, so it is a team decision rather
 than a change to make inside one smell pass.
+
+**Architecture and design smells, whole backend.** The same run reports 52
+architecture and 117 design findings, each with a disposition and a
+justification in
+[docs/quality/codebase/ArchitectureSmells.csv](docs/quality/codebase/ArchitectureSmells.csv)
+and [docs/quality/codebase/DesignSmells.csv](docs/quality/codebase/DesignSmells.csv).
+
+- Architecture (52, justified): they share one cause, the package layout. Feature
+  packages hold the entities, repositories, DTOs and controllers, while one
+  shared `service` package holds the services, so the tool reports the
+  feature and service packages depending on each other (cyclic and unstable
+  dependency, dense structure) and each feature spread over two packages
+  (scattered functionality). The fix is one service per feature package, a
+  reorganisation of every member's code that is recorded rather than done in
+  the last week. The `exception` package is reported as a god component
+  because its 48 classes are the small nested domain exceptions that
+  `GlobalExceptionHandler` maps to HTTP status codes in one place.
+- Design (117): 55 are false positives. The nested exception types, the
+  Spring beans (`SecurityConfig`, the exception handlers,
+  `SimulatedPaymentGateway`), the `UnexpiredCardValidator` that Bean
+  Validation creates, and three JPA entities used through their repositories
+  are all used by the framework rather than by name; and the "public fields"
+  reported in `PostingMatchNotifier` are private. 61 are justified: one exception type per domain error,
+  nine enums for statuses and roles, entity accessors, one handler per error,
+  public constants shared between classes, and `Tag` as a JPA mapped
+  superclass. One is deferred: splitting `ProjectService`.
 
 **Implementation smells, whole backend.** DesigniteJava 2.x was run over
 the entire backend on 2026-12-07, before and after a clean-up pass. The

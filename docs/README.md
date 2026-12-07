@@ -16,7 +16,7 @@ test and deployment instructions are in the [project README](../README.md).
 | [Data Flow](DATA_FLOW.md) | How requests and data move between pages, APIs, services, the database and the mail server |
 | [Deployment](DEPLOYMENT.md) | CI deploy job, one-time VM provisioning, CI/CD variables, verification |
 | [Security](SECURITY.md) | Branch protection, merge request approvals, secrets and application security |
-| [Code quality reports](quality/) | DesigniteJava smell reports, one CSV per story, each finding with a disposition and justification |
+| [Code quality reports](quality/) | DesigniteJava smell reports for the whole backend per category (`quality/codebase/`: architecture, design, implementation) and one CSV per story, each finding with a disposition and justification |
 
 The `design/` folder keeps the design specs and implementation plans
 written before the booking and milestone stories (US-32 to US-35) were built.
